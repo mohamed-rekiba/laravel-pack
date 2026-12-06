@@ -114,7 +114,7 @@
 		<section id="start" class="quick">
 			<div>
 				<h2>Quick <em>start</em></h2>
-				<p>Install the CLI, then pick the language of your app.</p>
+				<p>Install the CLI, then set up and build your app.</p>
 				<ol>
 						<li>Install the CLI</li>
 						<li>Set up the app with <code>init</code></li>
@@ -137,34 +137,17 @@
 				</div>
 				<p class="note">The script checks the download against the release's <code>SHA256SUMS</code>, and installs nothing when they do not match. Read it first: <a href="install.sh">install.sh</a>, <a href="install.ps1">install.ps1</a>.</p>
 
-				<div class="tabs" role="tablist" aria-label="Language of your app">
-					<button type="button" role="tab" data-tab="go" aria-controls="start-go" aria-selected="true">Go</button>
-					<button type="button" role="tab" data-tab="rust" aria-controls="start-rust" aria-selected="false">Rust</button>
-				</div>
-				<div id="start-go" role="tabpanel">
-					<div class="terminal" role="group" aria-label="Commands">
-							<div class="terminal-bar"><span class="dots" aria-hidden="true"><span></span><span></span><span></span></span><button class="copy" type="button" data-copy="cmd-go" data-copied="Copied" data-failed="Select and copy">Copy</button></div>
-<pre id="cmd-go" dir="ltr"><span class="comment"># Set up the app. init prints each change.</span>
+				<div class="terminal" role="group" aria-label="Commands">
+					<div class="terminal-bar"><span class="dots" aria-hidden="true"><span></span><span></span><span></span></span><button class="copy" type="button" data-copy="cmd-start" data-copied="Copied" data-failed="Select and copy">Copy</button></div>
+<pre id="cmd-start" dir="ltr"><span class="comment"># Set up the app. init prints each change.</span>
 laravel-pack init --mode desktop
 
 <span class="comment"># Set the name, the identifier, and the icon. Then:</span>
 laravel-pack check
 laravel-pack build</pre>
-						</div>
-					<p class="note"><code>init</code> adds the runtime library to <code>go.mod</code>, and changes <code>laravel.Run</code> in <code>main.go</code> to <code>pack.Run</code>.</p>
 				</div>
-				<div id="start-rust" role="tabpanel" hidden>
-					<div class="terminal" role="group" aria-label="Commands">
-							<div class="terminal-bar"><span class="dots" aria-hidden="true"><span></span><span></span><span></span></span><button class="copy" type="button" data-copy="cmd-rust" data-copied="Copied" data-failed="Select and copy">Copy</button></div>
-<pre id="cmd-rust" dir="ltr"><span class="comment"># Set up the app. init prints each change.</span>
-laravel-pack init --mode desktop
-
-<span class="comment"># Set the name, the identifier, and the icon. Then:</span>
-laravel-pack check
-laravel-pack build</pre>
-						</div>
-					<p class="note"><code>init</code> adds the crate <code>laravel-pack</code> as an optional dependency, and puts <code>laravel_pack::run</code> in <code>src/main.rs</code> behind its feature. A plain <code>cargo build</code> works as before.</p>
-				</div>
+				<p class="note">In a Go app, <code>init</code> adds the runtime library to <code>go.mod</code>, and changes <code>laravel.Run</code> in <code>main.go</code> to <code>pack.Run</code>.</p>
+				<p class="note">In a Rust app, <code>init</code> adds the crate <code>laravel-pack</code> as an optional dependency, and puts <code>laravel_pack::run</code> in <code>src/main.rs</code> behind its feature. A plain <code>cargo build</code> works as before.</p>
 				<a class="docs" href="https://github.com/mohamed-rekiba/laravel-pack#readme">Read the documentation ↗</a>
 			</div>
 		</section>

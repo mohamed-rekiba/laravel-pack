@@ -114,7 +114,7 @@
 		<section id="start" class="quick">
 			<div>
 				<h2>البداية <em>السريعة</em></h2>
-				<p>ثبّت الأداة، ثم اختر لغة تطبيقك.</p>
+				<p>ثبّت الأداة، ثم جهّز تطبيقك وابنِه.</p>
 				<ol>
 						<li>ثبّت الأداة</li>
 						<li>جهّز التطبيق بالأمر <code>init</code></li>
@@ -137,34 +137,17 @@
 				</div>
 				<p class="note">يطابق السكربت الملف الذي نزّله مع ملف <code>SHA256SUMS</code> للإصدار، ولا يثبّت شيئًا إذا اختلفا. اقرأه أولًا: <a href="../install.sh">install.sh</a>، <a href="../install.ps1">install.ps1</a>.</p>
 
-				<div class="tabs" role="tablist" aria-label="لغة تطبيقك">
-					<button type="button" role="tab" data-tab="go" aria-controls="start-go" aria-selected="true">Go</button>
-					<button type="button" role="tab" data-tab="rust" aria-controls="start-rust" aria-selected="false">Rust</button>
-				</div>
-				<div id="start-go" role="tabpanel">
-					<div class="terminal" role="group" aria-label="الأوامر">
-							<div class="terminal-bar"><span class="dots" aria-hidden="true"><span></span><span></span><span></span></span><button class="copy" type="button" data-copy="cmd-go" data-copied="تم النسخ" data-failed="حدّد النص وانسخه">نسخ</button></div>
-<pre id="cmd-go" dir="ltr"><span class="comment"># جهّز التطبيق. يطبع init كل تغيير.</span>
+				<div class="terminal" role="group" aria-label="الأوامر">
+					<div class="terminal-bar"><span class="dots" aria-hidden="true"><span></span><span></span><span></span></span><button class="copy" type="button" data-copy="cmd-start" data-copied="تم النسخ" data-failed="حدّد النص وانسخه">نسخ</button></div>
+<pre id="cmd-start" dir="ltr"><span class="comment"># جهّز التطبيق. يطبع init كل تغيير.</span>
 laravel-pack init --mode desktop
 
 <span class="comment"># اضبط الاسم والمعرّف والأيقونة، ثم:</span>
 laravel-pack check
 laravel-pack build</pre>
-						</div>
-					<p class="note">يضيف <code>init</code> مكتبة التشغيل إلى <code>go.mod</code>، ويغيّر <code>laravel.Run</code> في <code>main.go</code> إلى <code>pack.Run</code>.</p>
 				</div>
-				<div id="start-rust" role="tabpanel" hidden>
-					<div class="terminal" role="group" aria-label="الأوامر">
-							<div class="terminal-bar"><span class="dots" aria-hidden="true"><span></span><span></span><span></span></span><button class="copy" type="button" data-copy="cmd-rust" data-copied="تم النسخ" data-failed="حدّد النص وانسخه">نسخ</button></div>
-<pre id="cmd-rust" dir="ltr"><span class="comment"># جهّز التطبيق. يطبع init كل تغيير.</span>
-laravel-pack init --mode desktop
-
-<span class="comment"># اضبط الاسم والمعرّف والأيقونة، ثم:</span>
-laravel-pack check
-laravel-pack build</pre>
-						</div>
-					<p class="note">يضيف <code>init</code> الحزمة <code>laravel-pack</code> اعتماديةً اختيارية، ويضع <code>laravel_pack::run</code> في <code>src/main.rs</code> خلف ميزتها. يعمل <code>cargo build</code> العادي كما كان.</p>
-				</div>
+				<p class="note">في تطبيق Go، يضيف <code>init</code> مكتبة التشغيل إلى <code>go.mod</code>، ويغيّر <code>laravel.Run</code> في <code>main.go</code> إلى <code>pack.Run</code>.</p>
+				<p class="note">في تطبيق Rust، يضيف <code>init</code> الحزمة <code>laravel-pack</code> اعتماديةً اختيارية، ويضع <code>laravel_pack::run</code> في <code>src/main.rs</code> خلف ميزتها. يعمل <code>cargo build</code> العادي كما كان.</p>
 				<a class="docs" href="https://github.com/mohamed-rekiba/laravel-pack#readme">اقرأ التوثيق ↗</a>
 			</div>
 		</section>

@@ -458,7 +458,11 @@ figcaption {
 
 .note {
 	font-size: 14px;
-	margin: 10px 0 22px;
+	margin: 10px 0;
+}
+
+.note + .terminal {
+	margin-top: 22px;
 }
 
 .terminal {
