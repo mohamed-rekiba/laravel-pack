@@ -11,7 +11,9 @@
    - red: the brand mark and errors only.
    An isometric object takes one hue: its outline is the hue, and its faces
    mix the hue into the background at --mix-top, --mix-left, and
-   --mix-right. Type: Ubuntu for text, Ubuntu Mono for code and file names.
+   --mix-right. A flat-shaded drawing, such as the packing machine, mixes
+   the text color into the background at --flat-* for its gray parts, and
+   a hue at --tint-* for its colored parts. Type: Ubuntu for text, Ubuntu Mono for code and file names.
    Radius: 6 px for small controls, 10 px for fields, 12 px for blocks. */
 
 :root {
@@ -36,6 +38,16 @@
 	--mix-left: 10%;
 	--mix-right: 4%;
 
+	--flat-t: 26%;
+	--flat-l: 17%;
+	--flat-r: 10%;
+	--tint-t: 72%;
+	--tint-l: 52%;
+	--tint-r: 34%;
+	--screen: 0%;
+	--shadow: rgb(0 0 0 / 0.3);
+	--on-tint: var(--fg);
+
 	color-scheme: dark;
 }
 
@@ -56,6 +68,16 @@
 	--mix-top: 20%;
 	--mix-left: 4%;
 	--mix-right: 33%;
+
+	--flat-t: 5%;
+	--flat-l: 14%;
+	--flat-r: 26%;
+	--tint-t: 30%;
+	--tint-l: 55%;
+	--tint-r: 78%;
+	--screen: 88%;
+	--shadow: rgb(31 35 40 / 0.08);
+	--on-tint: var(--bg);
 
 	color-scheme: light;
 }
@@ -78,6 +100,16 @@
 		--mix-top: 20%;
 		--mix-left: 4%;
 		--mix-right: 33%;
+
+		--flat-t: 5%;
+		--flat-l: 14%;
+		--flat-r: 26%;
+		--tint-t: 30%;
+		--tint-l: 55%;
+		--tint-r: 78%;
+		--screen: 88%;
+		--shadow: rgb(31 35 40 / 0.08);
+		--on-tint: var(--bg);
 
 		color-scheme: light;
 	}
@@ -316,44 +348,6 @@ h1 {
 	color: var(--purple);
 }
 
-.cmd {
-	display: inline-block;
-	width: 18ch;
-	overflow: hidden;
-	white-space: nowrap;
-}
-
-/* The build plays once: the command types out, then each file lands in
-   dist/. The rest state is the end of the build, so the page shows the
-   whole build when the animation does not run. */
-.play .cmd {
-	animation: type 0.9s steps(18) 0.5s backwards;
-}
-
-.play .files li {
-	animation: land 0.3s ease-out calc(1.6s + var(--i) * 0.15s) backwards;
-}
-
-@keyframes type {
-	from {
-		width: 0;
-	}
-}
-
-@keyframes land {
-	from {
-		opacity: 0;
-		transform: translateY(-6px);
-	}
-}
-
-@media (prefers-reduced-motion: reduce) {
-	.play .cmd,
-	.play .files li {
-		animation: none;
-	}
-}
-
 .files {
 	margin: 0;
 	padding: 14px 18px 18px;
@@ -375,6 +369,154 @@ h1 {
 
 .files span {
 	color: var(--muted);
+}
+
+.hero-art {
+	margin: 0;
+}
+
+/* The packing machine: the CLI builds the app, and the packages of each
+   platform ride a belt out of it to dist/. Flat shading: each block mixes
+   one color into the background, at --flat-* for gray parts and --tint-*
+   for colored parts. With reduced motion, three boxes stand on the belt. */
+
+.machine {
+	direction: ltr;
+	display: block;
+	width: 100%;
+	height: auto;
+	font-family: var(--mono);
+	--hue: var(--fg);
+	--m-t: var(--flat-t);
+	--m-l: var(--flat-l);
+	--m-r: var(--flat-r);
+}
+
+.machine .t { fill: color-mix(in srgb, var(--hue) var(--m-t), var(--bg)); }
+.machine .l { fill: color-mix(in srgb, var(--hue) var(--m-l), var(--bg)); }
+.machine .r { fill: color-mix(in srgb, var(--hue) var(--m-r), var(--bg)); }
+
+.machine .pkg {
+	--hue: var(--green);
+	--m-t: var(--tint-t);
+	--m-l: var(--tint-l);
+	--m-r: var(--tint-r);
+}
+
+.machine .belt .t {
+	fill: color-mix(in srgb, var(--fg) var(--flat-r), var(--bg));
+}
+
+.machine .shade {
+	fill: var(--shadow);
+}
+
+.machine .screen,
+.machine .slot {
+	fill: color-mix(in srgb, var(--fg) var(--screen), var(--bg));
+}
+
+.machine .dot {
+	fill: var(--muted);
+}
+
+.machine .code {
+	fill: none;
+	stroke-width: 3.5;
+	stroke-linecap: round;
+	stroke-dasharray: 1;
+}
+
+.machine .code.c0 { stroke: var(--purple); }
+.machine .code.c1 { stroke: var(--muted); }
+
+.machine .plate {
+	fill: var(--muted);
+	font-size: 12px;
+	font-weight: 700;
+}
+
+.machine .tape {
+	fill: none;
+	stroke: var(--bg);
+	stroke-opacity: 0.35;
+	stroke-width: 5;
+}
+
+.machine .box-label {
+	fill: var(--on-tint);
+	font-size: 11px;
+	font-weight: 700;
+}
+
+.machine .stripes polyline {
+	stroke: var(--line);
+	stroke-width: 2;
+}
+
+.machine .cap {
+	fill: var(--muted);
+	font-size: 13px;
+}
+
+.machine .ride {
+	transform: translate(var(--rx), var(--ry));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.machine .ride {
+		animation: ride 6s linear calc(var(--k) * -2s) infinite;
+	}
+
+	.machine .stripes {
+		animation: belt 0.44s linear infinite;
+	}
+
+	.machine .code {
+		animation: type 6s ease-out calc(var(--n) * 0.35s) infinite backwards;
+	}
+}
+
+/* A box rides 236 units of the belt in 86% of the loop, then drops off. */
+@keyframes ride {
+	0% {
+		opacity: 1;
+		transform: none;
+	}
+
+	86% {
+		opacity: 1;
+		transform: translate(var(--dx), var(--dy));
+	}
+
+	93%,
+	100% {
+		opacity: 0;
+		transform: translate(calc(var(--dx) + 12px), calc(var(--dy) + 26px));
+	}
+}
+
+/* The stripes move one gap, 20 units along the belt, in each loop. */
+@keyframes belt {
+	to {
+		transform: translate(17.32px, 10px);
+	}
+}
+
+@keyframes type {
+	0% {
+		stroke-dashoffset: 1;
+	}
+
+	8%,
+	84% {
+		stroke-dashoffset: 0;
+	}
+
+	92%,
+	100% {
+		stroke-dashoffset: 1;
+	}
 }
 
 /* Sections: a heading column, then the content */
