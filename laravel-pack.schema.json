@@ -1,0 +1,193 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/mohamed-rekiba/laravel-pack-go/main/laravel-pack.schema.json",
+  "title": "laravel-pack.json",
+  "description": "The config of laravel-pack-go: what to build from a Laravel for Go app, and for which platforms.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["name", "slug", "version", "identifier", "icon"],
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "The schema of this file."
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The name the end user sees: in the window title, the app menu, and the OS package."
+    },
+    "slug": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*$",
+      "description": "Lowercase letters, digits, and -, starting with a letter. It names the binary, the data directory, and the files in the output folder."
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$",
+      "description": "The version, in the form 1.2.0."
+    },
+    "identifier": {
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9-]*(\\.[A-Za-z][A-Za-z0-9-]*)+$",
+      "description": "The reverse domain name, such as com.example.notes."
+    },
+    "description": {
+      "type": "string",
+      "description": "One line about the app, for the OS packages and the desktop entry."
+    },
+    "publisher": {
+      "type": "string",
+      "description": "Who ships the app, in the form Name <email>. Required for the deb and rpm targets."
+    },
+    "homepage": {
+      "type": "string",
+      "format": "uri",
+      "description": "A URL, for the OS packages."
+    },
+    "license": {
+      "type": "string",
+      "description": "A license name, for the OS packages."
+    },
+    "icon": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The path of the app icon: a square PNG, at least 512 by 512 pixels."
+    },
+    "mode": {
+      "enum": ["embed", "desktop"],
+      "default": "embed",
+      "description": "embed: one server binary with public/ inside. desktop: the same, plus a window."
+    },
+    "assets": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "command": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": ["npm", "run", "build"],
+          "description": "The command that builds the frontend, before go build. Set [] to skip it."
+        },
+        "dir": {
+          "type": "string",
+          "default": "public",
+          "description": "The folder to embed. It must hold build/manifest.json."
+        }
+      }
+    },
+    "output": {
+      "type": "string",
+      "default": "dist",
+      "description": "The output folder."
+    },
+    "window": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The window, in desktop mode only.",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "The title of the window. The default is name."
+        },
+        "width": { "type": "integer", "minimum": 0, "default": 1280 },
+        "height": { "type": "integer", "minimum": 0, "default": 800 },
+        "minWidth": { "type": "integer", "minimum": 0, "default": 0, "description": "0 means no limit." },
+        "minHeight": { "type": "integer", "minimum": 0, "default": 0, "description": "0 means no limit." },
+        "resizable": { "type": "boolean", "default": true }
+      }
+    },
+    "linux": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "targets": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "enum": ["binary", "tar.gz", "deb", "rpm"] },
+          "default": ["binary"]
+        },
+        "arch": { "$ref": "#/$defs/arch", "default": ["amd64"] },
+        "categories": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": ["Utility"],
+          "description": "The menu categories of the desktop entry, from the freedesktop.org list."
+        },
+        "depends": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Extra packages the OS packages depend on.",
+          "properties": {
+            "deb": { "type": "array", "items": { "type": "string" } },
+            "rpm": { "type": "array", "items": { "type": "string" } }
+          }
+        }
+      }
+    },
+    "windows": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "targets": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "enum": ["exe", "zip"] },
+          "default": ["exe"]
+        },
+        "arch": { "$ref": "#/$defs/arch", "default": ["amd64"] }
+      }
+    },
+    "macos": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "targets": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "enum": ["binary", "app", "zip"] },
+          "description": "app needs desktop mode. The default is [\"app\"] in desktop mode and [\"binary\"] in embed mode."
+        },
+        "arch": { "$ref": "#/$defs/arch", "default": ["arm64"] },
+        "minimumSystemVersion": {
+          "type": "string",
+          "pattern": "^\\d+(\\.\\d+){0,2}$",
+          "default": "11.0",
+          "description": "The oldest macOS that runs the app."
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "required": ["linux"],
+        "properties": {
+          "linux": {
+            "required": ["targets"],
+            "properties": { "targets": { "contains": { "enum": ["deb", "rpm"] } } }
+          }
+        }
+      },
+      "then": { "required": ["publisher"] }
+    },
+    {
+      "if": {
+        "required": ["macos"],
+        "properties": {
+          "macos": {
+            "required": ["targets"],
+            "properties": { "targets": { "contains": { "const": "app" } } }
+          }
+        }
+      },
+      "then": { "required": ["mode"], "properties": { "mode": { "const": "desktop" } } }
+    }
+  ],
+  "$defs": {
+    "arch": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "enum": ["amd64", "arm64"] }
+    }
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "$schema": "https://raw.githubusercontent.com/mohamed-rekiba/laravel-pack-go/main/laravel-pack.schema.json",
+  "name": "Notes",
+  "slug": "notes",
+  "version": "1.2.0",
+  "identifier": "com.example.notes",
+  "description": "Notes for your team",
+  "publisher": "Example Ltd <dev@example.com>",
+  "homepage": "https://example.com/notes",
+  "license": "MIT",
+  "icon": "resources/images/app-icon.png",
+  "mode": "desktop",
+  "assets": {
+    "command": ["npm", "run", "build"],
+    "dir": "public"
+  },
+  "output": "dist",
+  "window": {
+    "title": "Notes",
+    "width": 1280,
+    "height": 800,
+    "minWidth": 800,
+    "minHeight": 600,
+    "resizable": true
+  },
+  "linux": {
+    "targets": ["binary", "tar.gz", "deb", "rpm"],
+    "arch": ["amd64", "arm64"],
+    "categories": ["Office"]
+  },
+  "windows": {
+    "targets": ["exe", "zip"],
+    "arch": ["amd64"]
+  },
+  "macos": {
+    "targets": ["app", "zip"],
+    "arch": ["arm64", "amd64"],
+    "minimumSystemVersion": "11.0"
+  }
+}

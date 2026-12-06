@@ -1,0 +1,141 @@
+// Package native holds the parts of desktop mode that do not need Wails, so
+// they build and test without CGO.
+package native
+
+import (
+	"context"
+	"net"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"go.laravel.com/config"
+
+	"github.com/mohamed-rekiba/laravel-pack-go/internal/files"
+)
+
+// FreePort returns a TCP port on 127.0.0.1 that no program listens on.
+func FreePort() (int, error) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		return 0, err
+	}
+	port := listener.Addr().(*net.TCPAddr).Port
+	return port, listener.Close()
+}
+
+// WaitUntilUp returns when url answers 200, or with an error after 30 seconds
+// or when ctx ends.
+func WaitUntilUp(ctx context.Context, url string) error {
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	for {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+		if err != nil {
+			return err
+		}
+		if res, err := http.DefaultClient.Do(req); err == nil {
+			_ = res.Body.Close()
+			if res.StatusCode == http.StatusOK {
+				return nil
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(100 * time.Millisecond):
+		}
+	}
+}
+
+// DefaultEnv sets name to value in the process environment, unless the
+// environment or dir/.env already sets it.
+func DefaultEnv(dir, name, value string) error {
+	env := config.ReadEnv(dir)
+	if err := env.Err(); err != nil {
+		return err
+	}
+	if _, ok := env.Lookup(name); ok {
+		return nil
+	}
+	return os.Setenv(name, value)
+}
+
+// Entry is a Linux desktop entry. Wayland compositors take a window's icon
+// from the entry whose file name matches the window's app ID; GTK3 cannot
+// send the icon itself.
+type Entry struct {
+	// ID is the app ID and the file name, without .desktop.
+	ID         string
+	Name       string
+	Comment    string
+	Exec       string
+	Categories []string
+	Icon       []byte
+}
+
+// Install writes the icon and the entry under dataHome, the XDG data folder of
+// the user. The icon path in the entry is absolute, so no icon cache needs a
+// refresh.
+func (e Entry) Install(dataHome string) error {
+	iconPath := filepath.Join(dataHome, "icons", "hicolor", "512x512", "apps", e.ID+".png")
+	if err := files.WriteIfChanged(iconPath, e.Icon, 0o644); err != nil {
+		return err
+	}
+	return files.WriteIfChanged(filepath.Join(dataHome, "applications", e.ID+".desktop"), e.render(iconPath), 0o644)
+}
+
+func (e Entry) render(icon string) []byte {
+	lines := []string{
+		"[Desktop Entry]",
+		"Type=Application",
+		"Name=" + e.Name,
+		"Exec=" + execArg(e.Exec),
+		"Icon=" + icon,
+		"StartupWMClass=" + e.ID,
+		"Terminal=false",
+	}
+	if e.Comment != "" {
+		lines = append(lines, "Comment="+e.Comment)
+	}
+	if len(e.Categories) > 0 {
+		lines = append(lines, "Categories="+strings.Join(e.Categories, ";")+";")
+	}
+	return []byte(strings.Join(lines, "\n") + "\n")
+}
+
+// execArg quotes one Exec argument by the desktop entry rules: double quotes
+// around it, a backslash before ", `, $ and \, and %% for %.
+func execArg(arg string) string {
+	quoted := strings.NewReplacer(`\`, `\\`, `"`, `\"`, "`", "\\`", `$`, `\$`).Replace(arg)
+	return `"` + strings.ReplaceAll(quoted, "%", "%%") + `"`
+}
+
+// Installed reports whether an OS package installed the entry for id, in one
+// of the system data folders.
+func Installed(id string) bool {
+	dirs := os.Getenv("XDG_DATA_DIRS")
+	if dirs == "" {
+		dirs = "/usr/local/share:/usr/share"
+	}
+	for _, dir := range filepath.SplitList(dirs) {
+		if _, err := os.Stat(filepath.Join(dir, "applications", id+".desktop")); err == nil {
+			return true
+		}
+	}
+	return false
+}
+
+// DataHome returns XDG_DATA_HOME, or its default ~/.local/share.
+func DataHome() (string, error) {
+	if dir := os.Getenv("XDG_DATA_HOME"); filepath.IsAbs(dir) {
+		return dir, nil
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(home, ".local", "share"), nil
+}
