@@ -454,6 +454,13 @@ figcaption {
 	overflow-x: auto;
 	white-space: nowrap;
 	font-size: 15px;
+	/* The Copy button takes the whole command, so the line needs no
+	   scrollbar. It still scrolls with a trackpad or a swipe. */
+	scrollbar-width: none;
+}
+
+.command code::-webkit-scrollbar {
+	display: none;
 }
 
 .note {
