@@ -22,10 +22,12 @@ const usage = `laravel-pack builds a Laravel for Go app into a binary, a desktop
 Usage:
   laravel-pack <command> [flags]
   laravel-pack init [--mode embed|desktop] [--dry-run]
+  laravel-pack build [--platform linux|windows|macos] [--skip-assets]
 
 Commands:
   init      Set up the app: the config, main.go, and the generated file
   check     Check laravel-pack.json and the app icon
+  build     Build the frontend and each binary target into the output folder
   version   Print the version of laravel-pack
 `
 
@@ -45,6 +47,8 @@ func run(args []string, dir string, stdout, stderr io.Writer) int {
 		return initCommand(args[1:], dir, stdout, stderr)
 	case "check":
 		return checkCommand(args[1:], dir, stdout, stderr)
+	case "build":
+		return buildCommand(args[1:], dir, stdout, stderr)
 	case "version":
 		say(stdout, "laravel-pack %s\n", version())
 		return 0

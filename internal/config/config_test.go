@@ -117,3 +117,45 @@ func TestParseChecksTheRulesBetweenFields(t *testing.T) {
 		}
 	}
 }
+
+func TestParseFillsThePlatformDefaults(t *testing.T) {
+	c, err := Parse([]byte(`{"name": "Notes", "slug": "notes", "version": "1.0.0",
+		"identifier": "com.example.notes", "icon": "icon.png", "mode": "desktop",
+		"linux": {}, "windows": {"arch": ["arm64"]}, "macos": {}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for field, got := range map[string][]string{
+		"linux.targets":    c.Linux.Targets,
+		"linux.arch":       c.Linux.Arch,
+		"linux.categories": c.Linux.Categories,
+		"windows.targets":  c.Windows.Targets,
+		"windows.arch":     c.Windows.Arch,
+		"macos.targets":    c.MacOS.Targets,
+		"macos.arch":       c.MacOS.Arch,
+	} {
+		want := map[string]string{
+			"linux.targets": "binary", "linux.arch": "amd64", "linux.categories": "Utility",
+			"windows.targets": "exe", "windows.arch": "arm64",
+			"macos.targets": "app", "macos.arch": "arm64",
+		}[field]
+		if strings.Join(got, ",") != want {
+			t.Errorf("%s = %q, want %s", field, got, want)
+		}
+	}
+	if c.MacOS.MinimumSystemVersion != "11.0" {
+		t.Errorf("macos.minimumSystemVersion = %q, want 11.0", c.MacOS.MinimumSystemVersion)
+	}
+}
+
+func TestParseLeavesOutAPlatformTheConfigDoesNotName(t *testing.T) {
+	c, err := Parse([]byte(`{"name": "Notes", "slug": "notes", "version": "1.0.0",
+		"identifier": "com.example.notes", "icon": "icon.png"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Linux != nil || c.Windows != nil || c.MacOS != nil {
+		t.Errorf("platforms = %v %v %v, want none", c.Linux, c.Windows, c.MacOS)
+	}
+}
