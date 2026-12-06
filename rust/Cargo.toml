@@ -1,6 +1,6 @@
 [package]
 name = "laravel-pack"
-version = "0.4.1"
+version = "0.5.0"
 edition = "2024"
 rust-version = "1.99"
 description = "Runs a Laravel for Rust app as one binary, or as a desktop app with a native window."
