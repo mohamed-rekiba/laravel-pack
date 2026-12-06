@@ -175,6 +175,24 @@ func (c Config) check() error {
 			add("env."+name, rule)
 		}
 	}
+	if c.Linux != nil {
+		checkList(add, "linux.targets", c.Linux.Targets, "binary", "tar.gz", "deb", "rpm")
+		checkList(add, "linux.arch", c.Linux.Arch, "amd64", "arm64")
+		if c.Publisher == "" && (slices.Contains(c.Linux.Targets, "deb") || slices.Contains(c.Linux.Targets, "rpm")) {
+			add("publisher", "is required for the deb and rpm targets, in the form Name <email>")
+		}
+	}
+	if c.Windows != nil {
+		checkList(add, "windows.targets", c.Windows.Targets, "exe", "zip")
+		checkList(add, "windows.arch", c.Windows.Arch, "amd64", "arm64")
+	}
+	if c.MacOS != nil {
+		checkList(add, "macos.targets", c.MacOS.Targets, "binary", "app", "zip")
+		checkList(add, "macos.arch", c.MacOS.Arch, "amd64", "arm64")
+		if c.Mode != Desktop && slices.Contains(c.MacOS.Targets, "app") {
+			add("macos.targets", `holds "app", which needs desktop mode`)
+		}
+	}
 	if c.Windows != nil {
 		if rule := signRule(c.Windows.Sign); rule != "" {
 			add("windows.sign", rule)
@@ -186,6 +204,19 @@ func (c Config) check() error {
 		}
 	}
 	return errors.Join(problems...)
+}
+
+// checkList adds a problem for each value of field that is not one of allowed,
+// and for each value that is there twice.
+func checkList(add func(field, rule string), field string, values []string, allowed ...string) {
+	for i, value := range values {
+		if !slices.Contains(allowed, value) {
+			add(field, fmt.Sprintf("%q is not one of %s", value, strings.Join(allowed, ", ")))
+		}
+		if slices.Contains(values[:i], value) {
+			add(field, fmt.Sprintf("holds %q twice", value))
+		}
+	}
 }
 
 // envRule returns the rule that an env default breaks, or "".
