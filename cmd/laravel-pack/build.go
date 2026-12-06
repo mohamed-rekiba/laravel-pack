@@ -74,15 +74,32 @@ func build(dir, only string, skipAssets bool, stdout, stderr io.Writer) error {
 	if err != nil {
 		return err
 	}
-	platforms, err := platformsOf(cfg, only)
+	var rust *rustApp
+	if isRust(dir) {
+		app, err := readRustApp(dir)
+		if err != nil {
+			return err
+		}
+		rust = &app
+	}
+	platforms, err := platformsOf(cfg, only, rust != nil)
 	if err != nil {
 		return err
 	}
-	if err := checkMain(dir); err != nil {
-		return err
-	}
-	if err := checkSyso(dir); err != nil {
-		return err
+	if rust != nil {
+		if err := checkRustBuild(dir, *rust, platforms); err != nil {
+			return err
+		}
+		for _, warning := range buildRustflagsWarnings(dir) {
+			say(stderr, "warning: %s\n", warning)
+		}
+	} else {
+		if err := checkMain(dir); err != nil {
+			return err
+		}
+		if err := checkSyso(dir); err != nil {
+			return err
+		}
 	}
 	gpgKey, err := checkGPGKey()
 	if err != nil {
@@ -101,12 +118,18 @@ func build(dir, only string, skipAssets bool, stdout, stderr io.Writer) error {
 		return fmt.Errorf("%s is not there: build the frontend, or check assets.dir in %s", manifest, config.File)
 	}
 
-	gen, err := generate.Source(cfg)
-	if err != nil {
-		return err
-	}
-	if err := files.WriteIfChanged(filepath.Join(dir, generate.File), gen, 0o644); err != nil {
-		return err
+	if rust != nil {
+		if err := writeRustSource(dir, cfg); err != nil {
+			return err
+		}
+	} else {
+		gen, err := generate.Source(cfg)
+		if err != nil {
+			return err
+		}
+		if err := files.WriteIfChanged(filepath.Join(dir, generate.File), gen, 0o644); err != nil {
+			return err
+		}
 	}
 
 	output := filepath.Join(dir, filepath.FromSlash(cfg.Output))
@@ -129,7 +152,7 @@ func build(dir, only string, skipAssets bool, stdout, stderr io.Writer) error {
 
 	pk := &packer{
 		dir: dir, output: output, cfg: cfg, icon: icon, mtime: mtime,
-		staging: staging, gpgKey: gpgKey, stdout: stdout, stderr: stderr,
+		staging: staging, gpgKey: gpgKey, rust: rust, stdout: stdout, stderr: stderr,
 	}
 	for _, p := range platforms {
 		for _, arch := range p.arch {
@@ -148,7 +171,7 @@ func build(dir, only string, skipAssets bool, stdout, stderr io.Writer) error {
 // platformsOf returns the platforms to build: the one that only names, or each
 // platform of the config. When the config names none, it is the platform and
 // the architecture of this computer.
-func platformsOf(cfg config.Config, only string) ([]platform, error) {
+func platformsOf(cfg config.Config, only string, rust bool) ([]platform, error) {
 	var named []platform
 	if cfg.Linux != nil {
 		named = append(named, platform{"linux", "linux", cfg.Linux.Targets, cfg.Linux.Arch})
@@ -179,7 +202,11 @@ func platformsOf(cfg config.Config, only string) ([]platform, error) {
 	}
 
 	for _, p := range named {
-		if err := checkCgo(cfg.Mode, p); err != nil {
+		check := checkCgo
+		if rust {
+			check = checkRustPlatform
+		}
+		if err := check(cfg.Mode, p); err != nil {
 			return nil, err
 		}
 	}

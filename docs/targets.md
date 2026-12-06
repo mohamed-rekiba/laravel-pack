@@ -19,12 +19,12 @@ The OS packages install these files:
 | The desktop entry | `/usr/share/applications/com.example.notes.desktop` | Desktop |
 | The app icon, in each size | `/usr/share/icons/hicolor/<size>/apps/com.example.notes.png` | Desktop |
 
-In desktop mode, the OS packages depend on GTK4 and WebKitGTK 6.0, so the package manager installs them with the app:
+In desktop mode, the OS packages depend on the webview libraries, so the package manager installs them with the app. A Go app loads GTK4 and WebKitGTK 6.0. A [Rust app](rust.md) loads GTK3 and WebKitGTK 4.1.
 
-| Package | Depends on |
-|---|---|
-| `.deb` | `libgtk-4-1` and `libwebkitgtk-6.0-4`, the Debian and Ubuntu packages |
-| `.rpm` | `libgtk-4.so.1()(64bit)` and `libwebkitgtk-6.0.so.4()(64bit)`, the library names that each rpm distribution provides |
+| Package | A Go app depends on | A Rust app depends on |
+|---|---|---|
+| `.deb`: the Debian and Ubuntu packages | `libgtk-4-1` and `libwebkitgtk-6.0-4` | `libgtk-3-0` and `libwebkit2gtk-4.1-0` |
+| `.rpm`: the library names that each rpm distribution provides | `libgtk-4.so.1()(64bit)` and `libwebkitgtk-6.0.so.4()(64bit)` | `libgtk-3.so.0()(64bit)` and `libwebkit2gtk-4.1.so.0()(64bit)` |
 
 `linux.depends` adds more. When the app finds its desktop entry installed, it does not write one to `~/.local/share`.
 
@@ -32,7 +32,7 @@ In desktop mode, the OS packages depend on GTK4 and WebKitGTK 6.0, so the packag
 
 | Target | What the CLI writes | What it holds |
 |---|---|---|
-| `exe` | `notes-1.2.0-windows-amd64.exe` | The app, with the app icon, the version, and a manifest for screens with high DPI inside it. In desktop mode it starts with no console window. |
+| `exe` | `notes-1.2.0-windows-amd64.exe` | The app, with the app icon, the version, and a manifest for screens with high DPI inside it. A [Rust app](rust.md#windows) has none of the three. In desktop mode it starts with no console window. |
 | `zip` | `notes-1.2.0-windows-amd64.zip` | The `.exe`, as `notes-1.2.0-windows-amd64/notes.exe`. |
 
 The end user needs the WebView2 runtime in desktop mode. Windows 10 and 11 include it.

@@ -1,0 +1,341 @@
+package main
+
+import (
+	"encoding/json"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/mohamed-rekiba/laravel-pack/internal/generate"
+)
+
+// rustMainSource is the main.rs of a new Laravel for Rust app.
+const rustMainSource = `use std::process::ExitCode;
+
+fn main() -> ExitCode {
+    app::configure().run()
+}
+`
+
+// fakeCargo makes cargo metadata report the package in each app folder with
+// the dependency dep, or none for nil, and rustup report the installed
+// targets. It returns the arguments of each cargo add.
+func fakeCargo(t *testing.T, dep *cargoDependency, installed ...string) *[][]string {
+	t.Helper()
+	oldMetadata, oldTargets, oldAdd := cargoMetadata, installedTargets, cargoAdd
+	cargoMetadata = func(dir string) ([]byte, error) {
+		abs, err := filepath.Abs(dir)
+		if err != nil {
+			return nil, err
+		}
+		deps := []cargoDependency{{Name: "laravel-rust", Req: "^0.2"}}
+		if dep != nil {
+			deps = append(deps, *dep)
+		}
+		return json.Marshal(map[string]any{
+			"packages": []any{map[string]any{
+				"name":          "notes",
+				"manifest_path": filepath.Join(abs, "Cargo.toml"),
+				"dependencies":  deps,
+				"targets": []any{
+					map[string]any{"name": "app", "kind": []string{"lib"}},
+					map[string]any{"name": "notes", "kind": []string{"bin"}},
+				},
+			}},
+			"target_directory": filepath.Join(abs, "target"),
+		})
+	}
+	installedTargets = func() ([]string, error) { return installed, nil }
+	var added [][]string
+	cargoAdd = func(_ string, args ...string) error {
+		added = append(added, args)
+		return nil
+	}
+	t.Cleanup(func() { cargoMetadata, installedTargets, cargoAdd = oldMetadata, oldTargets, oldAdd })
+	return &added
+}
+
+// newRustApp makes a Rust app folder with a Cargo.toml, src/main.rs, an app
+// icon, a view, and a file in public/.
+func newRustApp(t *testing.T, main string) string {
+	t.Helper()
+	dir := newApp(t, "notes", 1024, 1024)
+	if err := os.Remove(filepath.Join(dir, "main.go")); err != nil {
+		t.Fatal(err)
+	}
+	for path, data := range map[string]string{
+		"Cargo.toml":                    "[package]\nname = \"notes\"\n",
+		"src/main.rs":                   main,
+		"resources/views/app.blade.php": "<html></html>",
+		"public/favicon.ico":            "icon",
+	} {
+		full := filepath.Join(dir, filepath.FromSlash(path))
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte(data), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return dir
+}
+
+// rustBuildApp makes a Rust app that init has set up, with the given fields
+// added to its config.
+func rustBuildApp(t *testing.T, fields string) string {
+	t.Helper()
+	dir := newRustApp(t, rustMainSource)
+	step, err := planRustMain(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := step.apply(); err != nil {
+		t.Fatal(err)
+	}
+	config := `{"$schema": "https://github.com/mohamed-rekiba/laravel-pack/releases/latest/download/laravel-pack.schema.json",
+		"name": "Notes", "slug": "notes", "version": "1.2.0", "identifier": "com.example.notes",
+		"icon": "resources/images/app-icon.png"` + fields + `}`
+	if err := os.WriteFile(filepath.Join(dir, "laravel-pack.json"), []byte(config), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
+func cargoBuilds(ran []*exec.Cmd) []*exec.Cmd {
+	var builds []*exec.Cmd
+	for _, cmd := range ran {
+		if cmd.Args[0] == "cargo" {
+			builds = append(builds, cmd)
+		}
+	}
+	return builds
+}
+
+func TestInitMakesARustAppReadyToBuild(t *testing.T) {
+	setVersion(t, "v0.3.0")
+	added := fakeCargo(t, nil)
+	dir := newRustApp(t, rustMainSource)
+
+	code, stdout, stderr := runCLI(t, dir, "init", "--mode", "desktop")
+	if code != 0 {
+		t.Fatalf("init = %d, want 0\nstdout: %s\nstderr: %s", code, stdout, stderr)
+	}
+
+	if want := [][]string{{"laravel-pack@0.3.0", "--optional"}}; !slices.EqualFunc(*added, want, slices.Equal) {
+		t.Errorf("cargo add args = %q, want %q", *added, want)
+	}
+	main, err := os.ReadFile(filepath.Join(dir, "src", "main.rs"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantMain := `use std::process::ExitCode;
+
+#[cfg(feature = "laravel-pack")]
+mod laravelpack_gen;
+
+#[cfg(feature = "laravel-pack")]
+fn main() -> ExitCode {
+    laravel_pack::run(app::configure, laravelpack_gen::ASSETS)
+}
+
+#[cfg(not(feature = "laravel-pack"))]
+fn main() -> ExitCode {
+    app::configure().run()
+}
+`
+	if string(main) != wantMain {
+		t.Errorf("main.rs = %s\nwant %s", main, wantMain)
+	}
+	ignore, err := os.ReadFile(filepath.Join(dir, ".gitignore"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(ignore) != "/dist\n/src/laravelpack_gen.rs\n" {
+		t.Errorf(".gitignore = %q, want the output folder and the generated file", ignore)
+	}
+	if _, err := os.Stat(filepath.Join(dir, generate.File)); err == nil {
+		t.Error("init wrote the generated file of a Go app")
+	}
+	if !strings.Contains(stdout, "then run laravel-pack check") || strings.Contains(stdout, "go tool") {
+		t.Errorf("stdout = %s, want the CLI command of a Rust app", stdout)
+	}
+
+	// A second run finds each change made.
+	code, stdout, _ = runCLI(t, dir, "init")
+	if code != 0 || strings.Contains(stdout, "change") {
+		t.Errorf("second init = %d, %s, want 0 and no change", code, stdout)
+	}
+}
+
+func TestInitListsTheRustChangesItCannotMake(t *testing.T) {
+	setVersion(t, "")
+	added := fakeCargo(t, nil)
+	dir := newRustApp(t, "fn main() {\n    start();\n}\n")
+
+	code, stdout, _ := runCLI(t, dir, "init")
+	if code != 1 {
+		t.Errorf("init = %d, want 1", code)
+	}
+	for _, want := range []string{"cargo add laravel-pack --optional", "src/main.rs: its main is not"} {
+		if !strings.Contains(stdout, want) {
+			t.Errorf("stdout = %s, want %q", stdout, want)
+		}
+	}
+	if len(*added) > 0 {
+		t.Errorf("a CLI built from source ran cargo add %q", *added)
+	}
+}
+
+func TestBuildBuildsARustApp(t *testing.T) {
+	ran := fakeCommands(t)
+	setHost(t, "linux", "amd64")
+	// t.Setenv puts the old value back after the test.
+	t.Setenv("RUSTFLAGS", "")
+	if err := os.Unsetenv("RUSTFLAGS"); err != nil {
+		t.Fatal(err)
+	}
+	fakeCargo(t, &cargoDependency{Name: "laravel-pack", Req: "^0.3.0", Optional: true}, "x86_64-unknown-linux-gnu")
+	dir := rustBuildApp(t, `, "mode": "desktop", "publisher": "Example <dev@example.com>", "linux": {"targets": ["binary", "rpm"]}`)
+
+	code, stdout, stderr := runCLI(t, dir, "build")
+	if code != 0 {
+		t.Fatalf("build = %d, want 0\nstdout: %s\nstderr: %s", code, stdout, stderr)
+	}
+
+	builds := cargoBuilds(*ran)
+	if len(builds) != 1 {
+		t.Fatalf("cargo builds = %d, want 1", len(builds))
+	}
+	abs, _ := filepath.Abs(dir)
+	args := strings.Join(builds[0].Args, " ")
+	for _, want := range []string{
+		"cargo build --release --target x86_64-unknown-linux-gnu --bin notes --features laravel-pack,laravel-pack/desktop",
+		`profile.release.strip="symbols"`,
+		`target.x86_64-unknown-linux-gnu.rustflags=[`,
+		`"--remap-path-prefix=` + abs + `=/app"`,
+	} {
+		if !strings.Contains(args, want) {
+			t.Errorf("cargo args = %s\nwant %s", args, want)
+		}
+	}
+	binary, err := os.ReadFile(filepath.Join(dir, "dist", "notes-1.2.0-linux-amd64"))
+	if err != nil || string(binary) != "binary for x86_64-unknown-linux-gnu" {
+		t.Errorf("binary target = %q, %v, want the cargo binary", binary, err)
+	}
+	rpm, err := os.ReadFile(filepath.Join(dir, "dist", "notes-1.2.0-1.x86_64.rpm"))
+	if err != nil || !strings.Contains(string(rpm), "libwebkit2gtk-4.1.so.0") {
+		t.Errorf("the rpm: %v, want it to need WebKitGTK 4.1", err)
+	}
+	gen, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(generate.RustFile)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`("public/build/manifest.json", include_bytes!(`, `("public/favicon.ico", include_bytes!(`, `("resources/views/app.blade.php", include_bytes!(`} {
+		if !strings.Contains(string(gen), want) {
+			t.Errorf("generated file = %s\nwant %s", gen, want)
+		}
+	}
+}
+
+func TestBuildAddsTheRemapToRUSTFLAGSWhenItIsSet(t *testing.T) {
+	ran := fakeCommands(t)
+	setHost(t, "linux", "amd64")
+	t.Setenv("RUSTFLAGS", "-Ctarget-cpu=native")
+	fakeCargo(t, &cargoDependency{Name: "laravel-pack", Req: "^0.3.0", Optional: true}, "x86_64-unknown-linux-gnu")
+	dir := rustBuildApp(t, "")
+
+	if code, stdout, stderr := runCLI(t, dir, "build"); code != 0 {
+		t.Fatalf("build = %d, want 0\nstdout: %s\nstderr: %s", code, stdout, stderr)
+	}
+
+	cmd := cargoBuilds(*ran)[0]
+	if flags := envOf(cmd, "RUSTFLAGS"); !strings.HasPrefix(flags, "-Ctarget-cpu=native --remap-path-prefix=") {
+		t.Errorf("RUSTFLAGS = %q, want the developer's flags and then the remap", flags)
+	}
+	if strings.Contains(strings.Join(cmd.Args, " "), ".rustflags=") {
+		t.Errorf("cargo args = %q, want no rustflags in the config, which cargo would not read", cmd.Args)
+	}
+}
+
+func TestBuildStopsARustAppBeforeItBuildsAnything(t *testing.T) {
+	optional := &cargoDependency{Name: "laravel-pack", Req: "^0.3.0", Optional: true}
+	for _, tc := range []struct {
+		name, fields, main string
+		dep                *cargoDependency
+		installed          []string
+		want               string
+	}{
+		{"no runtime", "", "", nil, []string{"x86_64-unknown-linux-gnu"}, "the app does not depend on laravel-pack in Cargo.toml"},
+		{"runtime not optional", "", "", &cargoDependency{Name: "laravel-pack"}, []string{"x86_64-unknown-linux-gnu"}, "but not as optional"},
+		{"main not changed", "", rustMainSource, optional, []string{"x86_64-unknown-linux-gnu"}, "src/main.rs does not call laravel_pack::run"},
+		{"target not installed", "", "", optional, nil, "rustup target add x86_64-unknown-linux-gnu"},
+		{"another OS", `, "windows": {}`, "", optional, []string{"x86_64-unknown-linux-gnu"}, "builds for windows only on windows"},
+		{"another desktop arch", `, "mode": "desktop", "linux": {"arch": ["arm64"]}`, "", optional, []string{"aarch64-unknown-linux-gnu"}, "builds for arm64 only on a arm64 computer"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ran := fakeCommands(t)
+			setHost(t, "linux", "amd64")
+			fakeCargo(t, tc.dep, tc.installed...)
+			dir := rustBuildApp(t, tc.fields)
+			if tc.main != "" {
+				if err := os.WriteFile(filepath.Join(dir, "src", "main.rs"), []byte(tc.main), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			code, _, stderr := runCLI(t, dir, "build")
+			if code != 1 || !strings.Contains(stderr, tc.want) {
+				t.Errorf("build = %d, %s\nwant 1 and %q", code, stderr, tc.want)
+			}
+			if len(*ran) > 0 {
+				t.Errorf("build ran %q before it stopped", (*ran)[0].Args)
+			}
+		})
+	}
+}
+
+func TestRustRuntimeWarnings(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		dep     *cargoDependency
+		version string
+		warns   bool
+	}{
+		{"same release", &cargoDependency{Req: "^0.3.0"}, "v0.3.0", false},
+		{"exact release", &cargoDependency{Req: "=0.3.0"}, "v0.3.0", false},
+		{"other release", &cargoDependency{Req: "^0.2.0"}, "v0.3.0", true},
+		{"local copy", &cargoDependency{Req: "*", Path: "/src/laravel-pack/rust"}, "v0.3.0", false},
+		{"CLI from source", &cargoDependency{Req: "^0.2.0"}, "", false},
+		{"no runtime", nil, "v0.3.0", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			warnings := rustRuntimeWarnings(tc.dep, tc.version)
+			if (len(warnings) > 0) != tc.warns {
+				t.Errorf("warnings = %q, want a warning: %v", warnings, tc.warns)
+			}
+		})
+	}
+}
+
+func TestSetsBuildRustflags(t *testing.T) {
+	dir := t.TempDir()
+	for name, tc := range map[string]struct {
+		toml string
+		want bool
+	}{
+		"build table":  {"[build]\nrustc-wrapper = \"sccache\"\nrustflags = [\"-Cdebuginfo=0\"]\n", true},
+		"dotted key":   {"build.rustflags = [\"-Cdebuginfo=0\"]\n", true},
+		"target table": {"[build]\njobs = 4\n\n[target.x86_64-unknown-linux-gnu]\nrustflags = [\"-Clink-arg=-fuse-ld=mold\"]\n", false},
+	} {
+		path := filepath.Join(dir, name+".toml")
+		if err := os.WriteFile(path, []byte(tc.toml), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if got := setsBuildRustflags(path); got != tc.want {
+			t.Errorf("%s: setsBuildRustflags = %v, want %v", name, got, tc.want)
+		}
+	}
+}
