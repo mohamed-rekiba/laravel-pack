@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.5.0](https://github.com/mohamed-rekiba/laravel-pack/compare/v0.4.1...v0.5.0) (2026-12-06)
+
+
+### Features
+
+* **cli:** add doctor, to check the app and this computer before a build ([#28](https://github.com/mohamed-rekiba/laravel-pack/issues/28)) ([5f5f7a7](https://github.com/mohamed-rekiba/laravel-pack/commit/5f5f7a78c810750a83ed91be21aa974069615ff4))
+* **site:** redesign the page around the config and the build, with a design system ([#25](https://github.com/mohamed-rekiba/laravel-pack/issues/25)) ([822c93d](https://github.com/mohamed-rekiba/laravel-pack/commit/822c93de77c87e669752f28e9b7740399942b2b6))
+
+
+### Bug Fixes
+
+* **ci:** publish the crate to crates.io on each release ([#24](https://github.com/mohamed-rekiba/laravel-pack/issues/24)) ([b3d6bcd](https://github.com/mohamed-rekiba/laravel-pack/commit/b3d6bcd736406744e8b9ce64847250a97b9d4c07))
+* **init:** add the Rust crate from its git tag when crates.io has no release ([#26](https://github.com/mohamed-rekiba/laravel-pack/issues/26)) ([0b84fec](https://github.com/mohamed-rekiba/laravel-pack/commit/0b84fec55e65aaa9a47c08fcb2703c3c7750bf58))
+* **rust:** end a second start cleanly, and show the app icon on Wayland ([#27](https://github.com/mohamed-rekiba/laravel-pack/issues/27)) ([7fdb79d](https://github.com/mohamed-rekiba/laravel-pack/commit/7fdb79da6195c97ba640af604616928d7a6bad33))
+
 ## [0.4.1](https://github.com/mohamed-rekiba/laravel-pack/compare/v0.4.0...v0.4.1) (2026-12-06)
 
 
