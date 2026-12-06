@@ -75,3 +75,10 @@ for (const button of document.querySelectorAll("[data-copy]")) {
 		}, 1600);
 	});
 }
+
+// A click on a diagram opens the SVG of the theme on screen.
+for (const link of document.querySelectorAll(".diagrams a")) {
+	link.addEventListener("click", () => {
+		link.href = link.querySelector("img").currentSrc;
+	});
+}

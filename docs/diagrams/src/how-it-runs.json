@@ -3,7 +3,7 @@
  "title": "What happens when the end user opens the app",
  "desc": "An isometric scene on the end user's computer. The end user opens the app. On each start, the runtime library writes the embedded assets to the data directory, and on the first start it writes a new APP_KEY there. It starts the app's server on 127.0.0.1, on a free port. The runtime library waits until the server answers on /up, then opens the window, which shows the app. The server talks to the app's database. When the end user closes the window, the server stops. A dot shows one start.",
  "size": [
-  1240,
+  1150,
   680
  ],
  "origin": [
