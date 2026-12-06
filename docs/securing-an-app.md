@@ -35,6 +35,7 @@ The data directory has mode `700`, so other users of the computer cannot read it
 The CLI always:
 
 - builds with `-trimpath`, so the binary holds no paths of your computer;
+- stops when a binary still holds your home folder, and names the path. A `replace` line in `go.mod` with an absolute path to a folder in your home folder writes that path into the binary: use a relative path;
 - builds with `-ldflags="-s -w -buildid= -B none"`, so the binary holds no symbol table, no debug data, and no build ID;
 - makes the same bytes from the same source, Go version, and config. A desktop build for Linux also needs the same C compiler and libraries;
 - writes `SHA256SUMS` to the output folder, with one line for each target.

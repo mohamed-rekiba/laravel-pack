@@ -25,7 +25,9 @@ fn main() -> ExitCode {
 // targets. It returns the arguments of each cargo add.
 func fakeCargo(t *testing.T, dep *cargoDependency, installed ...string) *[][]string {
 	t.Helper()
-	oldMetadata, oldTargets, oldAdd := cargoMetadata, installedTargets, cargoAdd
+	oldMetadata, oldTargets, oldAdd, oldLink := cargoMetadata, installedTargets, cargoAdd, cargoLinkFolder
+	linkFolder := filepath.Join(t.TempDir(), "laravel-pack-1000")
+	cargoLinkFolder = func() string { return linkFolder }
 	cargoMetadata = func(dir string) ([]byte, error) {
 		abs, err := filepath.Abs(dir)
 		if err != nil {
@@ -54,7 +56,9 @@ func fakeCargo(t *testing.T, dep *cargoDependency, installed ...string) *[][]str
 		added = append(added, args)
 		return nil
 	}
-	t.Cleanup(func() { cargoMetadata, installedTargets, cargoAdd = oldMetadata, oldTargets, oldAdd })
+	t.Cleanup(func() {
+		cargoMetadata, installedTargets, cargoAdd, cargoLinkFolder = oldMetadata, oldTargets, oldAdd, oldLink
+	})
 	return &added
 }
 
@@ -244,6 +248,122 @@ func TestBuildBuildsARustApp(t *testing.T) {
 		if !strings.Contains(string(gen), want) {
 			t.Errorf("generated file = %s\nwant %s", gen, want)
 		}
+	}
+}
+
+// fakeHomes gives one test its own home folder and cargo home. It returns
+// the cargo home, and the link to it that build makes. Call it after
+// fakeCargo, which sets the folder of the link.
+func fakeHomes(t *testing.T) (cargoHome, link string) {
+	t.Helper()
+	root := t.TempDir()
+	t.Setenv("HOME", filepath.Join(root, "home", "someone"))
+	cargoHome = filepath.Join(root, "home", "someone", ".cargo")
+	if err := os.MkdirAll(cargoHome, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("CARGO_HOME", cargoHome)
+	return cargoHome, filepath.Join(cargoLinkFolder(), "cargo")
+}
+
+func TestBuildRunsCargoWithACargoHomeOutsideTheHomeFolder(t *testing.T) {
+	ran := fakeCommands(t)
+	setHost(t, "linux", "amd64")
+	unsetEnv(t, "RUSTFLAGS")
+	unsetEnv(t, "CARGO_ENCODED_RUSTFLAGS")
+	fakeCargo(t, &cargoDependency{Name: "laravel-pack", Req: "^0.3.0", Optional: true}, "x86_64-unknown-linux-gnu")
+	cargoHome, link := fakeHomes(t)
+	dir := rustBuildApp(t, "")
+
+	if code, stdout, stderr := runCLI(t, dir, "build"); code != 0 {
+		t.Fatalf("build = %d, want 0\nstdout: %s\nstderr: %s", code, stdout, stderr)
+	}
+
+	cmd := cargoBuilds(*ran)[0]
+	if got := envOf(cmd, "CARGO_HOME"); got != link {
+		t.Errorf("CARGO_HOME = %q, want the link %q", got, link)
+	}
+	if target, err := os.Readlink(link); err != nil || target != cargoHome {
+		t.Errorf("the link points to %q, %v, want %q", target, err, cargoHome)
+	}
+	info, err := os.Stat(filepath.Dir(link))
+	if err != nil || info.Mode().Perm() != 0o700 {
+		t.Errorf("the folder of the link: %v, %v, want mode 0700", info, err)
+	}
+	if args := strings.Join(cmd.Args, " "); !strings.Contains(args, `"--remap-path-prefix=`+link+`=/cargo"`) {
+		t.Errorf("cargo args = %s\nwant the remap of the link to /cargo", args)
+	}
+
+	// A second build uses the same link.
+	if code, _, stderr := runCLI(t, dir, "build"); code != 0 {
+		t.Errorf("second build = %d, %s, want 0", code, stderr)
+	}
+}
+
+func TestBuildRefusesAFolderForTheCargoHomeLinkThatOthersCanChange(t *testing.T) {
+	for name, prepare := range map[string]func(t *testing.T, folder string){
+		"open mode": func(t *testing.T, folder string) {
+			if err := os.MkdirAll(folder, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Chmod(folder, 0o777); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"symlink": func(t *testing.T, folder string) {
+			if err := os.MkdirAll(filepath.Dir(folder), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(t.TempDir(), folder); err != nil {
+				t.Fatal(err)
+			}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ran := fakeCommands(t)
+			setHost(t, "linux", "amd64")
+			fakeCargo(t, &cargoDependency{Name: "laravel-pack", Req: "^0.3.0", Optional: true}, "x86_64-unknown-linux-gnu")
+			_, link := fakeHomes(t)
+			prepare(t, filepath.Dir(link))
+			dir := rustBuildApp(t, "")
+
+			code, _, stderr := runCLI(t, dir, "build")
+			if code != 1 || !strings.Contains(stderr, filepath.Dir(link)) {
+				t.Errorf("build = %d, %s\nwant 1 and the folder of the link", code, stderr)
+			}
+			if len(cargoBuilds(*ran)) > 0 {
+				t.Error("build ran cargo with a cargo home that others can change")
+			}
+		})
+	}
+}
+
+func TestBuildStopsWhenARustBinaryHoldsTheHomeFolder(t *testing.T) {
+	ran := fakeCommands(t)
+	setHost(t, "linux", "amd64")
+	fakeCargo(t, &cargoDependency{Name: "laravel-pack", Req: "^0.3.0", Optional: true}, "x86_64-unknown-linux-gnu")
+	fakeHomes(t)
+	home := os.Getenv("HOME")
+	dir := rustBuildApp(t, "")
+	old := runCommand
+	runCommand = func(cmd *exec.Cmd) error {
+		if err := old(cmd); err != nil || cmd.Args[0] != "cargo" {
+			return err
+		}
+		out := filepath.Join(cmd.Dir, "target", "x86_64-unknown-linux-gnu", "release", "notes")
+		return os.WriteFile(out, []byte("code\x00"+home+"/src/vendor/lib.rs\x00more"), 0o755)
+	}
+	t.Cleanup(func() { runCommand = old })
+
+	code, _, stderr := runCLI(t, dir, "build")
+	if code != 1 || !strings.Contains(stderr, home+"/src/vendor/lib.rs") {
+		t.Errorf("build = %d, %s\nwant 1 and the path that the binary holds", code, stderr)
+	}
+	if len(cargoBuilds(*ran)) != 1 {
+		t.Errorf("cargo builds = %d, want 1", len(cargoBuilds(*ran)))
+	}
+	if _, err := os.Stat(filepath.Join(dir, "dist", "notes-1.2.0-linux-amd64")); err == nil {
+		t.Error("build wrote the binary target that holds the home folder")
 	}
 }
 

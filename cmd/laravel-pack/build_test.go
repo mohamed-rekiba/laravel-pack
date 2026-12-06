@@ -251,6 +251,31 @@ func TestBuildMakesTheSameBytesTwice(t *testing.T) {
 	}
 }
 
+func TestBuildStopsWhenAGoBinaryHoldsTheHomeFolder(t *testing.T) {
+	fakeCommands(t)
+	setHost(t, "linux", "amd64")
+	home := filepath.Join(t.TempDir(), "home", "someone")
+	t.Setenv("HOME", home)
+	dir := buildApp(t, "")
+	old := runCommand
+	runCommand = func(cmd *exec.Cmd) error {
+		if err := old(cmd); err != nil || cmd.Args[0] != "go" {
+			return err
+		}
+		out := cmd.Args[slices.Index(cmd.Args, "-o")+1]
+		return os.WriteFile(out, []byte("dep\t=> "+home+"/src/runtime\n"), 0o755)
+	}
+	t.Cleanup(func() { runCommand = old })
+
+	code, _, stderr := runCLI(t, dir, "build")
+	if code != 1 || !strings.Contains(stderr, home+"/src/runtime") {
+		t.Errorf("build = %d, %s\nwant 1 and the path that the binary holds", code, stderr)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "dist", "notes-1.2.0-linux-amd64")); err == nil {
+		t.Error("build wrote the binary target that holds the home folder")
+	}
+}
+
 func TestBuildLinksTheWindowsResourcesAndThenRemovesThem(t *testing.T) {
 	fakeCommands(t)
 	fake := runCommand
