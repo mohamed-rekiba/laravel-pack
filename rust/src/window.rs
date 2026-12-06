@@ -9,8 +9,8 @@ use std::time::{Duration, Instant};
 
 use laravel::foundation::ApplicationBuilder;
 use tao::dpi::LogicalSize;
-use tao::event::{Event, WindowEvent};
-use tao::event_loop::{ControlFlow, EventLoopBuilder};
+use tao::event::{Event, StartCause, WindowEvent};
+use tao::event_loop::{ControlFlow, EventLoopBuilder, EventLoopProxy, EventLoopWindowTarget};
 use tao::window::WindowBuilder;
 use wry::WebViewBuilder;
 
@@ -61,48 +61,48 @@ where
     let mut builder = EventLoopBuilder::<UserEvent>::with_user_event();
     #[cfg(target_os = "linux")]
     {
-        // GTK uses the app ID as the Wayland app ID, which must match the
-        // file name of the desktop entry.
+        // The Wayland app ID must match the file name of the desktop entry,
+        // or the compositor shows no icon. GTK3 takes it from the program
+        // name, the binary's file name by default, so the program name must
+        // be the identifier. GTK reads it on init, so set it first.
+        set_program_name(assets.identifier);
         use tao::platform::unix::EventLoopBuilderExtUnix;
         builder.with_app_id(assets.identifier);
     }
     let event_loop = builder.build();
 
-    let proxy = event_loop.create_proxy();
-    std::thread::spawn(move || {
-        let code = configure()
-            .with_middleware(|middleware, _| {
-                middleware.prepend(launch::check);
-            })
-            .run();
-        let _ = proxy.send_event(UserEvent::Stopped(code));
-    });
-    let proxy = event_loop.create_proxy();
-    let up = format!("127.0.0.1:{port}");
-    std::thread::spawn(move || {
-        let event = if wait_until_up(&up, secret) {
-            UserEvent::Ready
-        } else {
-            UserEvent::NotUp
-        };
-        let _ = proxy.send_event(event);
-    });
-
-    // The window opens at once, and loads the app when the server is up.
-    let (window, webview) = match open_window(&event_loop, &assets) {
-        Ok(opened) => opened,
-        Err(error) => {
-            eprintln!("laravel-pack: the window did not open: {error}");
-            return ExitCode::FAILURE;
-        }
-    };
+    // The window opens on the first Init event. On Linux, GTK sends Init only
+    // to the first copy of the app. A second copy forwards its start to the
+    // first one over D-Bus, and tao ends it before the loop runs. A window
+    // opened before the loop would crash the second copy in GTK.
     let open = format!("{url}{}", launch::open_path(secret));
-    event_loop.run(move |event, _, control_flow| {
+    let proxy = event_loop.create_proxy();
+    let mut configure = Some(configure);
+    let mut opened: Option<(tao::window::Window, wry::WebView)> = None;
+    event_loop.run(move |event, target, control_flow| {
         *control_flow = ControlFlow::Wait;
-        // The window and the webview live as long as the event loop.
-        let _ = &window;
         match event {
+            Event::NewEvents(StartCause::Init) => {
+                if let Some((window, _)) = &opened {
+                    // The end user started the app again: show the open window.
+                    window.set_focus();
+                    return;
+                }
+                if let Some(configure) = configure.take() {
+                    start(configure, proxy.clone(), port, secret);
+                }
+                // The window opens at once, and loads the app when the server
+                // is up.
+                match open_window(target, &assets) {
+                    Ok(window) => opened = Some(window),
+                    Err(error) => {
+                        eprintln!("laravel-pack: the window did not open: {error}");
+                        std::process::exit(1);
+                    }
+                }
+            }
             Event::UserEvent(UserEvent::Ready) => {
+                let Some((_, webview)) = &opened else { return };
                 if let Err(error) = webview.load_url(&open) {
                     eprintln!("laravel-pack: the window did not load the app: {error}");
                     std::process::exit(1);
@@ -129,10 +129,50 @@ where
     })
 }
 
+/// Starts the server on port, and a thread that tells the event loop when the
+/// server answers on `/up`.
+fn start<F>(configure: F, proxy: EventLoopProxy<UserEvent>, port: u16, secret: &'static str)
+where
+    F: FnOnce() -> ApplicationBuilder + Send + 'static,
+{
+    let stopped = proxy.clone();
+    std::thread::spawn(move || {
+        let code = configure()
+            .with_middleware(|middleware, _| {
+                middleware.prepend(launch::check);
+            })
+            .run();
+        let _ = stopped.send_event(UserEvent::Stopped(code));
+    });
+    let up = format!("127.0.0.1:{port}");
+    std::thread::spawn(move || {
+        let event = if wait_until_up(&up, secret) {
+            UserEvent::Ready
+        } else {
+            UserEvent::NotUp
+        };
+        let _ = proxy.send_event(event);
+    });
+}
+
+/// Sets GLib's program name. GTK links GLib, so the crate calls it without a
+/// dependency of its own.
+#[cfg(target_os = "linux")]
+fn set_program_name(name: &str) {
+    unsafe extern "C" {
+        fn g_set_prgname(prgname: *const std::ffi::c_char);
+    }
+    let Ok(name) = std::ffi::CString::new(name) else {
+        return;
+    };
+    // SAFETY: name is a valid C string for the call, and GLib copies it.
+    unsafe { g_set_prgname(name.as_ptr()) };
+}
+
 /// Opens the window and its empty webview. The webview lives as long as the
 /// window, so the caller keeps both.
 fn open_window(
-    target: &tao::event_loop::EventLoopWindowTarget<UserEvent>,
+    target: &EventLoopWindowTarget<UserEvent>,
     assets: &Assets,
 ) -> Result<(tao::window::Window, wry::WebView), Box<dyn std::error::Error>> {
     let w = assets.window;
