@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"fmt"
 	"os"
@@ -167,17 +168,149 @@ func TestBuildSetsTheFlagsOfDesktopMode(t *testing.T) {
 	}
 }
 
-func TestBuildWarnsAboutTargetsItDoesNotBuildYet(t *testing.T) {
+// sourceDate makes the archives and the packages of one test use a fixed time.
+func sourceDate(t *testing.T) {
+	t.Helper()
+	t.Setenv("SOURCE_DATE_EPOCH", "1767312000")
+}
+
+func TestBuildMakesTheArchivesAndThePackages(t *testing.T) {
 	fakeCommands(t)
 	setHost(t, "linux", "amd64")
-	dir := buildApp(t, `, "linux": {"targets": ["binary", "tar.gz"]}`)
+	sourceDate(t)
+	dir := buildApp(t, `, "publisher": "Example <dev@example.com>",
+		"linux": {"targets": ["binary", "tar.gz", "deb", "rpm"]},
+		"windows": {"targets": ["exe", "zip"]},
+		"macos": {"targets": ["zip"]}`)
+
+	if code, stdout, stderr := runCLI(t, dir, "build"); code != 0 {
+		t.Fatalf("build = %d, want 0\nstdout: %s\nstderr: %s", code, stdout, stderr)
+	}
+	sums, err := os.ReadFile(filepath.Join(dir, "dist", "SHA256SUMS"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		"notes-1.2.0-1.x86_64.rpm",
+		"notes-1.2.0-linux-amd64",
+		"notes-1.2.0-linux-amd64.tar.gz",
+		"notes-1.2.0-macos-arm64.zip",
+		"notes-1.2.0-windows-amd64.exe",
+		"notes-1.2.0-windows-amd64.zip",
+		"notes_1.2.0_amd64.deb",
+	}
+	var names []string
+	for line := range strings.Lines(string(sums)) {
+		names = append(names, strings.Fields(line)[1])
+	}
+	if strings.Join(names, " ") != strings.Join(want, " ") {
+		t.Errorf("SHA256SUMS names = %q, want %q", names, want)
+	}
+	for _, name := range want {
+		if _, err := os.Stat(filepath.Join(dir, "dist", name)); err != nil {
+			t.Errorf("target %s: %v", name, err)
+		}
+	}
+}
+
+func TestBuildMakesTheSameBytesTwice(t *testing.T) {
+	fakeCommands(t)
+	setHost(t, "linux", "amd64")
+	sourceDate(t)
+	dir := buildApp(t, `, "mode": "desktop", "publisher": "Example <dev@example.com>",
+		"linux": {"targets": ["tar.gz", "deb", "rpm"]},
+		"windows": {"targets": ["zip"]},
+		"macos": {"targets": ["app", "zip"]}`)
+
+	var sums [2][]byte
+	for i := range sums {
+		if code, _, stderr := runCLI(t, dir, "build"); code != 0 {
+			t.Fatalf("build %d = %d: %s", i, code, stderr)
+		}
+		data, err := os.ReadFile(filepath.Join(dir, "dist", "SHA256SUMS"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		sums[i] = data
+	}
+	if !bytes.Equal(sums[0], sums[1]) {
+		t.Errorf("two builds differ:\n%s\n%s", sums[0], sums[1])
+	}
+}
+
+func TestBuildLinksTheWindowsResourcesAndThenRemovesThem(t *testing.T) {
+	fakeCommands(t)
+	fake := runCommand
+	var seen []string
+	runCommand = func(cmd *exec.Cmd) error {
+		if cmd.Args[0] == "go" {
+			found, _ := filepath.Glob(filepath.Join(cmd.Dir, "*.syso"))
+			for _, f := range found {
+				seen = append(seen, envOf(cmd, "GOOS")+" "+filepath.Base(f))
+			}
+		}
+		return fake(cmd)
+	}
+	setHost(t, "linux", "amd64")
+	dir := buildApp(t, `, "linux": {}, "windows": {"arch": ["amd64", "arm64"]}`)
+
+	if code, _, stderr := runCLI(t, dir, "build"); code != 0 {
+		t.Fatalf("build = %d: %s", code, stderr)
+	}
+	want := "windows laravelpack_windows_amd64.syso,windows laravelpack_windows_arm64.syso"
+	if strings.Join(seen, ",") != want {
+		t.Errorf("go build saw %q, want %q", seen, want)
+	}
+	if left, _ := filepath.Glob(filepath.Join(dir, "*.syso")); len(left) > 0 {
+		t.Errorf("after the build, %q is there", left)
+	}
+}
+
+func TestBuildRunsTheSignCommands(t *testing.T) {
+	ran := fakeCommands(t)
+	setHost(t, "linux", "amd64")
+	sourceDate(t)
+	dir := buildApp(t, `, "mode": "desktop",
+		"windows": {"targets": ["exe", "zip"], "sign": ["signtool", "sign", "{file}"]},
+		"macos": {"targets": ["app", "zip"], "sign": ["sign-mac", "--app={file}"]}`)
+
+	if code, stdout, stderr := runCLI(t, dir, "build"); code != 0 {
+		t.Fatalf("build = %d\nstdout: %s\nstderr: %s", code, stdout, stderr)
+	}
+	var signed []string
+	for _, cmd := range *ran {
+		switch cmd.Args[0] {
+		case "signtool":
+			signed = append(signed, "signtool "+filepath.Base(cmd.Args[2]))
+		case "sign-mac":
+			signed = append(signed, "sign-mac "+filepath.Base(strings.TrimPrefix(cmd.Args[1], "--app=")))
+		}
+	}
+	want := "signtool notes-1.2.0-windows-amd64.exe,sign-mac Notes-1.2.0-macos-arm64.app"
+	if strings.Join(signed, ",") != want {
+		t.Errorf("signed %q, want %q", signed, want)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "dist", "Notes-1.2.0-macos-arm64.app", "Contents", "Info.plist")); err != nil {
+		t.Errorf("the app bundle: %v", err)
+	}
+	sums, err := os.ReadFile(filepath.Join(dir, "dist", "SHA256SUMS"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(sums), ".app\n") || !strings.Contains(string(sums), "notes-1.2.0-macos-arm64.zip") {
+		t.Errorf("SHA256SUMS = %q, want the zip and no line for the app bundle folder", sums)
+	}
+}
+
+func TestBuildStopsWhenTheGPGKeyIsNotThere(t *testing.T) {
+	fakeCommands(t)
+	setHost(t, "linux", "amd64")
+	t.Setenv("LARAVEL_PACK_GPG_KEY", filepath.Join(t.TempDir(), "missing.asc"))
+	dir := buildApp(t, `, "publisher": "Example <dev@example.com>", "linux": {"targets": ["deb"]}`)
 
 	code, _, stderr := runCLI(t, dir, "build")
-	if code != 0 {
-		t.Fatalf("build = %d, want 0: %s", code, stderr)
-	}
-	if !strings.Contains(stderr, `linux.targets: this version of the CLI does not build "tar.gz" yet`) {
-		t.Errorf("stderr = %q, want a warning about tar.gz", stderr)
+	if code != 1 || !strings.Contains(stderr, "LARAVEL_PACK_GPG_KEY") {
+		t.Errorf("build = %d, stderr = %q, want 1 and the key setting named", code, stderr)
 	}
 }
 
@@ -271,6 +404,13 @@ func TestBuildStopsBeforeItBuildsAnything(t *testing.T) {
 					return err
 				}
 				return os.WriteFile(filepath.Join(dir, "public", "hot"), []byte("http://localhost:5173"), 0o644)
+			},
+		},
+		{
+			name: "the app has its own .syso file", fields: `, "windows": {}`, host: "linux",
+			want: "rsrc_windows_amd64.syso: the CLI writes the Windows resources itself",
+			before: func(dir string) error {
+				return os.WriteFile(filepath.Join(dir, "rsrc_windows_amd64.syso"), []byte("coff"), 0o644)
 			},
 		},
 		{

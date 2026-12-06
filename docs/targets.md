@@ -7,9 +7,9 @@ A target is one output for one platform. The CLI writes each target to the outpu
 | Target | What the CLI writes | What it holds |
 |---|---|---|
 | `binary` | `notes-1.2.0-linux-amd64` | The app. |
-| `tar.gz` | `notes-1.2.0-linux-amd64.tar.gz` | The app. In desktop mode, also the desktop entry and the app icon. |
+| `tar.gz` | `notes-1.2.0-linux-amd64.tar.gz` | The app, as `notes-1.2.0-linux-amd64/notes`. In desktop mode, the app writes its desktop entry and icon to `~/.local/share` when it first runs. |
 | `deb` | `notes_1.2.0_amd64.deb` | An OS package for Debian and Ubuntu. |
-| `rpm` | `notes-1.2.0.x86_64.rpm` | An OS package for Fedora, RHEL, and openSUSE. |
+| `rpm` | `notes-1.2.0-1.x86_64.rpm` | An OS package for Fedora, RHEL, and openSUSE. |
 
 The OS packages install these files:
 
@@ -19,14 +19,21 @@ The OS packages install these files:
 | The desktop entry | `/usr/share/applications/com.example.notes.desktop` | Desktop |
 | The app icon, in each size | `/usr/share/icons/hicolor/<size>/apps/com.example.notes.png` | Desktop |
 
-In desktop mode, the OS packages depend on the WebKitGTK library, so the package manager installs it with the app. When the app finds its desktop entry installed, it does not write one to `~/.local/share`.
+In desktop mode, the OS packages depend on GTK4 and WebKitGTK 6.0, so the package manager installs them with the app:
+
+| Package | Depends on |
+|---|---|
+| `.deb` | `libgtk-4-1` and `libwebkitgtk-6.0-4`, the Debian and Ubuntu packages |
+| `.rpm` | `libgtk-4.so.1()(64bit)` and `libwebkitgtk-6.0.so.4()(64bit)`, the library names that each rpm distribution provides |
+
+`linux.depends` adds more. When the app finds its desktop entry installed, it does not write one to `~/.local/share`.
 
 ## Windows
 
 | Target | What the CLI writes | What it holds |
 |---|---|---|
 | `exe` | `notes-1.2.0-windows-amd64.exe` | The app, with the app icon, the version, and a manifest for screens with high DPI inside it. In desktop mode it starts with no console window. |
-| `zip` | `notes-1.2.0-windows-amd64.zip` | The `.exe`. |
+| `zip` | `notes-1.2.0-windows-amd64.zip` | The `.exe`, as `notes-1.2.0-windows-amd64/notes.exe`. |
 
 The end user needs the WebView2 runtime in desktop mode. Windows 10 and 11 include it.
 
@@ -36,7 +43,7 @@ The end user needs the WebView2 runtime in desktop mode. Windows 10 and 11 inclu
 |---|---|---|
 | `binary` | `notes-1.2.0-macos-arm64` | The app, in embed mode. |
 | `app` | `Notes-1.2.0-macos-arm64.app` | The app bundle: the app, `Info.plist`, and the app icon as `.icns`. Desktop mode only. |
-| `zip` | `notes-1.2.0-macos-arm64.zip` | The app bundle in desktop mode, the binary in embed mode. |
+| `zip` | `notes-1.2.0-macos-arm64.zip` | In desktop mode, the app bundle as `Notes.app`. In embed mode, the binary as `notes-1.2.0-macos-arm64/notes`. |
 
 macOS blocks an app bundle that is not notarized when the end user downloads it. To ship to other Macs, set `macos.sign` to a command that signs and notarizes the app bundle with your Apple Developer account. See [Securing an app: signing](securing-an-app.md#signing).
 
@@ -45,11 +52,11 @@ macOS blocks an app bundle that is not notarized when the end user downloads it.
 | What | Why |
 |---|---|
 | `-trimpath` and `-ldflags="-s -w -buildid= -B none"` | The binary holds no paths of your computer, no symbol table, no debug data, and no build ID of Go or of the C linker. |
-| The same bytes from the same source | Anyone can build a release again and compare it. Archive entries are in a fixed order, with the time from `SOURCE_DATE_EPOCH`, or else from the last commit. |
-| `SHA256SUMS` in the output folder | One line for each target, so an end user can check a download. |
+| The same bytes from the same source | Anyone can build a release again and compare it. Archive and package entries are in a fixed order, with the time from `SOURCE_DATE_EPOCH`, or else from the last commit. With neither, the CLI warns and uses the time of the build. A signed target differs each time, because the signature holds its own time. |
+| `SHA256SUMS` in the output folder | One line for each target file, so an end user can check a download. The app bundle is a folder, so it has no line: ship the `.zip`. |
 | A signature, when you set it up | See [Securing an app: signing](securing-an-app.md#signing). |
 
-See [decision 0007](adr/0007-harden-and-sign-each-build.md).
+See [decision 0007](adr/0007-harden-and-sign-each-build.md) and [decision 0011](adr/0011-build-and-sign-every-target-in-go.md).
 
 ## What each build needs on your computer
 
