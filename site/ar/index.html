@@ -144,16 +144,14 @@
 				<div id="start-go" role="tabpanel">
 					<div class="terminal" role="group" aria-label="الأوامر">
 							<div class="terminal-bar"><span class="dots" aria-hidden="true"><span></span><span></span><span></span></span><button class="copy" type="button" data-copy="cmd-go" data-copied="تم النسخ" data-failed="حدّد النص وانسخه">نسخ</button></div>
-<pre id="cmd-go" dir="ltr"><span class="comment"># أضف الأداة. يثبّت هذا الأمر إصدارها في go.mod.</span>
-go get -tool github.com/mohamed-rekiba/laravel-pack/cmd/laravel-pack
-
-<span class="comment"># جهّز التطبيق. يطبع init كل تغيير.</span>
-go tool laravel-pack init --mode desktop
+<pre id="cmd-go" dir="ltr"><span class="comment"># جهّز التطبيق. يطبع init كل تغيير.</span>
+laravel-pack init --mode desktop
 
 <span class="comment"># اضبط الاسم والمعرّف والأيقونة، ثم:</span>
-go tool laravel-pack check
-go tool laravel-pack build</pre>
+laravel-pack check
+laravel-pack build</pre>
 						</div>
+					<p class="note">يضيف <code>init</code> مكتبة التشغيل إلى <code>go.mod</code>، ويغيّر <code>laravel.Run</code> في <code>main.go</code> إلى <code>pack.Run</code>.</p>
 				</div>
 				<div id="start-rust" role="tabpanel" hidden>
 					<div class="terminal" role="group" aria-label="الأوامر">

@@ -144,16 +144,14 @@
 				<div id="start-go" role="tabpanel">
 					<div class="terminal" role="group" aria-label="Commands">
 							<div class="terminal-bar"><span class="dots" aria-hidden="true"><span></span><span></span><span></span></span><button class="copy" type="button" data-copy="cmd-go" data-copied="Copied" data-failed="Select and copy">Copy</button></div>
-<pre id="cmd-go" dir="ltr"><span class="comment"># Add the CLI. This pins its version in go.mod.</span>
-go get -tool github.com/mohamed-rekiba/laravel-pack/cmd/laravel-pack
-
-<span class="comment"># Set up the app. init prints each change.</span>
-go tool laravel-pack init --mode desktop
+<pre id="cmd-go" dir="ltr"><span class="comment"># Set up the app. init prints each change.</span>
+laravel-pack init --mode desktop
 
 <span class="comment"># Set the name, the identifier, and the icon. Then:</span>
-go tool laravel-pack check
-go tool laravel-pack build</pre>
+laravel-pack check
+laravel-pack build</pre>
 						</div>
+					<p class="note"><code>init</code> adds the runtime library to <code>go.mod</code>, and changes <code>laravel.Run</code> in <code>main.go</code> to <code>pack.Run</code>.</p>
 				</div>
 				<div id="start-rust" role="tabpanel" hidden>
 					<div class="terminal" role="group" aria-label="Commands">
