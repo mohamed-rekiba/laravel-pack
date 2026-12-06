@@ -54,6 +54,7 @@ macOS blocks an app bundle that is not notarized when the end user downloads it.
 | `-trimpath` and `-ldflags="-s -w -buildid= -B none"` | The binary holds no paths of your computer, no symbol table, no debug data, and no build ID of Go or of the C linker. |
 | The same bytes from the same source | Anyone can build a release again and compare it. Archive and package entries are in a fixed order, with the time from `SOURCE_DATE_EPOCH`, or else from the last commit. With neither, the CLI warns and uses the time of the build. A signed target differs each time, because the signature holds its own time. |
 | `SHA256SUMS` in the output folder | One line for each target file, so an end user can check a download. The app bundle is a folder, so it has no line: ship the `.zip`. |
+| A check of each binary for the home folder | The CLI stops when a binary holds the path of your home folder, and names the path. It shows your user name. |
 | A signature, when you set it up | See [Securing an app: signing](securing-an-app.md#signing). |
 
 See [decision 0007](adr/0007-harden-and-sign-each-build.md) and [decision 0011](adr/0011-build-and-sign-every-target-in-go.md).

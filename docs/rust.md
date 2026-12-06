@@ -114,18 +114,24 @@ In desktop mode on Linux, the build needs the GTK3 and WebKitGTK 4.1 headers: `g
 
 ### Local paths in the binary
 
-rustc writes the path of each source file into the binary, for panic messages. Those paths hold the developer's home folder. The CLI maps them to fixed names with `--remap-path-prefix`, and strips the symbols. Two builds of the same source on the same computer gave the same bytes. Builds on two computers are not compared, and they differ at least in the two paths of laravel-rust that this section names below.
+The binary holds no path of the home folder of the computer that built it. The CLI does three things for that:
 
-The CLI passes the flags as `target.<triple>.rustflags` in `--config`, and Cargo joins them with the developer's own target rustflags. Cargo has two other rules here:
+- rustc writes the path of each source file into the binary, for panic messages. The CLI maps those paths to fixed names with `--remap-path-prefix`, and strips the symbols.
+- Cargo sets `CARGO_MANIFEST_DIR` of each crate to its folder in the cargo home, and a flag cannot map that string. laravel-rust 0.2 writes it into the binary twice: with `env!("CARGO_MANIFEST_DIR")`, for its error page, and with `embed!`, for its own views. So the CLI runs cargo with `CARGO_HOME` set to a symlink to your cargo home: `/tmp/laravel-pack-<user ID>/cargo` on Linux and macOS, and `%SystemDrive%\laravel-pack\cargo` on Windows. The binary then holds that path, with no user name. Cargo reads its config and the source of each crate through the link, so the CLI stops when the folder of the link is not a real folder that only you own and can change. On Windows, the CLI does not check the owner.
+- After the build, the CLI stops when the binary still holds your home folder, and names the path. A crate in your home folder that writes its own folder into the binary causes this, for example a path dependency. Move that crate out of the home folder.
+
+The CLI passes its rustflags as `target.<triple>.rustflags` in `--config`, and Cargo joins them with the developer's own target rustflags. Cargo has two other rules here:
 
 - When `CARGO_ENCODED_RUSTFLAGS` or `RUSTFLAGS` is set, Cargo reads no rustflags from its config. Then the CLI adds its flags to those, and passes them all in `CARGO_ENCODED_RUSTFLAGS`, which keeps a path with a space in one flag.
 - When target rustflags are set, Cargo does not read `build.rustflags`. The CLI warns when a cargo config file sets `build.rustflags`. Move those flags to `[target.<triple>]`.
 
-laravel-rust 0.2 writes two of its own folders into the binary: one with `env!("CARGO_MANIFEST_DIR")`, to sort the frames of a stack trace on its error page, and one with `embed!`, for its own views. A flag cannot map those strings, so the binary still holds two paths of the cargo registry, with the home folder of the computer that built it. laravel-rust does not read either path at run time.
+Two builds of the same source on the same computer gave the same bytes. Two computers give the same paths when the user ID is the same. Builds on two computers are not compared.
 
 ### Windows
 
 A Rust `.exe` has no icon and no version information, because the CLI links the Windows resources only into a Go binary. In desktop mode, the CLI links the `.exe` as a GUI program with `/SUBSYSTEM:WINDOWS`, so it starts with no console window.
+
+Windows lets a user make a symlink only in Developer Mode or as an administrator. Without either, the CLI stops before the build, when it makes the link to the cargo home.
 
 The Windows and macOS builds of a Rust app are not tested yet: the CLI was run on Linux only.
 

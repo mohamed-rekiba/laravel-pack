@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 
@@ -362,13 +363,13 @@ func checkRustTargets(platforms []platform) error {
 // cargoBuild is the cargo build command for one platform and architecture.
 // The rustflags take out the paths of this computer. Strip takes out the
 // symbol table and the debug data.
-func cargoBuild(dir string, cfg config.Config, app rustApp, p platform, arch string) *exec.Cmd {
+func cargoBuild(dir string, cfg config.Config, app rustApp, p platform, arch, cargoHome string) *exec.Cmd {
 	triple := rustTriples[p.goos+"/"+arch]
 	features := rustCrate
 	if cfg.Mode == config.Desktop {
 		features += "," + rustCrate + "/desktop"
 	}
-	flags := remapFlags(dir, app.targetDir)
+	flags := remapFlags(dir, app.targetDir, cargoHome)
 	if cfg.Mode == config.Desktop && p.goos == "windows" {
 		// A GUI program starts with no console window.
 		flags = append(flags, "-Clink-arg=/SUBSYSTEM:WINDOWS", "-Clink-arg=/ENTRY:mainCRTStartup")
@@ -376,7 +377,10 @@ func cargoBuild(dir string, cfg config.Config, app rustApp, p platform, arch str
 
 	args := []string{"build", "--release", "--target", triple, "--bin", app.bin, "--features", features,
 		"--config", `profile.release.strip="symbols"`}
-	env := os.Environ()
+	// Cargo sets CARGO_MANIFEST_DIR of each crate from the cargo home. A
+	// crate that writes it into the binary, as laravel-rust does, would show
+	// the home folder of the builder.
+	env := append(os.Environ(), "CARGO_HOME="+cargoHome)
 	if developer, ok := developerRustflags(); ok {
 		// Cargo reads no rustflags from its config when the environment sets
 		// them. The encoded form keeps a path with a space in one flag.
@@ -412,23 +416,19 @@ func developerRustflags() ([]string, bool) {
 // remapFlags map each local folder in the paths that rustc writes into the
 // binary to a fixed name. When several match, rustc takes the last one, so
 // the home folder comes first.
-func remapFlags(dir, targetDir string) []string {
+func remapFlags(dir, targetDir, cargoLink string) []string {
 	var pairs [][2]string
 	home, _ := os.UserHomeDir()
 	if home != "" {
 		pairs = append(pairs, [2]string{home, "~"})
-	}
-	cargoHome := os.Getenv("CARGO_HOME")
-	if cargoHome == "" && home != "" {
-		cargoHome = filepath.Join(home, ".cargo")
 	}
 	rustupHome := os.Getenv("RUSTUP_HOME")
 	if rustupHome == "" && home != "" {
 		rustupHome = filepath.Join(home, ".rustup")
 	}
 	abs, _ := filepath.Abs(dir)
-	pairs = append(pairs, [2]string{cargoHome, "/cargo"}, [2]string{rustupHome, "/rustup"},
-		[2]string{targetDir, "/target"}, [2]string{abs, "/app"})
+	pairs = append(pairs, [2]string{realCargoHome(), "/cargo"}, [2]string{cargoLink, "/cargo"},
+		[2]string{rustupHome, "/rustup"}, [2]string{targetDir, "/target"}, [2]string{abs, "/app"})
 
 	var flags []string
 	for _, pair := range pairs {
@@ -437,6 +437,66 @@ func remapFlags(dir, targetDir string) []string {
 		}
 	}
 	return flags
+}
+
+// realCargoHome returns the cargo home of the developer: CARGO_HOME, or else
+// .cargo in the home folder.
+func realCargoHome() string {
+	if cargoHome := os.Getenv("CARGO_HOME"); cargoHome != "" {
+		abs, err := filepath.Abs(cargoHome)
+		if err == nil {
+			return abs
+		}
+		return cargoHome
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(home, ".cargo")
+}
+
+// cargoLinkFolder returns the folder of the cargo home link. Its path holds
+// the user ID and not the user name, so it is the same for each builder
+// with the same user ID.
+var cargoLinkFolder = func() string {
+	if runtime.GOOS == "windows" {
+		return filepath.Join(os.Getenv("SystemDrive")+`\`, "laravel-pack")
+	}
+	return fmt.Sprintf("/tmp/laravel-pack-%d", os.Getuid())
+}
+
+// cargoHomeLink makes a symlink to the cargo home of the developer, outside
+// the home folder, and returns its path. Cargo keeps the path of the link in
+// CARGO_MANIFEST_DIR. Cargo reads its config and the source of each crate
+// through the link, so the folder of the link must be private.
+func cargoHomeLink() (string, error) {
+	target := realCargoHome()
+	if target == "" {
+		return "", errors.New("found no cargo home: set CARGO_HOME")
+	}
+	folder := cargoLinkFolder()
+	if err := os.Mkdir(folder, 0o700); err != nil && !errors.Is(err, fs.ErrExist) {
+		return "", err
+	}
+	info, err := os.Lstat(folder)
+	if err != nil {
+		return "", err
+	}
+	if !private(info) {
+		return "", fmt.Errorf("%s must be a folder of this user that only this user can change: remove it, and build again", folder)
+	}
+	link := filepath.Join(folder, "cargo")
+	if current, err := os.Readlink(link); err == nil && current == target {
+		return link, nil
+	}
+	if err := os.Remove(link); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return "", err
+	}
+	if err := os.Symlink(target, link); err != nil {
+		return "", fmt.Errorf("link the cargo home to %s: %w", link, err)
+	}
+	return link, nil
 }
 
 // tomlString quotes s as a TOML basic string.
