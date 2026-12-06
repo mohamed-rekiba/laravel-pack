@@ -38,7 +38,18 @@ The end user needs the WebView2 runtime in desktop mode. Windows 10 and 11 inclu
 | `app` | `Notes-1.2.0-macos-arm64.app` | The app bundle: the app, `Info.plist`, and the app icon as `.icns`. Desktop mode only. |
 | `zip` | `notes-1.2.0-macos-arm64.zip` | The app bundle in desktop mode, the binary in embed mode. |
 
-The CLI does not sign or notarize the app bundle. macOS blocks an app bundle that is not notarized when the end user downloads it. To ship to other Macs, sign and notarize the app bundle with your Apple Developer account before you publish it.
+macOS blocks an app bundle that is not notarized when the end user downloads it. To ship to other Macs, set `macos.sign` to a command that signs and notarizes the app bundle with your Apple Developer account. See [Securing an app: signing](securing-an-app.md#signing).
+
+## What the CLI adds to each build
+
+| What | Why |
+|---|---|
+| `-trimpath` and `-ldflags="-s -w -buildid="` | The binary holds no paths of your computer, no symbol table, no debug data, and no build ID. |
+| The same bytes from the same source | Anyone can build a release again and compare it. Archive entries are in a fixed order, with the time from `SOURCE_DATE_EPOCH`, or else from the last commit. |
+| `SHA256SUMS` in the output folder | One line for each target, so an end user can check a download. |
+| A signature, when you set it up | See [Securing an app: signing](securing-an-app.md#signing). |
+
+See [decision 0007](adr/0007-harden-and-sign-each-build.md).
 
 ## What each build needs on your computer
 
@@ -50,4 +61,4 @@ The CLI does not sign or notarize the app bundle. macOS blocks an app bundle tha
 
 ## Not supported
 
-laravel-pack does not build these targets: a Windows installer (`.msi`, or one made with NSIS), a macOS disk image (`.dmg`), an AppImage, a Flatpak, a Snap, an Android app, or an iOS app. It does not sign or notarize any target.
+laravel-pack does not build these targets: a Windows installer (`.msi`, or one made with NSIS), a macOS disk image (`.dmg`), an AppImage, a Flatpak, a Snap, an Android app, or an iOS app. It signs a target only as [Securing an app](securing-an-app.md#signing) says.

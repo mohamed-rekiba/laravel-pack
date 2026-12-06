@@ -19,8 +19,8 @@ The module is `github.com/mohamed-rekiba/laravel-pack`. It holds these Go packag
 
 | Package | Holds |
 |---|---|
-| `.` (package `pack`) | `Run`, the data directory, the embedded assets, and `APP_KEY`. It does not import Wails. |
-| `desktop` | The window, through Wails, and the desktop entry on Linux. Only the generated file of desktop mode imports it. |
+| `.` (package `pack`) | `Run`, the data directory, the embedded assets, the env defaults, and `APP_KEY`. It does not import Wails. |
+| `desktop` | The window, through Wails, the launch secret, and the desktop entry on Linux. Only the generated file of desktop mode imports it. |
 | `cmd/laravel-pack` | The CLI. |
 | `internal/...` | The config, the icons, and the code that makes each target. |
 
@@ -58,8 +58,9 @@ Commit `laravelpack_gen.go` with the app. The CLI writes it again on each build,
 1. With no generated file, it calls `laravel.Run(options)` and does nothing else.
 2. It finds the data directory, and makes the app's root point at it. See [The data directory](#the-data-directory).
 3. It writes the embedded assets to `public/` in the data directory. It writes only the files that changed, and the Vite manifest last, so a page never asks for a file that is not there yet.
-4. In desktop mode, it writes a new `APP_KEY` to `.env` in the data directory when neither the environment nor that `.env` sets one.
-5. With arguments, such as `migrate`, it runs that console command and exits. With no arguments, it starts the app: the server in embed mode, the server and the window in desktop mode.
+4. It sets each env default of the config that neither the process environment nor `.env` in the data directory sets.
+5. In desktop mode, when neither the process environment nor that `.env` sets `APP_KEY`, it reads `APP_KEY` from the keychain, under the identifier. When the keychain has none, it makes one and stores it there. Without a keychain, it appends a new `APP_KEY` to `.env`, with mode `600`. See [decision 0006](adr/0006-settings-and-secrets.md).
+6. With arguments, such as `migrate`, it runs that console command and exits. With no arguments, it starts the app: the server in embed mode, the server and the window in desktop mode.
 
 The Laravel for Go framework reads `public/` and `.env` from disk, from the app's root. It has no hook for files in memory. This is why the runtime library writes the embedded assets to disk, and does not serve them from memory. See [decision 0003](adr/0003-write-embedded-assets-to-disk.md).
 
@@ -78,7 +79,7 @@ The user's config folder is the one Go's `os.UserConfigDir` returns:
 | Windows | `%AppData%\notes` |
 | macOS | `~/Library/Application Support/notes` |
 
-The data directory holds `.env`, `public/`, and `storage/`. The end user, or the developer's installer, sets `DATABASE_URL` and other settings in that `.env`.
+The data directory holds `.env`, `public/`, and `storage/`, and has mode `700`. In embed mode, the operator sets `DATABASE_URL` and the other secrets in the environment or in that `.env`. [Securing an app](securing-an-app.md#settings-and-secrets) lists where each setting comes from.
 
 ## Desktop mode
 
@@ -90,7 +91,8 @@ The data directory holds `.env`, `public/`, and `storage/`. The end user, or the
 In desktop mode, the app is one process with two parts: the app's server and the window.
 
 - **The app's server** listens on `127.0.0.1`, on a free port that the runtime library picks on each start. The runtime library sets `APP_URL` to that address, because the framework answers only the host in `APP_URL` in production.
-- **The window** opens when the server answers on `/up`, and shows the app through the webview of the platform. It runs on the main thread, as the operating system requires.
+- **The launch secret** is a random value that the runtime library makes on each start. A middleware answers 403 to each request that does not carry it, so only the window can use the app's server. See [decision 0008](adr/0008-a-launch-secret-for-the-window.md).
+- **The window** opens when the server answers on `/up`, and shows the app through the webview of the platform. Its first page is `/_laravel-pack/open`, which gives the window the launch secret in a cookie. It runs on the main thread, as the operating system requires.
 - **Closing the window** stops the server. When the server stops on its own, the window closes. The process exits with the server's exit code.
 
 The window uses Wails v3. See [decision 0002](adr/0002-wails-for-the-window.md).
@@ -113,8 +115,10 @@ On Linux, the Wayland compositor takes the icon of a window from the desktop ent
 2. It runs the frontend build command of the config, `npm run build` by default, unless `--skip-assets` is set.
 3. It writes the generated file.
 4. It makes the icons of the platform from the app icon: PNG files in each size for Linux, an `.ico` for Windows, and an `.icns` for macOS.
-5. It runs `go build` with the tags of the mode and the platform, for each architecture in the config.
-6. It makes each target from the binary, and writes it to the output folder.
+5. It runs `go build` with the tags of the mode and the platform, for each architecture in the config, with `-trimpath` and `-ldflags="-s -w -buildid="`.
+6. It runs the sign command of the platform on each `.exe` or app bundle, when the config sets one.
+7. It makes each target from the binary, and writes it to the output folder. It signs the `.deb` and `.rpm` when `LARAVEL_PACK_GPG_KEY` is set.
+8. It writes `SHA256SUMS` to the output folder.
 
 The CLI makes the icons, the app bundle, the Windows resources, and the OS packages in Go, so it needs no tools besides Go itself. See [decision 0004](adr/0004-build-and-sign-every-target-in-go.md).
 

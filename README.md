@@ -80,7 +80,7 @@ Do not use it when:
 
 - the app runs only in your own containers. The `Dockerfile` of a Laravel for Go app already does that;
 - the app needs a mobile build. laravel-pack does not build for Android or iOS, because those platforms cannot run the app's server;
-- you need a signed macOS app or a Windows installer today. laravel-pack does not sign apps, and it builds no `.msi` or `.dmg`.
+- you need a Windows installer or a macOS disk image. laravel-pack builds no `.msi` or `.dmg`.
 
 What it costs:
 
@@ -92,12 +92,16 @@ What it costs:
 - [Architecture](docs/architecture.md): the parts, and what happens when the end user opens the app.
 - [Configuration](docs/configuration.md): every field of `laravel-pack.json`.
 - [Targets](docs/targets.md): each target, and what it needs.
+- [Securing an app](docs/securing-an-app.md): what the binary shows, where secrets go, and how to sign a release.
 - Decisions, one record each:
   [the generated file](docs/adr/0001-a-generated-file-joins-the-app.md),
   [Wails for the window](docs/adr/0002-wails-for-the-window.md),
   [the embedded assets on disk](docs/adr/0003-write-embedded-assets-to-disk.md),
-  [build and sign every target in Go](docs/adr/0004-build-and-sign-every-target-in-go.md), and
-  [a local server for the window](docs/adr/0005-a-local-server-for-the-window.md).
+  [build and sign every target in Go](docs/adr/0004-build-and-sign-every-target-in-go.md),
+  [a local server for the window](docs/adr/0005-a-local-server-for-the-window.md),
+  [settings and secrets](docs/adr/0006-settings-and-secrets.md),
+  [hardening and signing each build](docs/adr/0007-harden-and-sign-each-build.md), and
+  [a launch secret for the window](docs/adr/0008-a-launch-secret-for-the-window.md).
 - [Word list](CONTEXT.md): the terms these documents use.
 - [Schema](laravel-pack.schema.json): the JSON Schema of `laravel-pack.json`, for your editor.
 - [Contributing](CONTRIBUTING.md): how to set up, check a change, and write a commit message.
