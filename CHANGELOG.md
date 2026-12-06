@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/mohamed-rekiba/laravel-pack/compare/v0.3.0...v0.4.0) (2026-12-06)
+
+
+### Features
+
+* **site:** move the site to the new design ([#18](https://github.com/mohamed-rekiba/laravel-pack/issues/18)) ([1779a8b](https://github.com/mohamed-rekiba/laravel-pack/commit/1779a8bb8fe0283fa0070d038540563972e1c121))
+
 ## [0.3.0](https://github.com/mohamed-rekiba/laravel-pack/compare/v0.2.0...v0.3.0) (2026-12-06)
 
 
