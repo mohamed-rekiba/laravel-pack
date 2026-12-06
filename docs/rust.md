@@ -30,7 +30,7 @@ The CLI finds the language from the root of the app: `go.mod` for Go, and else `
 
    `init` writes `laravel-pack.json` and the placeholder app icon, as for Go. Then it:
 
-   - runs `cargo add laravel-pack@<version of the CLI> --optional`;
+   - runs `cargo add laravel-pack@<version of the CLI> --optional`. When crates.io has no such release, it adds the crate from the tag of the release in this repository: `cargo add laravel-pack --git https://github.com/mohamed-rekiba/laravel-pack --tag v<version> --optional`;
    - changes `src/main.rs`, as the next section shows;
    - adds the output folder and `src/laravelpack_gen.rs` to `.gitignore`.
 
@@ -141,4 +141,4 @@ On one test computer, KDE Plasma on Fedora, screenshots of the window on native 
 
 ## Versions
 
-The crate and the CLI have the same version: release-please changes both. `laravel-pack check` warns when `Cargo.toml` requires a release of the crate other than the CLI's, as it does for the Go runtime library in `go.mod`. A path dependency, such as a local copy, gets no warning.
+The crate and the CLI have the same version: release-please changes both. `laravel-pack check` warns when `Cargo.toml` requires a release of the crate other than the CLI's, as it does for the Go runtime library in `go.mod`. For a git dependency, it compares the tag with the version of the CLI, and warns on a branch or a commit. A path dependency, such as a local copy, gets no warning.
