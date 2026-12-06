@@ -8,6 +8,7 @@
 	<link rel="alternate" hreflang="ar" href="ar/">
 	<link rel="icon" href="favicon.svg" type="image/svg+xml">
 	<link rel="stylesheet" href="fonts/fonts.css">
+	<link rel="stylesheet" href="tokens.css">
 	<link rel="stylesheet" href="style.css">
 	<script src="app.js" defer></script>
 </head>
@@ -15,165 +16,152 @@
 	<header class="wrap top">
 		<a class="brand" href="./"><span class="logo" aria-hidden="true">◈</span> laravel pack</a>
 		<nav aria-label="Sections">
-			<a href="#why">Why</a>
-			<a href="#start">Start</a>
+			<a href="#modes">Modes</a>
 			<a href="#how">How it works</a>
-			<a href="https://github.com/mohamed-rekiba/laravel-pack">GitHub ↗</a>
+			<a href="#start">Start</a>
+			<a href="https://github.com/mohamed-rekiba/laravel-pack">GitHub</a>
 		</nav>
 		<div class="tools">
 			<a class="chip" href="ar/" hreflang="ar" lang="ar">العربية</a>
-			<button class="chip theme" type="button" data-theme-toggle aria-label="Switch between light and dark">☾</button>
+			<button class="chip" type="button" data-theme-toggle aria-label="Switch between light and dark">☾</button>
 		</div>
 	</header>
 
-	<main class="wrap">
-		<section class="hero">
-			<div>
-				<span class="pill">♡ Open source</span>
-				<h1>Build. <em>Pack.</em> Ship.</h1>
-				<p class="lead">Ship your Laravel for Go or Laravel for Rust app as one binary, or as a desktop app with a native window.</p>
+	<main>
+		<section class="wrap hero">
+			<div class="pitch">
+				<h1>Ship a Laravel for Go or Rust app as one file.</h1>
+				<p class="lead">laravel pack builds your app with its frontend inside: a server binary, or a desktop app with a native window. One config file makes the files for Linux, Windows, and macOS.</p>
 				<div class="actions">
-					<a class="primary" href="#start">Get started →</a>
-					<a class="secondary" href="https://github.com/mohamed-rekiba/laravel-pack">GitHub ↗</a>
+					<a class="button" href="#start">Get started</a>
+					<a class="link" href="https://github.com/mohamed-rekiba/laravel-pack">Source on GitHub</a>
 				</div>
-				<div class="platforms">Builds for <span>Linux</span><span>Windows</span><span>macOS</span></div>
 			</div>
-			<svg class="art" dir="ltr" viewBox="0 0 600 510" role="img" aria-label="The Laravel, Go, and code layers above a package"><defs><linearGradient id="red" x2="1" y2="1"><stop stop-color="#ff766b"/><stop offset="1" stop-color="#a71959"/></linearGradient><linearGradient id="blue" x2="1" y2="1"><stop stop-color="#31d8ff"/><stop offset="1" stop-color="#3539a8"/></linearGradient><linearGradient id="purple" x2="1" y2="1"><stop stop-color="#a88aff"/><stop offset="1" stop-color="#354d9c"/></linearGradient><filter id="glow"><feGaussianBlur stdDeviation="13"/></filter></defs><ellipse cx="310" cy="410" rx="190" ry="45" fill="#c82b85" opacity=".35" filter="url(#glow)"/><ellipse cx="310" cy="245" rx="265" ry="70" transform="rotate(-25 310 245)" fill="none" stroke="#7655ff" stroke-width="2"/><g stroke-linejoin="round"><path d="M150 325 310 390 310 490 150 420Z" fill="url(#red)" stroke="#ff827a"/><path d="M310 390 470 325 470 420 310 490Z" fill="#37205d" stroke="#c16cff"/><path d="M150 325 310 260 470 325 310 390Z" fill="#fa719c" stroke="#ffb0b8"/><path d="M150 325 80 290 240 225 310 260Z M470 325 540 290 380 225 310 260Z" fill="url(#red)" stroke="#ff9caa"/><text x="175" y="392" fill="white" font-size="22" font-weight="bold" transform="skewY(22) translate(0 -75)">Laravel Pack</text><text x="360" y="420" fill="#e28aff" font-size="38">&gt;_</text></g><g class="float"><g><path d="M165 235 310 175 455 235 310 295Z" fill="url(#purple)" stroke="#b5c5ff" stroke-width="2"/><text x="310" y="247" text-anchor="middle" fill="#b6f8ff" font-size="40" font-weight="bold">&lt;/&gt;</text></g><g><path d="M165 150 310 90 455 150 310 210Z" fill="url(#blue)" stroke="#75edff" stroke-width="2"/><text x="310" y="163" text-anchor="middle" fill="#9cffff" font-size="48" font-weight="bold" font-style="italic">GO</text></g><g><path d="M165 65 310 5 455 65 310 125Z" fill="url(#red)" stroke="#ffb5a8" stroke-width="2"/><text x="310" y="77" text-anchor="middle" fill="white" font-size="32" font-weight="bold">Laravel</text></g></g></svg>
+
+			<figure class="hero-art"><!-- machine: written by scripts/site_machine.py --><svg class="machine" viewBox="-136 -160 529 487" role="img" aria-label="laravel-pack builds your app, and the packages for each platform ride out of it to dist/"><polygon class="shade" points="-5.2,-9.0 129.9,69.0 6.9,140.0 -128.2,62.0"/><polygon class="shade" points="77.9,85.0 284.0,204.0 235.6,232.0 29.4,113.0"/><g class="body"><polygon class="l" points="-103.9,-80.0 8.7,-15.0 8.7,125.0 -103.9,60.0"/><polygon class="r" points="112.6,-75.0 8.7,-15.0 8.7,125.0 112.6,65.0"/><polygon class="t" points="0.0,-140.0 112.6,-75.0 8.7,-15.0 -103.9,-80.0"/></g><g class="body lid"><polygon class="l" points="-110.8,-88.0 8.7,-19.0 8.7,-11.0 -110.8,-80.0"/><polygon class="r" points="119.5,-83.0 8.7,-19.0 8.7,-11.0 119.5,-75.0"/><polygon class="t" points="0.0,-152.0 119.5,-83.0 8.7,-19.0 -110.8,-88.0"/></g><polygon class="screen" points="-90.1,-58.0 -5.2,-9.0 -5.2,77.0 -90.1,28.0"/><circle class="dot" cx="-81.4" cy="-45.0" r="2.6"/><circle class="dot" cx="-73.6" cy="-40.5" r="2.6"/><circle class="dot" cx="-65.8" cy="-36.0" r="2.6"/><polyline class="code c0" style="--n: 0" pathLength="1" points="-79.7,-30.0 -31.2,-2.0"/><polyline class="code c1" style="--n: 1" pathLength="1" points="-71.0,-14.0 -32.9,8.0"/><polyline class="code c0" style="--n: 2" pathLength="1" points="-71.0,-3.0 -17.3,28.0"/><polyline class="code c1" style="--n: 3" pathLength="1" points="-62.4,13.0 -36.4,28.0"/><polyline class="code c0" style="--n: 4" pathLength="1" points="-71.0,19.0 -27.7,44.0"/><polyline class="code c1" style="--n: 5" pathLength="1" points="-79.7,25.0 -58.9,37.0"/><polygon class="slot" points="88.3,-23.0 32.9,9.0 32.9,61.0 88.3,29.0"/><g class="leg"><polygon class="l" points="60.6,79.0 67.5,83.0 67.5,123.0 60.6,119.0"/><polygon class="r" points="74.5,79.0 67.5,83.0 67.5,123.0 74.5,119.0"/><polygon class="t" points="67.5,75.0 74.5,79.0 67.5,83.0 60.6,79.0"/></g><g class="leg"><polygon class="l" points="221.7,172.0 228.6,176.0 228.6,216.0 221.7,212.0"/><polygon class="r" points="235.6,172.0 228.6,176.0 228.6,216.0 235.6,212.0"/><polygon class="t" points="228.6,168.0 235.6,172.0 228.6,176.0 221.7,172.0"/></g><g class="belt"><polygon class="l" points="38.1,58.0 237.3,173.0 237.3,183.0 38.1,68.0"/><polygon class="r" points="282.3,147.0 237.3,173.0 237.3,183.0 282.3,157.0"/><polygon class="t" points="83.1,32.0 282.3,147.0 237.3,173.0 38.1,58.0"/></g><clipPath id="belt-top"><polygon points="83.1,32.0 282.3,147.0 237.3,173.0 38.1,58.0"/></clipPath><g clip-path="url(#belt-top)"><g class="stripes"><polyline points="65.8,22.0 20.8,48.0"/><polyline points="83.1,32.0 38.1,58.0"/><polyline points="100.5,42.0 55.4,68.0"/><polyline points="117.8,52.0 72.7,78.0"/><polyline points="135.1,62.0 90.1,88.0"/><polyline points="152.4,72.0 107.4,98.0"/><polyline points="169.7,82.0 124.7,108.0"/><polyline points="187.1,92.0 142.0,118.0"/><polyline points="204.4,102.0 159.3,128.0"/><polyline points="221.7,112.0 176.7,138.0"/><polyline points="239.0,122.0 194.0,148.0"/><polyline points="256.3,132.0 211.3,158.0"/><polyline points="273.7,142.0 228.6,168.0"/><polyline points="291.0,152.0 245.9,178.0"/></g></g><polygon class="shade" points="294.4,212.0 384.5,264.0 327.3,297.0 237.3,245.0"/><g class="pallet"><polygon class="l" points="245.9,234.0 329.1,282.0 329.1,292.0 245.9,244.0"/><polygon class="r" points="377.6,254.0 329.1,282.0 329.1,292.0 377.6,264.0"/><polygon class="t" points="294.4,206.0 377.6,254.0 329.1,282.0 245.9,234.0"/></g><g class="pile"><g class="pkg"><polygon class="l" points="258.1,199.0 292.7,219.0 292.7,253.0 258.1,233.0"/><polygon class="r" points="327.3,199.0 292.7,219.0 292.7,253.0 327.3,233.0"/><polygon class="t" points="292.7,179.0 327.3,199.0 292.7,219.0 258.1,199.0"/></g><polyline class="tape" points="310.0,189.0 275.4,209.0"/><text class="box-label" transform="matrix(0.866 -0.5 0 1 300.5 236.5)">rpm</text></g><g class="pile"><g class="pkg"><polygon class="l" points="258.1,165.0 292.7,185.0 292.7,219.0 258.1,199.0"/><polygon class="r" points="327.3,165.0 292.7,185.0 292.7,219.0 327.3,199.0"/><polygon class="t" points="292.7,145.0 327.3,165.0 292.7,185.0 258.1,165.0"/></g><polyline class="tape" points="310.0,155.0 275.4,175.0"/><text class="box-label" transform="matrix(0.866 -0.5 0 1 300.5 202.5)">deb</text></g><g class="pile"><g class="pkg"><polygon class="l" points="296.2,221.0 330.8,241.0 330.8,275.0 296.2,255.0"/><polygon class="r" points="365.5,221.0 330.8,241.0 330.8,275.0 365.5,255.0"/><polygon class="t" points="330.8,201.0 365.5,221.0 330.8,241.0 296.2,221.0"/></g><polyline class="tape" points="348.1,211.0 313.5,231.0"/><text class="box-label" transform="matrix(0.866 -0.5 0 1 338.6 258.5)">zip</text></g><clipPath id="out-of-machine"><polygon points="43.3,55.0 43.3,21.0 77.9,1.0 77.9,-399.0 977.9,-399.0 977.9,455.0 43.3,455.0"/></clipPath><g clip-path="url(#out-of-machine)" style="--dx: 204.4px; --dy: 118.0px"><g class="ride" style="--k: 0; --rx: 61.3px; --ry: 35.4px"><g class="pkg-box"><g class="pkg"><polygon class="l" points="8.7,1.0 43.3,21.0 43.3,55.0 8.7,35.0"/><polygon class="r" points="77.9,1.0 43.3,21.0 43.3,55.0 77.9,35.0"/><polygon class="t" points="43.3,-19.0 77.9,1.0 43.3,21.0 8.7,1.0"/></g><polyline class="tape" points="60.6,-9.0 26.0,11.0"/><text class="box-label" transform="matrix(0.866 -0.5 0 1 51.1 38.5)">deb</text></g></g><g class="ride" style="--k: 1; --rx: 126.7px; --ry: 73.2px"><g class="pkg-box"><g class="pkg"><polygon class="l" points="8.7,1.0 43.3,21.0 43.3,55.0 8.7,35.0"/><polygon class="r" points="77.9,1.0 43.3,21.0 43.3,55.0 77.9,35.0"/><polygon class="t" points="43.3,-19.0 77.9,1.0 43.3,21.0 8.7,1.0"/></g><polyline class="tape" points="60.6,-9.0 26.0,11.0"/><text class="box-label" transform="matrix(0.866 -0.5 0 1 51.1 38.5)">exe</text></g></g><g class="ride" style="--k: 2; --rx: 192.1px; --ry: 110.9px"><g class="pkg-box"><g class="pkg"><polygon class="l" points="8.7,1.0 43.3,21.0 43.3,55.0 8.7,35.0"/><polygon class="r" points="77.9,1.0 43.3,21.0 43.3,55.0 77.9,35.0"/><polygon class="t" points="43.3,-19.0 77.9,1.0 43.3,21.0 8.7,1.0"/></g><polyline class="tape" points="60.6,-9.0 26.0,11.0"/><text class="box-label" transform="matrix(0.866 -0.5 0 1 51.1 38.5)">app</text></g></g></g></svg><!-- /machine --></figure>
 		</section>
 
-		<section id="why">
-			<h2>Why <em>laravel pack?</em></h2>
-			<p class="intro">A Laravel for Go app reads <code>public/</code> from disk and needs a server to run. To ship it, you copy the frontend next to the binary, write build flags for each platform, and build each package by hand. laravel pack does that from one file.</p>
-			<div class="cards">
-					<article>
-						<i aria-hidden="true">ϟ</i>
-						<h3>One binary</h3>
-						<p>In embed mode, the app carries <code>public/</code> inside it. Copy one file to a server and run it.</p>
-					</article>
-					<article>
-						<i aria-hidden="true">▣</i>
-						<h3>Native desktop</h3>
-						<p>In desktop mode, the app opens a native window. The end user needs no browser and no terminal.</p>
-					</article>
-					<article>
-						<i aria-hidden="true">⚙</i>
-						<h3>One config</h3>
-						<p><code>laravel-pack.json</code> builds for Linux, Windows, and macOS, each file with its checksum.</p>
-					</article>
-					<article>
-						<i aria-hidden="true">◇</i>
-						<h3>No app code to write</h3>
-						<p>The app's <code>main</code> holds one call. The runtime library holds the rest.</p>
-					</article>
+		<section class="wrap band" id="modes">
+			<h2>Two modes</h2>
+			<div class="modes">
+				<div>
+					<h3>Embed mode</h3>
+					<p>One server binary with <code>public/</code> inside. Copy the file to a server and run it. You copy no frontend next to it.</p>
+				</div>
+				<div>
+					<h3>Desktop mode</h3>
+					<p>The app opens a native window on its own server. The end user needs no browser and no terminal. The app keeps its <code>APP_KEY</code> in the keychain.</p>
+				</div>
 			</div>
 		</section>
 
-		<section id="how">
-			<h2>How it works</h2>
+		<section class="wrap band" id="targets">
+			<h2>What it makes</h2>
+			<figure class="artifact" dir="ltr" aria-label="A config file, the build command, and the files it makes">
+				<div class="file-name">laravel-pack.json</div>
+<pre class="config">{
+  <b>"name"</b>: "Notes",
+  <b>"slug"</b>: "notes",
+  <b>"version"</b>: "1.2.0",
+  <b>"mode"</b>: "desktop",
+  <b>"linux"</b>:   { <b>"targets"</b>: ["tar.gz", "deb", "rpm"] },
+  <b>"windows"</b>: { <b>"targets"</b>: ["exe", "zip"] },
+  <b>"macos"</b>:   { <b>"targets"</b>: ["app", "zip"] }
+}</pre>
+				<div class="run"><span class="prompt" aria-hidden="true">$</span> laravel-pack build</div>
+				<ul class="files">
+					<li>dist/</li>
+					<li>notes-1.2.0-linux-amd64.tar.gz <span>Linux</span></li>
+					<li>notes_1.2.0_amd64.deb <span>Linux</span></li>
+					<li>notes-1.2.0-1.x86_64.rpm <span>Linux</span></li>
+					<li>notes-1.2.0-windows-amd64.exe <span>Windows</span></li>
+					<li>notes-1.2.0-windows-amd64.zip <span>Windows</span></li>
+					<li>Notes-1.2.0-macos-arm64.app <span>macOS</span></li>
+					<li>notes-1.2.0-macos-arm64.zip <span>macOS</span></li>
+					<li>SHA256SUMS <span>checksums</span></li>
+				</ul>
+			</figure>
+		</section>
+
+		<section class="wrap band how" id="how">
+			<div class="how-head">
+				<h2>How it works</h2>
+				<div class="tabs" role="tablist" aria-label="Diagram">
+					<button type="button" role="tab" data-tab="build" aria-controls="diagram-build" aria-selected="true">Build</button>
+					<button type="button" role="tab" data-tab="run" aria-controls="diagram-run" aria-selected="false">Run</button>
+				</div>
+			</div>
 			<p class="intro">The CLI builds the frontend, then builds the app with the frontend inside. At run time, the app serves the frontend from memory and, in desktop mode, opens a window on it.</p>
-			<div class="cards pipeline">
-					<article>
-						<i aria-hidden="true">◇</i>
-						<h3>Source</h3>
-						<p>Your app and its <code>laravel-pack.json</code></p>
-					</article>
-					<article>
-						<i aria-hidden="true">⚒</i>
-						<h3>Build</h3>
-						<p><code>npm run build</code>, then <code>go build</code> or <code>cargo build</code></p>
-					</article>
-					<article>
-						<i aria-hidden="true">▱</i>
-						<h3>Pack</h3>
-						<p>The binary, the archives, the app bundle, the <code>.deb</code> and the <code>.rpm</code></p>
-					</article>
-					<article>
-						<i aria-hidden="true">↗</i>
-						<h3>Ship</h3>
-						<p>Each file in <code>dist/</code>, with <code>SHA256SUMS</code></p>
-					</article>
-			</div>
-			<div class="diagrams">
-					<figure>
-						<a href="diagrams/how-it-builds.svg" target="_blank" rel="noopener">
-							<picture data-diagram data-light="diagrams/how-it-builds.svg" data-dark="diagrams/how-it-builds-dark.svg">
-								<source media="(prefers-color-scheme: dark)" srcset="diagrams/how-it-builds-dark.svg">
-								<img src="diagrams/how-it-builds.svg" alt="How laravel pack builds an app" loading="lazy">
-							</picture>
-						</a>
-						<figcaption>How it builds. Click it to open it full size.</figcaption>
-					</figure>
-					<figure>
-						<a href="diagrams/how-it-runs.svg" target="_blank" rel="noopener">
-							<picture data-diagram data-light="diagrams/how-it-runs.svg" data-dark="diagrams/how-it-runs-dark.svg">
-								<source media="(prefers-color-scheme: dark)" srcset="diagrams/how-it-runs-dark.svg">
-								<img src="diagrams/how-it-runs.svg" alt="How a packed app runs" loading="lazy">
-							</picture>
-						</a>
-						<figcaption>How it runs. Click it to open it full size.</figcaption>
-					</figure>
-			</div>
+			<figure class="diagram" id="diagram-build" role="tabpanel">
+				<a href="diagrams/how-it-builds.svg" target="_blank" rel="noopener">
+					<picture data-diagram data-light="diagrams/how-it-builds.svg" data-dark="diagrams/how-it-builds-dark.svg">
+						<source media="(prefers-color-scheme: dark)" srcset="diagrams/how-it-builds-dark.svg">
+						<img src="diagrams/how-it-builds.svg" alt="How laravel pack builds an app" width="1300" height="700">
+					</picture>
+				</a>
+				<figcaption>How the CLI builds the app. Select the diagram to open it full size.</figcaption>
+			</figure>
+			<figure class="diagram" id="diagram-run" role="tabpanel" hidden>
+				<a href="diagrams/how-it-runs.svg" target="_blank" rel="noopener">
+					<picture data-diagram data-light="diagrams/how-it-runs.svg" data-dark="diagrams/how-it-runs-dark.svg">
+						<source media="(prefers-color-scheme: dark)" srcset="diagrams/how-it-runs-dark.svg">
+						<img src="diagrams/how-it-runs.svg" alt="How a packed app runs" width="1150" height="680" loading="lazy">
+					</picture>
+				</a>
+				<figcaption>What happens when the end user opens the app. Select the diagram to open it full size.</figcaption>
+			</figure>
 		</section>
 
-		<section id="start" class="quick">
-			<div>
-				<h2>Quick <em>start</em></h2>
-				<p>Install the CLI, then set up and build your app.</p>
-				<ol>
-						<li>Install the CLI</li>
-						<li>Set up the app with <code>init</code></li>
-						<li>Set the name, the identifier, and the icon in <code>laravel-pack.json</code></li>
-						<li>Check and build</li>
-				</ol>
-			</div>
-			<div class="quick-panel">
-				<div class="tabs" role="tablist" aria-label="Your computer" data-install-tabs>
-					<button type="button" role="tab" data-tab="unix" aria-controls="install-unix" aria-selected="true">Linux and macOS</button>
-					<button type="button" role="tab" data-tab="windows" aria-controls="install-windows" aria-selected="false">Windows</button>
-				</div>
-				<div class="command" id="install-unix" role="tabpanel">
-					<code id="cmd-unix" dir="ltr">curl -fsSL https://mohamed-rekiba.github.io/laravel-pack/install.sh | sh</code>
-					<button class="copy" type="button" data-copy="cmd-unix" data-copied="Copied" data-failed="Select and copy">Copy</button>
-				</div>
-				<div class="command" id="install-windows" role="tabpanel" hidden>
-					<code id="cmd-windows" dir="ltr">powershell -ExecutionPolicy Bypass -c "irm https://mohamed-rekiba.github.io/laravel-pack/install.ps1 | iex"</code>
-					<button class="copy" type="button" data-copy="cmd-windows" data-copied="Copied" data-failed="Select and copy">Copy</button>
-				</div>
-				<p class="note">The script checks the download against the release's <code>SHA256SUMS</code>, and installs nothing when they do not match. Read it first: <a href="install.sh">install.sh</a>, <a href="install.ps1">install.ps1</a>.</p>
-
-				<div class="terminal" role="group" aria-label="Commands">
-					<div class="terminal-bar"><span class="dots" aria-hidden="true"><span></span><span></span><span></span></span><button class="copy" type="button" data-copy="cmd-start" data-copied="Copied" data-failed="Select and copy">Copy</button></div>
-<pre id="cmd-start" dir="ltr"><span class="comment"># Set up the app. init prints each change.</span>
-laravel-pack init --mode desktop
-
-<span class="comment"># Set the name, the identifier, and the icon. Then:</span>
-laravel-pack check
-laravel-pack build</pre>
-				</div>
-				<p class="note">In a Go app, <code>init</code> adds the runtime library to <code>go.mod</code>, and changes <code>laravel.Run</code> in <code>main.go</code> to <code>pack.Run</code>.</p>
-				<p class="note">In a Rust app, <code>init</code> adds the crate <code>laravel-pack</code> as an optional dependency, and puts <code>laravel_pack::run</code> in <code>src/main.rs</code> behind its feature. A plain <code>cargo build</code> works as before.</p>
-				<a class="docs" href="https://github.com/mohamed-rekiba/laravel-pack#readme">Read the documentation ↗</a>
-			</div>
+		<section class="wrap band" id="start">
+			<h2>Start</h2>
+			<ol class="steps">
+				<li>
+					<h3>Install the CLI</h3>
+					<div class="tabs" role="tablist" aria-label="Your computer" data-install-tabs>
+						<button type="button" role="tab" data-tab="unix" aria-controls="install-unix" aria-selected="true">Linux and macOS</button>
+						<button type="button" role="tab" data-tab="windows" aria-controls="install-windows" aria-selected="false">Windows</button>
+					</div>
+					<div class="command" id="install-unix" role="tabpanel">
+						<code id="cmd-unix" dir="ltr">curl -fsSL https://mohamed-rekiba.github.io/laravel-pack/install.sh | sh</code>
+						<button class="copy" type="button" data-copy="cmd-unix" data-copied="Copied" data-failed="Select and copy">Copy</button>
+					</div>
+					<div class="command" id="install-windows" role="tabpanel" hidden>
+						<code id="cmd-windows" dir="ltr">powershell -ExecutionPolicy Bypass -c "irm https://mohamed-rekiba.github.io/laravel-pack/install.ps1 | iex"</code>
+						<button class="copy" type="button" data-copy="cmd-windows" data-copied="Copied" data-failed="Select and copy">Copy</button>
+					</div>
+					<p>The script checks the download against the release's <code>SHA256SUMS</code>, and installs nothing when they do not match. Read it first: <a href="install.sh">install.sh</a>, <a href="install.ps1">install.ps1</a>.</p>
+				</li>
+				<li>
+					<h3>Set up the app</h3>
+					<div class="command">
+						<code id="cmd-init" dir="ltr">laravel-pack init --mode desktop</code>
+						<button class="copy" type="button" data-copy="cmd-init" data-copied="Copied" data-failed="Select and copy">Copy</button>
+					</div>
+					<p>In a Go app, <code>init</code> adds the runtime library to <code>go.mod</code>, and changes <code>laravel.Run</code> in <code>main.go</code> to <code>pack.Run</code>. In a Rust app, it adds the crate <code>laravel-pack</code> as an optional dependency, and puts <code>laravel_pack::run</code> in <code>src/main.rs</code> behind its feature. <code>init</code> prints each change.</p>
+				</li>
+				<li>
+					<h3>Name the app</h3>
+					<p>Set the name, the identifier, and the icon in <code>laravel-pack.json</code>.</p>
+				</li>
+				<li>
+					<h3>Check and build</h3>
+					<div class="command">
+						<code id="cmd-build" dir="ltr">laravel-pack doctor &amp;&amp; laravel-pack build</code>
+						<button class="copy" type="button" data-copy="cmd-build" data-copied="Copied" data-failed="Select and copy">Copy</button>
+					</div>
+					<p>The files are in <code>dist/</code>. <a href="https://github.com/mohamed-rekiba/laravel-pack#readme">Read the documentation</a> for each setting and target.</p>
+				</li>
+			</ol>
 		</section>
 	</main>
 
-	<footer class="wrap">
-		<div>
-			<a class="brand" href="./"><span class="logo" aria-hidden="true">◈</span> laravel pack</a>
-			<p>laravel pack is open source. It builds, packs, and ships Laravel for Go and Laravel for Rust apps.</p>
-		</div>
-		<div>
-			<strong>Product</strong>
-			<a href="#why">Why</a>
-			<a href="#how">How it works</a>
-			<a href="#start">Quick start</a>
-		</div>
-		<div>
-			<strong>Resources</strong>
-			<a href="https://github.com/mohamed-rekiba/laravel-pack">GitHub ↗</a>
-			<a href="https://github.com/mohamed-rekiba/laravel-pack#readme">Documentation ↗</a>
-			<a href="https://github.com/mohamed-rekiba/laravel-pack/issues">Issues ↗</a>
-		</div>
+	<footer class="wrap foot">
+		<p>© <span data-year>2026</span> laravel pack</p>
+		<nav aria-label="Links">
+			<a href="https://github.com/mohamed-rekiba/laravel-pack">GitHub</a>
+			<a href="https://github.com/mohamed-rekiba/laravel-pack#readme">Documentation</a>
+			<a href="https://github.com/mohamed-rekiba/laravel-pack/issues">Issues</a>
+		</nav>
 	</footer>
 </body>
 </html>

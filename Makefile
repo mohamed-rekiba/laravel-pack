@@ -53,7 +53,7 @@ dist-cli: ## Build the CLI for each platform into dist/cli, with SHA256SUMS
 site: ## Build the site into dist/site, with the diagrams
 	@mkdir -p dist/site/diagrams
 	cp -R site/. dist/site/
-	cp docs/diagrams/*.svg dist/site/diagrams/
+	python3 scripts/site_diagrams.py
 
 site-check: site ## Check the local links of the site
 	python3 scripts/check_site.py
