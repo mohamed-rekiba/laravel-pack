@@ -2,6 +2,8 @@
 
 laravel-pack builds a Laravel for Go app into one binary with its frontend inside, or into a desktop app with a native window, and packs it for Linux, Windows, and macOS from one config file.
 
+Site: [mohamed-rekiba.github.io/laravel-pack](https://mohamed-rekiba.github.io/laravel-pack/), in English and Arabic.
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/how-it-builds-dark.svg">
   <img alt="How laravel-pack builds your app" src="docs/diagrams/how-it-builds.svg">
@@ -70,6 +72,24 @@ What you get:
 
 [Configuration](docs/configuration.md) lists every field. [Targets](docs/targets.md) says what each target needs on your computer and on the end user's computer.
 
+### Install the CLI on its own
+
+`go get -tool` pins the CLI's version in the app's `go.mod`, so each developer of the app runs the same version. To run the CLI outside an app, or to start an app with it, install the release binary.
+
+On Linux and macOS:
+
+```sh
+curl -fsSL https://mohamed-rekiba.github.io/laravel-pack/install.sh | sh
+```
+
+On Windows:
+
+```powershell
+powershell -ExecutionPolicy Bypass -c "irm https://mohamed-rekiba.github.io/laravel-pack/install.ps1 | iex"
+```
+
+The script checks the binary against the release's `SHA256SUMS`, and installs nothing when they do not match. Set `LARAVEL_PACK_VERSION` to install one release, such as `v0.3.0`, and `LARAVEL_PACK_INSTALL_DIR` to pick the folder. Then run `laravel-pack` in place of `go tool laravel-pack`.
+
 ## When to use it
 
 Use laravel-pack when:
@@ -108,7 +128,7 @@ What it costs:
   [no direct connection for the window](docs/adr/0010-no-direct-connection-for-the-window.md).
 - [Word list](CONTEXT.md): the terms these documents use.
 - [Schema](laravel-pack.schema.json): the JSON Schema of `laravel-pack.json`, for your editor.
-- [Contributing](CONTRIBUTING.md): how to set up, check a change, try it in an app, and write a commit message.
+- [Contributing](CONTRIBUTING.md): how to set up, check a change, try it in an app, change the site, and write a commit message.
 - [Security](SECURITY.md): how to report a security problem.
 
 ## License
