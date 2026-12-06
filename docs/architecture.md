@@ -1,0 +1,143 @@
+# Architecture
+
+laravel-pack has two parts: the CLI, which runs on the developer's computer, and the runtime library, which runs inside the built app. The CLI joins them through the generated file.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="diagrams/overview-dark.svg">
+  <img alt="Container diagram for laravel-pack" src="diagrams/overview.svg">
+</picture>
+
+## The parts
+
+| Part | Where it runs | What it does |
+|---|---|---|
+| CLI | Developer's computer | Reads the config, writes the generated file, runs `go build`, and makes each target. |
+| Runtime library | End user's computer, inside the app | Writes the embedded assets to the data directory, starts the app's server, and in desktop mode opens the window. |
+| Generated file | Compiled into the app | Embeds `public/`, the app icon, and the config, and hands them to the runtime library. |
+
+The module is `github.com/mohamed-rekiba/laravel-pack`. It holds these Go packages:
+
+| Package | Holds |
+|---|---|
+| `.` (package `pack`) | `Run`, the data directory, the embedded assets, the env defaults, and `APP_KEY`. It does not import Wails. |
+| `desktop` | The window, through Wails, the launch secret, and the desktop entry on Linux. Only the generated file of desktop mode imports it. |
+| `cmd/laravel-pack` | The CLI. |
+| `internal/...` | The config, the icons, and the code that makes each target. |
+
+## The generated file
+
+The CLI writes `laravelpack_gen.go` into the root of the app before each build, and builds with the tag `laravelpack`. Without that tag, `go build` and `go test` skip the file, so the app builds and runs from source as it does without laravel-pack.
+
+In embed mode, the generated file looks like this:
+
+```go
+//go:build laravelpack
+
+package main
+
+import (
+	"embed"
+
+	pack "github.com/mohamed-rekiba/laravel-pack"
+)
+
+//go:embed all:public laravel-pack.json resources/images/app-icon.png
+var packFiles embed.FS
+
+func init() { pack.Embed(packFiles) }
+```
+
+In desktop mode, it also imports `desktop` and calls `desktop.Enable()` in `init`. So an app in embed mode never links Wails, and its binary needs no CGO.
+
+Commit `laravelpack_gen.go` with the app. `init` writes it first, and the CLI writes it again on each build, so do not edit it. Do not add it to `.gitignore`: `go mod tidy` reads files of every build tag, and without the file it removes the `go.mod` lines for Wails. Then the next desktop build fails on missing `go.sum` lines.
+
+## What `pack.Run` does
+
+`pack.Run(options)` replaces `laravel.Run(options)` in `main.go`. It does these steps, in this order:
+
+1. With no generated file, it calls `laravel.Run(options)` and does nothing else.
+2. It finds the data directory, and makes the app's root point at it. See [The data directory](#the-data-directory).
+3. It writes the embedded assets to `public/` in the data directory. It writes only the files that changed, and the Vite manifest last, so a page never asks for a file that is not there yet.
+4. It sets each env default of the config that neither the process environment nor `.env` in the data directory sets.
+5. In desktop mode, when neither the process environment nor that `.env` sets `APP_KEY`, it reads `APP_KEY` from the keychain, under the identifier. When the keychain has none, it makes one and stores it there. Without a keychain, it appends a new `APP_KEY` to `.env`, with mode `600`. See [decision 0006](adr/0006-settings-and-secrets.md).
+6. With arguments, such as `migrate`, it runs that console command and exits. With no arguments, it starts the app: the server in embed mode, the server and the window in desktop mode.
+
+The Laravel for Go framework reads `public/` and `.env` from disk, from the app's root. It has no hook for files in memory. This is why the runtime library writes the embedded assets to disk, and does not serve them from memory. See [decision 0003](adr/0003-write-embedded-assets-to-disk.md).
+
+## The data directory
+
+| Mode | Data directory |
+|---|---|
+| Embed mode | `APP_BASE_PATH` when it is set, else the working directory. |
+| Desktop mode | `APP_BASE_PATH` when it is set, else the folder for the slug in the user's config folder. |
+
+The user's config folder is the one Go's `os.UserConfigDir` returns:
+
+| Platform | Data directory of an app with the slug `notes` |
+|---|---|
+| Linux | `~/.config/notes` |
+| Windows | `%AppData%\notes` |
+| macOS | `~/Library/Application Support/notes` |
+
+The data directory holds `.env`, `public/`, and `storage/`, and has mode `700`. In embed mode, the operator sets `DATABASE_URL` and the other secrets in the environment or in that `.env`. [Securing an app](securing-an-app.md#settings-and-secrets) lists where each setting comes from.
+
+## Desktop mode
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="diagrams/how-it-runs-dark.svg">
+  <img alt="What happens when the end user opens the app" src="diagrams/how-it-runs.svg">
+</picture>
+
+In desktop mode, the app is one process with two parts: the app's server and the window.
+
+- **The app's server** listens on `127.0.0.1`, on a free port that the runtime library picks on each start. The runtime library sets `APP_URL` to that address, because the framework answers only the host in `APP_URL` in production.
+- **The launch secret** is a random value that the runtime library makes on each start. A middleware answers 403 to each request that does not carry it, so only the window can use the app's server. See [decision 0008](adr/0008-a-launch-secret-for-the-window.md). [Decision 0010](adr/0010-no-direct-connection-for-the-window.md) says why the window does not skip the server and call the app directly.
+- **The window** opens when the server answers on `/up`, and shows the app through the webview of the platform. Its first page is `/_laravel-pack/open`, which gives the window the launch secret in a cookie. The framework answers `/up` before any middleware, so the ready check needs no secret, and learns only that the app runs. It runs on the main thread, as the operating system requires.
+- **Closing the window** stops the server. When the server stops on its own, the window closes. The process exits with the server's exit code.
+
+The window uses Wails v3. See [decision 0002](adr/0002-wails-for-the-window.md).
+
+### Each platform
+
+| Platform | Webview | App icon in the window and the taskbar | Logs |
+|---|---|---|---|
+| Linux | WebKitGTK 6.0, with GTK4 | From the desktop entry. On the first start of a raw binary, the runtime library writes a desktop entry and the icon to `~/.local/share`. An OS package installs them for every user. | `stderr` |
+| Windows | WebView2 | From the icon inside the `.exe`. | Daily files in `storage/logs`, because a GUI program has no console. `LOG_CHANNEL` in `.env` wins. |
+| macOS | WKWebView | From the app bundle. | `stderr` |
+
+On Linux, the Wayland compositor takes the icon of a window from the desktop entry whose name matches the window's app ID. GTK cannot send the icon itself. The runtime library sets the app ID to the identifier, so the desktop entry is `<identifier>.desktop`.
+
+## What the CLI does
+
+| Command | What it does |
+|---|---|
+| `laravel-pack init` | Sets up the app: it writes the config with `$schema` pinned to the CLI's version, a placeholder app icon when there is none, and the generated file. It changes the one `laravel.Run` call in `main.go` to `pack.Run`, adds the output folder to `.gitignore`, and runs `go mod tidy`. It does not replace a file that is there. `--mode desktop` sets desktop mode, and `--dry-run` prints the changes and makes none. |
+| `laravel-pack check` | Checks the config and the app icon, with the rules of [Configuration](configuration.md#rules-the-cli-checks). It warns when `$schema` pins another release, and when the app's `go.mod` requires another release of the runtime library. |
+| `laravel-pack build` | Checks as `check` does, then builds each target. |
+| `laravel-pack version` | Prints the version of the CLI. |
+
+The CLI reads its own version from the Go build information. So it knows the version under `go tool`, `go run`, and `go install`, with no flags at build time.
+
+`laravel-pack build` does these steps for each platform in the config, or for the one that `--platform` names:
+
+1. It reads and checks the config and `main.go`. An error names the field and the rule.
+2. It runs the frontend build command of the config, `npm run build` by default, unless `--skip-assets` is set. It stops when `public/hot` is there, because then the Vite dev server runs and the build would point at it. Then it checks that `public/build/manifest.json` is there.
+3. It writes the generated file.
+4. For a Windows binary, it writes `laravelpack_windows_<arch>.syso` to the root of the app. The file holds the app icon as an `.ico`, the version, and a manifest for screens with high DPI. `go build` links it into the `.exe`, and the CLI removes it after the build. The CLI stops when the app holds a `.syso` file of its own, because the linker fails on two sets of resources.
+5. It runs `go build` with the tags of the mode and the platform, for each architecture in the config, with `-trimpath` and `-ldflags="-s -w -buildid= -B none"`. In desktop mode on Windows it adds `-H=windowsgui`, so the app starts with no console window. For desktop mode on Linux, it sets `CGO_CFLAGS=-Wno-deprecated-declarations`: the C code of Wails calls X11 functions that GTK4 marks deprecated, and the warnings are not about the app. The binary goes to a temporary folder. The CLI stops when the binary holds the home folder of this computer.
+6. It runs `windows.sign` on each `.exe`, when the config sets it.
+7. It makes each target from the binary, and writes it to the output folder. For macOS in desktop mode, it writes the app bundle with the `.icns`, runs `macos.sign` on it, and then makes the `.zip` from the signed bundle. For the `.deb` and `.rpm` in desktop mode, it adds the desktop entry and the app icon in each size. It signs the `.deb` and `.rpm` when `LARAVEL_PACK_GPG_KEY` is set.
+8. It writes `SHA256SUMS` to the output folder.
+
+The CLI makes the icons, the app bundle, the Windows resources, and the OS packages in Go, so it needs no tools besides Go itself. See [decision 0004](adr/0004-build-and-sign-every-target-in-go.md).
+
+| Mode and platform | Go build tags | CGO | Builds on |
+|---|---|---|---|
+| Embed mode, any platform | `laravelpack` | Off | Any platform |
+| Desktop mode, Linux | `laravelpack production` | On | Linux only |
+| Desktop mode, Windows | `laravelpack production` | Off | Any platform |
+| Desktop mode, macOS | `laravelpack production purego` | Off | Any platform |
+
+The `production` tag builds Wails without its dev tools: without it, the end user can open the web inspector, and Wails loads the frontend from a dev server that the environment names. Desktop mode on Linux uses GTK4 and WebKitGTK 6.0. See [decision 0009](adr/0009-gtk4-on-linux.md).
+
+[Targets](targets.md) lists each target.

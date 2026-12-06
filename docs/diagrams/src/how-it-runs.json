@@ -1,0 +1,359 @@
+{
+ "type": "scene",
+ "title": "What happens when the end user opens the app",
+ "desc": "An isometric scene on the end user's computer. The end user opens the app. On each start, the runtime library writes the embedded assets to the data directory, and on the first start it writes a new APP_KEY there. It starts the app's server on 127.0.0.1, on a free port. The runtime library waits until the server answers on /up, then opens the window, which shows the app. The server talks to the app's database. When the end user closes the window, the server stops. A dot shows one start.",
+ "size": [
+  1150,
+  680
+ ],
+ "origin": [
+  520,
+  330
+ ],
+ "scale": 0.72,
+ "grid": 520,
+ "caption": [
+  "What happens when the end user opens the app",
+  "one process: the app's server and its window"
+ ],
+ "packets": true,
+ "zones": [
+  {
+   "at": [
+    -160,
+    -300,
+    560,
+    420
+   ],
+   "kind": "you",
+   "height": 6
+  }
+ ],
+ "lanes": [
+  {
+   "path": [
+    [
+     0,
+     300
+    ],
+    [
+     0,
+     210
+    ]
+   ],
+   "kind": "you"
+  },
+  {
+   "path": [
+    [
+     0,
+     110
+    ],
+    [
+     0,
+     30
+    ]
+   ],
+   "kind": "server"
+  },
+  {
+   "path": [
+    [
+     54,
+     -40
+    ],
+    [
+     160,
+     -40
+    ]
+   ],
+   "kind": "check"
+  },
+  {
+   "path": [
+    [
+     220,
+     -40
+    ],
+    [
+     370,
+     -40
+    ]
+   ],
+   "label": "/up answers",
+   "tone": "pass",
+   "at": 0.5
+  },
+  {
+   "path": [
+    [
+     0,
+     -94
+    ],
+    [
+     0,
+     -330
+    ]
+   ],
+   "label": "DATABASE_URL",
+   "kind": "server",
+   "at": 0.6
+  },
+  {
+   "path": [
+    [
+     420,
+     -90
+    ],
+    [
+     420,
+     -240
+    ],
+    [
+     60,
+     -240
+    ],
+    [
+     60,
+     -94
+    ]
+   ],
+   "label": "the window closes: the server stops",
+   "kind": "advisor",
+   "at": 0.5,
+   "side": true
+  }
+ ],
+ "objects": [
+  {
+   "type": "person",
+   "at": [
+    0,
+    350
+   ],
+   "kind": "you",
+   "means": "the end user"
+  },
+  {
+   "type": "database",
+   "at": [
+    0,
+    160
+   ],
+   "kind": "server",
+   "means": "the data directory"
+  },
+  {
+   "type": "server",
+   "at": [
+    0,
+    -40
+   ],
+   "means": "the app's server"
+  },
+  {
+   "type": "pedestal",
+   "at": [
+    190,
+    -40
+   ],
+   "kind": "check",
+   "icon": "clock",
+   "means": "the ready check"
+  },
+  {
+   "type": "pedestal",
+   "at": [
+    420,
+    -40
+   ],
+   "kind": "ai",
+   "icon": "browser",
+   "means": "the window"
+  },
+  {
+   "type": "database",
+   "at": [
+    0,
+    -400
+   ],
+   "kind": "neutral",
+   "means": "the app's database"
+  }
+ ],
+ "labels": [
+  {
+   "n": 1,
+   "head": "The end user opens the app",
+   "sub": "from the menu, Finder, or Explorer",
+   "pin": [
+    0,
+    350,
+    60
+   ],
+   "kind": "you",
+   "drop": 60
+  },
+  {
+   "n": 2,
+   "head": "The data directory",
+   "sub": "public/ on each start, APP_KEY once",
+   "pin": [
+    0,
+    160,
+    50
+   ],
+   "drop": 70,
+   "kind": "server"
+  },
+  {
+   "n": 3,
+   "head": "The app's server",
+   "sub": "127.0.0.1, on a free port",
+   "at": [
+    -120,
+    -140,
+    90
+   ],
+   "anchor": "end",
+   "pin": [
+    0,
+    -40,
+    80
+   ],
+   "kind": "server"
+  },
+  {
+   "n": 4,
+   "head": "Ready check",
+   "sub": "waits until /up answers",
+   "at": [
+    330,
+    200,
+    0
+   ],
+   "anchor": "start",
+   "pin": [
+    190,
+    -40,
+    22
+   ],
+   "kind": "check"
+  },
+  {
+   "n": 5,
+   "head": "The window",
+   "sub": "the webview shows the app",
+   "at": [
+    520,
+    -150,
+    60
+   ],
+   "anchor": "start",
+   "pin": [
+    420,
+    -40,
+    30
+   ],
+   "kind": "ai"
+  },
+  {
+   "head": "Your database",
+   "sub": "Postgres, MySQL, or SQLite",
+   "at": [
+    120,
+    -470,
+    40
+   ],
+   "anchor": "start",
+   "pin": [
+    0,
+    -400,
+    50
+   ],
+   "kind": "neutral"
+  }
+ ],
+ "ticket": {
+  "legs": [
+   {
+    "path": [
+     [
+      0,
+      300
+     ],
+     [
+      0,
+      210
+     ]
+    ]
+   },
+   {
+    "path": [
+     [
+      0,
+      110
+     ],
+     [
+      0,
+      30
+     ]
+    ],
+    "wait": 0.4
+   },
+   {
+    "path": [
+     [
+      54,
+      -40
+     ],
+     [
+      160,
+      -40
+     ]
+    ],
+    "wait": 0.9
+   },
+   {
+    "path": [
+     [
+      220,
+      -40
+     ],
+     [
+      370,
+      -40
+     ]
+    ],
+    "tone": "pass",
+    "wait": 1.2
+   },
+   {
+    "path": [
+     [
+      420,
+      -90
+     ],
+     [
+      420,
+      -240
+     ],
+     [
+      60,
+      -240
+     ],
+     [
+      60,
+      -94
+     ]
+    ]
+   }
+  ]
+ },
+ "note": {
+  "n": 6,
+  "head": "With arguments",
+  "line": "the app runs a console command, such as migrate, and opens no window",
+  "kind": "neutral"
+ }
+}
