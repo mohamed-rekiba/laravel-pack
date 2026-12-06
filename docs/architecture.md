@@ -91,7 +91,7 @@ The data directory holds `.env`, `public/`, and `storage/`, and has mode `700`. 
 In desktop mode, the app is one process with two parts: the app's server and the window.
 
 - **The app's server** listens on `127.0.0.1`, on a free port that the runtime library picks on each start. The runtime library sets `APP_URL` to that address, because the framework answers only the host in `APP_URL` in production.
-- **The launch secret** is a random value that the runtime library makes on each start. A middleware answers 403 to each request that does not carry it, so only the window can use the app's server. See [decision 0008](adr/0008-a-launch-secret-for-the-window.md).
+- **The launch secret** is a random value that the runtime library makes on each start. A middleware answers 403 to each request that does not carry it, so only the window can use the app's server. See [decision 0008](adr/0008-a-launch-secret-for-the-window.md). [Decision 0010](adr/0010-no-direct-connection-for-the-window.md) says why the window does not skip the server and call the app directly.
 - **The window** opens when the server answers on `/up`, and shows the app through the webview of the platform. Its first page is `/_laravel-pack/open`, which gives the window the launch secret in a cookie. It runs on the main thread, as the operating system requires.
 - **Closing the window** stops the server. When the server stops on its own, the window closes. The process exits with the server's exit code.
 
