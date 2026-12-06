@@ -80,6 +80,8 @@ make site-check
 python3 -m http.server -d dist/site 8000
 ```
 
+The packing machine in the hero is written into both pages by `scripts/site_machine.py`. After a change to the drawing, run `python3 scripts/site_machine.py`. Its colors come from the tokens in `site/tokens.css`. See [Design system of the site](docs/design.md) for the colors and the other tokens.
+
 `make site-check` fails when a page links to a local file that is not there. CI also runs `shellcheck` on `install.sh` and PSScriptAnalyzer on `install.ps1`. The Pages workflow deploys the site from `main`.
 
 The site serves its own fonts from `site/fonts/`, so a page sends no request to another host. The fonts are Ubuntu and Ubuntu Mono for Latin text and code, Noto Kufi Arabic for the Arabic interface, and Noto Naskh Arabic for Arabic paragraphs. `site/fonts/fonts.css` has one `@font-face` rule for each file. Each rule has a `unicode-range`, so a browser loads only the files for the characters of the page. The licenses are in the same folder: the SIL Open Font License for the Noto fonts, and the Ubuntu Font Licence for Ubuntu and Ubuntu Mono.
