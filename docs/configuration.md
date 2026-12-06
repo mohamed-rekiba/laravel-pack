@@ -160,7 +160,7 @@ The CLI stops with an error, and names the field, when:
 - `main.go` does not call `pack.Run`;
 - `public/hot` is there, because the Vite dev server runs.
 
-The last four rules are about the computer and the files of the app, not the config, so only `build` applies them. `check` applies the others.
+The last four rules are about the computer and the files of the app, not the config, so only `build` and `doctor` apply them. `check` applies the others.
 
 The CLI warns, and goes on, when:
 
