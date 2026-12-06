@@ -17,11 +17,6 @@
           "type": "toml",
           "path": "rust/Cargo.toml",
           "jsonpath": "$.package.version"
-        },
-        {
-          "type": "toml",
-          "path": "rust/Cargo.lock",
-          "jsonpath": "$.package[?(@.name=='laravel-pack')].version"
         }
       ]
     }

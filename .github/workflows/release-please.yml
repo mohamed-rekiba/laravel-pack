@@ -19,6 +19,24 @@ jobs:
           config-file: .github/release-please-config.json
           manifest-file: .github/release-please-manifest.json
 
+      # Release Please changes the crate's version in Cargo.toml but cannot
+      # change it in Cargo.lock, and CI builds the crate with --locked. So
+      # this step commits the new Cargo.lock to the release pull request.
+      - if: ${{ steps.release.outputs.prs_created == 'true' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ fromJSON(steps.release.outputs.pr).headBranchName }}
+      - if: ${{ steps.release.outputs.prs_created == 'true' }}
+        working-directory: rust
+        run: |
+          cargo update --workspace
+          if ! git diff --quiet Cargo.lock; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "chore: update the crate version in Cargo.lock" Cargo.lock
+            git push
+          fi
+
       # A release made with the workflow token starts no other workflow, so
       # the release files are uploaded here.
       # Go stamps the CLI's version from the tag at HEAD, so the checkout is the
@@ -44,3 +62,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.release.outputs.tag_name }}
         run: gh release upload "$TAG" laravel-pack.schema.json dist/cli/*
+
+      # The Go proxy fetches a version only when someone asks for it, and
+      # pkg.go.dev lists only what the proxy has. Ask for the new tag.
+      - if: ${{ steps.release.outputs.release_created }}
+        env:
+          TAG: ${{ steps.release.outputs.tag_name }}
+        run: curl -fsS "https://proxy.golang.org/github.com/mohamed-rekiba/laravel-pack/@v/$TAG.info"
