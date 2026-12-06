@@ -162,4 +162,7 @@ The CLI stops with an error, and names the field, when:
 
 The last four rules are about the computer and the files of the app, not the config, so only `build` applies them. `check` applies the others.
 
-The CLI warns, and goes on, when `$schema` is not set, or pins a release other than the CLI's own.
+The CLI warns, and goes on, when:
+
+- `$schema` is not set, or pins a release other than the CLI's own;
+- the app's `go.mod` requires a release of the runtime library other than the CLI's own. A CLI installed with `go tool` always matches. A CLI installed with the install script may not. A `replace` of the runtime library, such as a local copy, gets no warning.

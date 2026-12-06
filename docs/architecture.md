@@ -112,7 +112,7 @@ On Linux, the Wayland compositor takes the icon of a window from the desktop ent
 | Command | What it does |
 |---|---|
 | `laravel-pack init` | Sets up the app: it writes the config with `$schema` pinned to the CLI's version, a placeholder app icon when there is none, and the generated file. It changes the one `laravel.Run` call in `main.go` to `pack.Run`, adds the output folder to `.gitignore`, and runs `go mod tidy`. It does not replace a file that is there. `--mode desktop` sets desktop mode, and `--dry-run` prints the changes and makes none. |
-| `laravel-pack check` | Checks the config and the app icon, with the rules of [Configuration](configuration.md#rules-the-cli-checks). It warns when `$schema` pins another release. |
+| `laravel-pack check` | Checks the config and the app icon, with the rules of [Configuration](configuration.md#rules-the-cli-checks). It warns when `$schema` pins another release, and when the app's `go.mod` requires another release of the runtime library. |
 | `laravel-pack build` | Checks as `check` does, then builds each target. |
 | `laravel-pack version` | Prints the version of the CLI. |
 

@@ -21,12 +21,26 @@ jobs:
 
       # A release made with the workflow token starts no other workflow, so
       # the release files are uploaded here.
+      # Go stamps the CLI's version from the tag at HEAD, so the checkout is the
+      # tag, with the tags.
       - if: ${{ steps.release.outputs.release_created }}
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ steps.release.outputs.tag_name }}
+          fetch-depth: 0
           persist-credentials: false
+      - if: ${{ steps.release.outputs.release_created }}
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - if: ${{ steps.release.outputs.release_created }}
+        env:
+          TAG: ${{ steps.release.outputs.tag_name }}
+        run: |
+          make dist-cli
+          test "$(dist/cli/laravel-pack-linux-amd64 version)" = "laravel-pack $TAG"
       - if: ${{ steps.release.outputs.release_created }}
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.release.outputs.tag_name }}
-        run: gh release upload "$TAG" laravel-pack.schema.json
+        run: gh release upload "$TAG" laravel-pack.schema.json dist/cli/*

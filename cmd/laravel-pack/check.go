@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/mohamed-rekiba/laravel-pack/internal/config"
 )
@@ -49,7 +50,55 @@ func checkApp(dir string) (config.Config, []string, error) {
 	if err := checkIcon(filepath.Join(dir, filepath.FromSlash(cfg.Icon))); err != nil {
 		return config.Config{}, nil, fmt.Errorf("%s: icon: %w", config.File, err)
 	}
-	return cfg, schemaWarnings(cfg.Schema, moduleVersion()), nil
+	warnings := schemaWarnings(cfg.Schema, moduleVersion())
+	goMod, err := os.ReadFile(filepath.Join(dir, "go.mod"))
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return config.Config{}, nil, err
+	}
+	return cfg, append(warnings, runtimeWarnings(goMod, moduleVersion())...), nil
+}
+
+// runtimeWarnings warns when the app's go.mod requires a release of the
+// runtime library other than the release of the CLI, because then the CLI may
+// write a generated file that the library does not take. A replace of the
+// runtime library, such as a local copy, gets no warning.
+func runtimeWarnings(goMod []byte, cliVersion string) []string {
+	if !config.IsRelease(cliVersion) {
+		return nil
+	}
+	required, block := "", ""
+	for line := range strings.Lines(string(goMod)) {
+		fields := strings.Fields(line)
+		if len(fields) == 0 || strings.HasPrefix(fields[0], "//") {
+			continue
+		}
+		verb := block
+		switch {
+		case block != "" && fields[0] == ")":
+			block = ""
+			continue
+		case block == "" && len(fields) == 2 && fields[1] == "(":
+			block = fields[0]
+			continue
+		case block == "":
+			verb, fields = fields[0], fields[1:]
+		}
+		if len(fields) == 0 || fields[0] != config.Module {
+			continue
+		}
+		switch verb {
+		case "replace":
+			return nil
+		case "require":
+			if len(fields) > 1 {
+				required = fields[1]
+			}
+		}
+	}
+	if required == "" || required == cliVersion {
+		return nil
+	}
+	return []string{fmt.Sprintf("go.mod requires %s %s, but this CLI is %s: run go get -tool %s/cmd/laravel-pack@%s", config.Module, required, cliVersion, config.Module, cliVersion)}
 }
 
 // checkIcon checks that the app icon is a square PNG of at least 512 pixels.
