@@ -44,7 +44,7 @@ macOS blocks an app bundle that is not notarized when the end user downloads it.
 
 | What | Why |
 |---|---|
-| `-trimpath` and `-ldflags="-s -w -buildid="` | The binary holds no paths of your computer, no symbol table, no debug data, and no build ID. |
+| `-trimpath` and `-ldflags="-s -w -buildid= -B none"` | The binary holds no paths of your computer, no symbol table, no debug data, and no build ID of Go or of the C linker. |
 | The same bytes from the same source | Anyone can build a release again and compare it. Archive entries are in a fixed order, with the time from `SOURCE_DATE_EPOCH`, or else from the last commit. |
 | `SHA256SUMS` in the output folder | One line for each target, so an end user can check a download. |
 | A signature, when you set it up | See [Securing an app: signing](securing-an-app.md#signing). |

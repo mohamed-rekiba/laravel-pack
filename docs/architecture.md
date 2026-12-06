@@ -120,11 +120,11 @@ The CLI reads its own version from the Go build information. So it knows the ver
 
 `laravel-pack build` does these steps for each platform in the config, or for the one that `--platform` names:
 
-1. It reads and checks the config. An error names the field and the rule.
-2. It runs the frontend build command of the config, `npm run build` by default, unless `--skip-assets` is set.
+1. It reads and checks the config and `main.go`. An error names the field and the rule.
+2. It runs the frontend build command of the config, `npm run build` by default, unless `--skip-assets` is set. It stops when `public/hot` is there, because then the Vite dev server runs and the build would point at it. Then it checks that `public/build/manifest.json` is there.
 3. It writes the generated file.
 4. It makes the icons of the platform from the app icon: PNG files in each size for Linux, an `.ico` for Windows, and an `.icns` for macOS.
-5. It runs `go build` with the tags of the mode and the platform, for each architecture in the config, with `-trimpath` and `-ldflags="-s -w -buildid="`. For desktop mode on Linux, it sets `CGO_CFLAGS=-Wno-deprecated-declarations`: the C code of Wails calls X11 functions that GTK4 marks deprecated, and the warnings are not about the app.
+5. It runs `go build` with the tags of the mode and the platform, for each architecture in the config, with `-trimpath` and `-ldflags="-s -w -buildid= -B none"`. In desktop mode on Windows it adds `-H=windowsgui`, so the app starts with no console window. For desktop mode on Linux, it sets `CGO_CFLAGS=-Wno-deprecated-declarations`: the C code of Wails calls X11 functions that GTK4 marks deprecated, and the warnings are not about the app.
 6. It runs the sign command of the platform on each `.exe` or app bundle, when the config sets one.
 7. It makes each target from the binary, and writes it to the output folder. It signs the `.deb` and `.rpm` when `LARAVEL_PACK_GPG_KEY` is set.
 8. It writes `SHA256SUMS` to the output folder.
@@ -134,10 +134,10 @@ The CLI makes the icons, the app bundle, the Windows resources, and the OS packa
 | Mode and platform | Go build tags | CGO | Builds on |
 |---|---|---|---|
 | Embed mode, any platform | `laravelpack` | Off | Any platform |
-| Desktop mode, Linux | `laravelpack` | On | Linux only |
-| Desktop mode, Windows | `laravelpack` | Off | Any platform |
-| Desktop mode, macOS | `laravelpack purego` | Off | Any platform |
+| Desktop mode, Linux | `laravelpack production` | On | Linux only |
+| Desktop mode, Windows | `laravelpack production` | Off | Any platform |
+| Desktop mode, macOS | `laravelpack production purego` | Off | Any platform |
 
-Desktop mode on Linux uses GTK4 and WebKitGTK 6.0. See [decision 0009](adr/0009-gtk4-on-linux.md).
+The `production` tag builds Wails without its dev tools: without it, the end user can open the web inspector, and Wails loads the frontend from a dev server that the environment names. Desktop mode on Linux uses GTK4 and WebKitGTK 6.0. See [decision 0009](adr/0009-gtk4-on-linux.md).
 
 [Targets](targets.md) lists each target.

@@ -141,6 +141,34 @@ func (c *Config) fillDefaults() {
 	if c.Window.Height == 0 {
 		c.Window.Height = 800
 	}
+	if c.Linux != nil {
+		c.Linux.Targets = orDefault(c.Linux.Targets, "binary")
+		c.Linux.Arch = orDefault(c.Linux.Arch, "amd64")
+		c.Linux.Categories = orDefault(c.Linux.Categories, "Utility")
+	}
+	if c.Windows != nil {
+		c.Windows.Targets = orDefault(c.Windows.Targets, "exe")
+		c.Windows.Arch = orDefault(c.Windows.Arch, "amd64")
+	}
+	if c.MacOS != nil {
+		target := "binary"
+		if c.Mode == Desktop {
+			target = "app"
+		}
+		c.MacOS.Targets = orDefault(c.MacOS.Targets, target)
+		c.MacOS.Arch = orDefault(c.MacOS.Arch, "arm64")
+		if c.MacOS.MinimumSystemVersion == "" {
+			c.MacOS.MinimumSystemVersion = "11.0"
+		}
+	}
+}
+
+// orDefault returns values, or the defaults when values is empty.
+func orDefault(values []string, defaults ...string) []string {
+	if len(values) == 0 {
+		return defaults
+	}
+	return values
 }
 
 func (c Config) check() error {

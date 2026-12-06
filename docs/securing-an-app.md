@@ -35,7 +35,7 @@ The data directory has mode `700`, so other users of the computer cannot read it
 The CLI always:
 
 - builds with `-trimpath`, so the binary holds no paths of your computer;
-- builds with `-ldflags="-s -w -buildid="`, so the binary holds no symbol table, no debug data, and no build ID;
+- builds with `-ldflags="-s -w -buildid= -B none"`, so the binary holds no symbol table, no debug data, and no build ID;
 - makes the same bytes from the same source, Go version, and config. A desktop build for Linux also needs the same C compiler and libraries;
 - writes `SHA256SUMS` to the output folder, with one line for each target.
 
