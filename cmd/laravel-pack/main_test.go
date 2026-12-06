@@ -389,3 +389,43 @@ func TestInitMovesMainOffBothTheOldPathAndLaravelRun(t *testing.T) {
 		t.Errorf("stdout = %s, want both changes of main.go named", stdout)
 	}
 }
+
+func TestRuntimeWarnings(t *testing.T) {
+	const required = "module app\n\ngo 1.27\n\nrequire (\n\tgithub.com/mohamed-rekiba/laravel-pack v0.3.0\n\tgo.laravel.com v0.2.0\n)\n"
+	for _, tt := range []struct {
+		name, goMod, cli string
+		warns            bool
+	}{
+		{"the same release", required, "v0.3.0", false},
+		{"another release", required, "v0.4.0", true},
+		{"a build of the CLI from source", required, "", false},
+		{"a pseudo-version of the CLI", required, "v0.4.1-0.20261206000000-abcdef123456", false},
+		{"a single require line", "module app\n\nrequire github.com/mohamed-rekiba/laravel-pack v0.2.0\n", "v0.3.0", true},
+		{"a local copy", required + "\nreplace github.com/mohamed-rekiba/laravel-pack => ../laravel-pack\n", "v0.4.0", false},
+		{"no runtime library", "module app\n\nrequire go.laravel.com v0.2.0\n", "v0.4.0", false},
+	} {
+		got := runtimeWarnings([]byte(tt.goMod), tt.cli)
+		if (len(got) > 0) != tt.warns {
+			t.Errorf("%s: warnings = %q, want a warning: %v", tt.name, got, tt.warns)
+		}
+	}
+}
+
+func TestCheckWarnsWhenTheRuntimeLibraryIsAnotherRelease(t *testing.T) {
+	setVersion(t, "v0.4.0")
+	dir := newApp(t, "notes", 512, 512)
+	if code, _, _ := runCLI(t, dir, "init"); code != 0 {
+		t.Fatal("init failed")
+	}
+	goMod := "module app\n\nrequire github.com/mohamed-rekiba/laravel-pack v0.3.0\n"
+	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte(goMod), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	code, _, stderr := runCLI(t, dir, "check")
+
+	want := "go.mod requires github.com/mohamed-rekiba/laravel-pack v0.3.0, but this CLI is v0.4.0"
+	if code != 0 || !strings.Contains(stderr, want) {
+		t.Errorf("check = %d, stderr = %s, want 0 and %q", code, stderr, want)
+	}
+}
