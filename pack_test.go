@@ -52,10 +52,8 @@ func TestPrepareInDesktopModeEntersTheDataDirectory(t *testing.T) {
 	t.Chdir(t.TempDir())
 	dir := filepath.Join(t.TempDir(), "data")
 	t.Setenv("APP_BASE_PATH", dir)
-	t.Setenv("APP_KEY", "")
-	if err := os.Unsetenv("APP_KEY"); err != nil {
-		t.Fatal(err)
-	}
+	k := &fakeKeychain{secrets: map[string]string{}}
+	useKeychain(t, k)
 
 	app, err := prepare(laravel.Options{}, testFiles(), true)
 	if err != nil {
@@ -71,9 +69,8 @@ func TestPrepareInDesktopModeEntersTheDataDirectory(t *testing.T) {
 	if string(app.Icon) != "png" {
 		t.Errorf("Icon = %q, want the embedded app icon", app.Icon)
 	}
-	env, err := os.ReadFile(filepath.Join(dir, ".env"))
-	if err != nil || !strings.Contains(string(env), "APP_KEY=base64:") {
-		t.Errorf(".env = %q (err = %v), want a new APP_KEY", env, err)
+	if key := k.secrets["com.example.notes/APP_KEY"]; !strings.HasPrefix(key, "base64:") || os.Getenv("APP_KEY") != key {
+		t.Errorf("keychain APP_KEY = %q, APP_KEY = %q, want the same new key in both", key, os.Getenv("APP_KEY"))
 	}
 	if _, err := os.Stat(filepath.Join(dir, "public", "favicon.ico")); err != nil {
 		t.Errorf("public/favicon.ico was not written: %v", err)
@@ -96,4 +93,39 @@ func evalSymlinks(t *testing.T, path string) string {
 		t.Fatal(err)
 	}
 	return resolved
+}
+
+func TestPrepareSetsTheEnvDefaultsThatNothingElseSets(t *testing.T) {
+	dir := t.TempDir()
+	t.Chdir(dir)
+	t.Setenv("APP_BASE_PATH", "")
+	t.Setenv("LOG_LEVEL", "debug")
+	for _, name := range []string{"APP_ENV", "QUEUE_CONNECTION"} {
+		t.Setenv(name, "")
+		if err := os.Unsetenv(name); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(dir, ".env"), []byte("QUEUE_CONNECTION=database\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	files := testFiles()
+	files["laravel-pack.json"] = &fstest.MapFile{Data: []byte(strings.Replace(testConfig, `"name"`,
+		`"env": {"APP_ENV": "production", "LOG_LEVEL": "warning", "QUEUE_CONNECTION": "sync"}, "name"`, 1))}
+
+	if _, err := prepare(laravel.Options{}, files, false); err != nil {
+		t.Fatal(err)
+	}
+
+	for name, want := range map[string]string{
+		"APP_ENV":   "production", // only the config sets it
+		"LOG_LEVEL": "debug",      // the process environment wins
+	} {
+		if got := os.Getenv(name); got != want {
+			t.Errorf("%s = %q, want %q", name, got, want)
+		}
+	}
+	if got, ok := os.LookupEnv("QUEUE_CONNECTION"); ok {
+		t.Errorf("QUEUE_CONNECTION = %q in the process environment, want it left to .env", got)
+	}
 }
