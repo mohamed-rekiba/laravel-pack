@@ -49,7 +49,7 @@ python3 -m http.server -d dist/site 8000
 
 `make site-check` fails when a page links to a local file that is not there. CI also runs `shellcheck` on `install.sh` and PSScriptAnalyzer on `install.ps1`. The Pages workflow deploys the site from `main`.
 
-The pages load their fonts from Google Fonts: Ubuntu and Ubuntu Mono for Latin text and code, Noto Kufi Arabic for the Arabic interface, and Noto Naskh Arabic for Arabic paragraphs.
+The site serves its own fonts from `site/fonts/`, so a page sends no request to another host. The fonts are Ubuntu and Ubuntu Mono for Latin text and code, Noto Kufi Arabic for the Arabic interface, and Noto Naskh Arabic for Arabic paragraphs. `site/fonts/fonts.css` has one `@font-face` rule for each file. Each rule has a `unicode-range`, so a browser loads only the files for the characters of the page. The licenses are in the same folder: the SIL Open Font License for the Noto fonts, and the Ubuntu Font Licence for Ubuntu and Ubuntu Mono.
 
 ## Change the config
 
