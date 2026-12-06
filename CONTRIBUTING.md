@@ -22,6 +22,24 @@ make check
 
 It runs gofmt, `go vet` for Linux, Windows, and macOS, golangci-lint, and the tests. CI runs the same checks, plus every pre-commit hook on all files.
 
+## Try a change in an app
+
+Point the app at your copy of laravel-pack-go with a `replace` line, then run the CLI from the root of the app:
+
+```sh
+go get -tool github.com/mohamed-rekiba/laravel-pack-go/cmd/laravel-pack
+go mod edit -replace=github.com/mohamed-rekiba/laravel-pack-go=../laravel-pack-go
+go tool laravel-pack build
+```
+
+The path is the folder of your copy, relative to the app. Do not commit the `replace` line: the build fails on any computer that does not have that folder. Remove it with:
+
+```sh
+go mod edit -dropreplace=github.com/mohamed-rekiba/laravel-pack-go
+```
+
+## Change the config
+
 When you change a field of `laravel-pack.json`, change these together. A test fails when they differ:
 
 - `internal/config/config.go`
