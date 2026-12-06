@@ -56,7 +56,7 @@ See [decision 0007](adr/0007-harden-and-sign-each-build.md).
 | Build | Needs |
 |---|---|
 | Embed mode, any platform | Go and the frontend tools of the app, such as Node and npm. |
-| Desktop mode, Linux | The same, plus CGO, a C compiler, and the WebKitGTK 4.1 headers (`webkit2gtk4.1-devel` on Fedora, `libwebkit2gtk-4.1-dev` on Debian). It builds on Linux only. |
+| Desktop mode, Linux | The same, plus CGO, a C compiler, and the GTK4 and WebKitGTK 6.0 headers (`gtk4-devel` and `webkitgtk6.0-devel` on Fedora, `libgtk-4-dev` and `libwebkitgtk-6.0-dev` on Debian and Ubuntu). It builds on Linux only. |
 | Desktop mode, Windows or macOS | The same as embed mode. It builds on any platform. |
 
 ## Not supported

@@ -115,7 +115,7 @@ The CLI builds each platform that the config names. Leave a platform out to skip
 | `macos.minimumSystemVersion` | `"11.0"` | The oldest macOS that runs the app. |
 | `macos.sign` | None | The sign command for each app bundle. See [Sign commands](#sign-commands). |
 
-In desktop mode, the `.deb` depends on `libwebkit2gtk-4.1-0`, and the `.rpm` on `webkit2gtk4.1`. `linux.depends` adds packages to these.
+In desktop mode, the `.deb` depends on `libwebkitgtk-6.0-4`, and the `.rpm` on `webkitgtk6.0`. `linux.depends` adds packages to these.
 
 ## Env defaults
 
