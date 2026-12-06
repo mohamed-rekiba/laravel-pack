@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.1](https://github.com/mohamed-rekiba/laravel-pack/compare/v0.4.0...v0.4.1) (2026-12-06)
+
+
+### Bug Fixes
+
+* **ci:** keep Cargo.lock on the crate version, and fetch each release into the Go proxy ([faf6494](https://github.com/mohamed-rekiba/laravel-pack/commit/faf64949792f67220a0c935729c9584a482376d2))
+
 ## [0.4.0](https://github.com/mohamed-rekiba/laravel-pack/compare/v0.3.0...v0.4.0) (2026-12-06)
 
 
