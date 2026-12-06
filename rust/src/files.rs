@@ -33,6 +33,18 @@ fn write_if_changed(path: &Path, data: &[u8]) -> std::io::Result<()> {
     })
 }
 
+/// The folders that a Laravel app writes to. A new data directory has none of
+/// them, and SQLite does not make the folder of its database file.
+const STORAGE_DIRS: &[&str] = &["storage/app", "storage/logs"];
+
+/// Makes the storage folders under `root`.
+pub(crate) fn create_storage(root: &Path) -> std::io::Result<()> {
+    for dir in STORAGE_DIRS {
+        std::fs::create_dir_all(root.join(dir))?;
+    }
+    Ok(())
+}
+
 /// Makes `dir` and its parents. On Unix, `dir` has mode 700, because it holds
 /// `.env` and the app's data.
 pub(crate) fn create_private_dir(dir: &Path) -> std::io::Result<()> {

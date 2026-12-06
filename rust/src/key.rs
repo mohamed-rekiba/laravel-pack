@@ -37,7 +37,14 @@ pub(crate) fn ensure(
         _ => false,
     };
 
-    let key = Encrypter::generate_key(Cipher::default());
+    // The key length depends on the cipher, so the new key uses the app's.
+    let cipher = match set("APP_CIPHER").filter(|name| !name.is_empty()) {
+        Some(name) => name.parse::<Cipher>().map_err(|_| {
+            std::io::Error::other("APP_CIPHER does not name a cipher, so no APP_KEY is made")
+        })?,
+        None => Cipher::default(),
+    };
+    let key = Encrypter::generate_key(cipher);
     if has_keychain && entry.is_ok_and(|entry| entry.set_password(&key).is_ok()) {
         crate::env::set("APP_KEY", &key);
         return Ok(());

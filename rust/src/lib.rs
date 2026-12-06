@@ -121,6 +121,7 @@ fn prepare(assets: &Assets, desktop: bool) -> std::io::Result<PathBuf> {
         enter(&dir)?;
     }
     files::write(&dir, assets.files)?;
+    files::create_storage(&dir)?;
 
     let dotenv = env::read(&dir)?;
     for (name, value) in assets.env {

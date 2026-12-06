@@ -22,6 +22,8 @@ const START_TIMEOUT: Duration = Duration::from_secs(60);
 enum UserEvent {
     /// The server answers on `/up`.
     Ready,
+    /// The server did not answer on `/up` in START_TIMEOUT.
+    NotUp,
     /// The server stopped, with its exit code.
     Stopped(ExitCode),
 }
@@ -78,24 +80,40 @@ where
     let proxy = event_loop.create_proxy();
     let up = format!("127.0.0.1:{port}");
     std::thread::spawn(move || {
-        if wait_until_up(&up, secret) {
-            let _ = proxy.send_event(UserEvent::Ready);
-        }
+        let event = if wait_until_up(&up, secret) {
+            UserEvent::Ready
+        } else {
+            UserEvent::NotUp
+        };
+        let _ = proxy.send_event(event);
     });
 
+    // The window opens at once, and loads the app when the server is up.
+    let (window, webview) = match open_window(&event_loop, &assets) {
+        Ok(opened) => opened,
+        Err(error) => {
+            eprintln!("laravel-pack: the window did not open: {error}");
+            return ExitCode::FAILURE;
+        }
+    };
     let open = format!("{url}{}", launch::open_path(secret));
-    let mut parts = None;
-    event_loop.run(move |event, target, control_flow| {
+    event_loop.run(move |event, _, control_flow| {
         *control_flow = ControlFlow::Wait;
+        // The window and the webview live as long as the event loop.
+        let _ = &window;
         match event {
-            Event::UserEvent(UserEvent::Ready) if parts.is_none() => {
-                match open_window(target, &assets, &open) {
-                    Ok(opened) => parts = Some(opened),
-                    Err(error) => {
-                        eprintln!("laravel-pack: the window did not open: {error}");
-                        std::process::exit(1);
-                    }
+            Event::UserEvent(UserEvent::Ready) => {
+                if let Err(error) = webview.load_url(&open) {
+                    eprintln!("laravel-pack: the window did not load the app: {error}");
+                    std::process::exit(1);
                 }
+            }
+            Event::UserEvent(UserEvent::NotUp) => {
+                eprintln!(
+                    "laravel-pack: the server did not answer on /up in {} seconds",
+                    START_TIMEOUT.as_secs()
+                );
+                std::process::exit(1);
             }
             Event::UserEvent(UserEvent::Stopped(code)) => {
                 std::process::exit(if code == ExitCode::SUCCESS { 0 } else { 1 });
@@ -111,12 +129,11 @@ where
     })
 }
 
-/// Opens the window and its webview on `url`. The webview lives as long as
-/// the window, so the caller keeps both.
+/// Opens the window and its empty webview. The webview lives as long as the
+/// window, so the caller keeps both.
 fn open_window(
     target: &tao::event_loop::EventLoopWindowTarget<UserEvent>,
     assets: &Assets,
-    url: &str,
 ) -> Result<(tao::window::Window, wry::WebView), Box<dyn std::error::Error>> {
     let w = assets.window;
     let mut builder = WindowBuilder::new()
@@ -127,7 +144,7 @@ fn open_window(
         builder = builder.with_min_inner_size(LogicalSize::new(w.min_width, w.min_height));
     }
     let window = builder.build(target)?;
-    let webview = WebViewBuilder::new().with_url(url);
+    let webview = WebViewBuilder::new();
 
     #[cfg(not(target_os = "linux"))]
     let webview = webview.build(&window)?;
