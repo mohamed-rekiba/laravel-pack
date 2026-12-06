@@ -5,7 +5,7 @@ The config is `laravel-pack.json`, in the root of the app. The CLI reads it on e
 Set `$schema` to the schema of laravel-pack, and your editor completes and checks each field. Each release holds the schema as the file `laravel-pack.schema.json`:
 
 - The latest release: `https://github.com/mohamed-rekiba/laravel-pack/releases/latest/download/laravel-pack.schema.json`
-- One release: `https://github.com/mohamed-rekiba/laravel-pack/releases/download/v0.4.1/laravel-pack.schema.json` <!-- x-release-please-version -->
+- One release: `https://github.com/mohamed-rekiba/laravel-pack/releases/download/v0.5.0/laravel-pack.schema.json` <!-- x-release-please-version -->
 
 Use the URL of the version that the `go.mod` of your app requires. Then your editor checks the fields that this version knows, and no field that a later version adds.
 
