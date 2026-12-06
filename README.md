@@ -45,7 +45,7 @@ What you get:
 
    ```json
    {
-     "$schema": "https://raw.githubusercontent.com/mohamed-rekiba/laravel-pack/main/laravel-pack.schema.json",
+     "$schema": "https://github.com/mohamed-rekiba/laravel-pack/releases/latest/download/laravel-pack.schema.json",
      "name": "Notes",
      "slug": "notes",
      "version": "1.0.0",

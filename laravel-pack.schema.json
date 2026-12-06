@@ -1,6 +1,5 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://raw.githubusercontent.com/mohamed-rekiba/laravel-pack/main/laravel-pack.schema.json",
   "title": "laravel-pack.json",
   "description": "The config of laravel-pack: what to build from a Laravel for Go app, and for which platforms.",
   "type": "object",
