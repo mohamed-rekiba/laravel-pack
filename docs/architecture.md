@@ -49,7 +49,7 @@ func init() { pack.Embed(packFiles) }
 
 In desktop mode, it also imports `desktop` and calls `desktop.Enable()` in `init`. So an app in embed mode never links Wails, and its binary needs no CGO.
 
-Commit `laravelpack_gen.go` with the app. The CLI writes it again on each build, so do not edit it. Do not add it to `.gitignore`: `go mod tidy` reads files of every build tag, and without the file it removes the `go.mod` lines for Wails. Then the next desktop build fails on missing `go.sum` lines.
+Commit `laravelpack_gen.go` with the app. `init` writes it first, and the CLI writes it again on each build, so do not edit it. Do not add it to `.gitignore`: `go mod tidy` reads files of every build tag, and without the file it removes the `go.mod` lines for Wails. Then the next desktop build fails on missing `go.sum` lines.
 
 ## What `pack.Run` does
 
@@ -108,6 +108,15 @@ The window uses Wails v3. See [decision 0002](adr/0002-wails-for-the-window.md).
 On Linux, the Wayland compositor takes the icon of a window from the desktop entry whose name matches the window's app ID. GTK3 cannot send the icon itself. The runtime library sets the app ID to the identifier, so the desktop entry is `<identifier>.desktop`.
 
 ## What the CLI does
+
+| Command | What it does |
+|---|---|
+| `laravel-pack init` | Sets up the app: it writes the config with `$schema` pinned to the CLI's version, a placeholder app icon when there is none, and the generated file. It changes the one `laravel.Run` call in `main.go` to `pack.Run`, adds the output folder to `.gitignore`, and runs `go mod tidy`. It does not replace a file that is there. `--mode desktop` sets desktop mode, and `--dry-run` prints the changes and makes none. |
+| `laravel-pack check` | Checks the config and the app icon, with the rules of [Configuration](configuration.md#rules-the-cli-checks). It warns when `$schema` pins another release. |
+| `laravel-pack build` | Checks as `check` does, then builds each target. |
+| `laravel-pack version` | Prints the version of the CLI. |
+
+The CLI reads its own version from the Go build information. So it knows the version under `go tool`, `go run`, and `go install`, with no flags at build time.
 
 `laravel-pack build` does these steps for each platform in the config, or for the one that `--platform` names:
 
