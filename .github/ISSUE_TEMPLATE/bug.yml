@@ -1,0 +1,37 @@
+name: Bug
+description: Something does not work as the docs say.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened.
+    validations:
+      required: true
+  - type: textarea
+    id: config
+    attributes:
+      label: laravel-pack.json
+      description: Your config. Remove anything private.
+      render: json
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The version of laravel-pack, and of go.laravel.com.
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Platform
+      description: The OS and architecture you build on, and the one you run on.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Output
+      description: The error or the log.
+      render: shell
