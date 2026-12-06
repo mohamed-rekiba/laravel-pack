@@ -1,0 +1,113 @@
+# Configuration
+
+The config is `laravel-pack.json`, in the root of the app. The CLI reads it on each build. The runtime library reads the copy that the generated file embeds.
+
+Set `$schema` to the schema file of laravel-pack, `laravel-pack.schema.json`, and your editor completes and checks each field.
+
+## A full example
+
+```json
+{
+  "$schema": "https://raw.githubusercontent.com/mohamed-rekiba/laravel-pack/main/laravel-pack.schema.json",
+  "name": "Notes",
+  "slug": "notes",
+  "version": "1.2.0",
+  "identifier": "com.example.notes",
+  "description": "Notes for your team",
+  "publisher": "Example Ltd <dev@example.com>",
+  "homepage": "https://example.com/notes",
+  "license": "MIT",
+  "icon": "resources/images/app-icon.png",
+  "mode": "desktop",
+  "assets": {
+    "command": ["npm", "run", "build"],
+    "dir": "public"
+  },
+  "output": "dist",
+  "window": {
+    "title": "Notes",
+    "width": 1280,
+    "height": 800,
+    "minWidth": 800,
+    "minHeight": 600,
+    "resizable": true
+  },
+  "linux": {
+    "targets": ["binary", "tar.gz", "deb", "rpm"],
+    "arch": ["amd64", "arm64"],
+    "categories": ["Office"]
+  },
+  "windows": {
+    "targets": ["exe", "zip"],
+    "arch": ["amd64"]
+  },
+  "macos": {
+    "targets": ["app", "zip"],
+    "arch": ["arm64", "amd64"],
+    "minimumSystemVersion": "11.0"
+  }
+}
+```
+
+## The app
+
+| Field | Required | Default | Meaning |
+|---|---|---|---|
+| `name` | Yes | | The name the end user sees: in the window title, the app menu, and the OS package. |
+| `slug` | Yes | | Lowercase letters, digits, and `-`, starting with a letter. It names the binary, the data directory, and the files in the output folder. |
+| `version` | Yes | | The version, in the form `1.2.0`. The OS packages and the app bundle show it. |
+| `identifier` | Yes | | The reverse domain name, such as `com.example.notes`. It is `CFBundleIdentifier` on macOS, the app ID on Linux, and the name of the desktop entry. |
+| `description` | No | `""` | One line about the app, for the OS packages and the desktop entry. |
+| `publisher` | For `deb` and `rpm` | | Who ships the app, in the form `Name <email>`. |
+| `homepage` | No | `""` | A URL, for the OS packages. |
+| `license` | No | `""` | A license name, for the OS packages. |
+| `icon` | Yes | | The app icon: a square PNG, at least 512 by 512 pixels. Use 1024 by 1024 for a sharp icon on macOS. |
+
+## The build
+
+| Field | Default | Meaning |
+|---|---|---|
+| `mode` | `"embed"` | `"embed"`: one server binary with `public/` inside. `"desktop"`: the same, plus a window. |
+| `assets.command` | `["npm", "run", "build"]` | The command that builds the frontend, before `go build`. Set `[]` to skip it. |
+| `assets.dir` | `"public"` | The folder to embed. It must hold `build/manifest.json`. |
+| `output` | `"dist"` | The output folder. |
+
+## The window
+
+These fields apply in desktop mode only.
+
+| Field | Default | Meaning |
+|---|---|---|
+| `window.title` | `name` | The title of the window. |
+| `window.width`, `window.height` | `1280`, `800` | The size of the window when it opens, in pixels. |
+| `window.minWidth`, `window.minHeight` | `0`, `0` | The smallest size the end user can drag the window to. `0` means no limit. |
+| `window.resizable` | `true` | Whether the end user can resize the window. |
+
+## The platforms
+
+The CLI builds each platform that the config names. Leave a platform out to skip it.
+
+| Field | Default | Meaning |
+|---|---|---|
+| `linux.targets` | `["binary"]` | Any of `binary`, `tar.gz`, `deb`, `rpm`. |
+| `linux.arch` | `["amd64"]` | Any of `amd64`, `arm64`. |
+| `linux.categories` | `["Utility"]` | The menu categories of the desktop entry, from the freedesktop.org list. |
+| `linux.depends` | See below | Extra packages the OS packages depend on, as `{"deb": [...], "rpm": [...]}`. |
+| `windows.targets` | `["exe"]` | Any of `exe`, `zip`. |
+| `windows.arch` | `["amd64"]` | Any of `amd64`, `arm64`. |
+| `macos.targets` | `["app"]` in desktop mode, `["binary"]` in embed mode | Any of `binary`, `app`, `zip`. `app` needs desktop mode. |
+| `macos.arch` | `["arm64"]` | Any of `arm64`, `amd64`. |
+| `macos.minimumSystemVersion` | `"11.0"` | The oldest macOS that runs the app. |
+
+In desktop mode, the `.deb` depends on `libwebkit2gtk-4.1-0`, and the `.rpm` on `webkit2gtk4.1`. `linux.depends` adds packages to these.
+
+## Rules the CLI checks
+
+The CLI stops with an error, and names the field, when:
+
+- a required field is missing;
+- `slug` or `identifier` has a character it does not allow;
+- the app icon is not a square PNG of at least 512 by 512 pixels;
+- `deb` or `rpm` is a target and `publisher` is missing;
+- `macos.targets` names `app` in embed mode;
+- desktop mode builds for Linux on a computer that is not Linux, because that build needs CGO and the WebKitGTK headers.

@@ -1,0 +1,664 @@
+{
+ "type": "scene",
+ "title": "How laravel-pack builds your app",
+ "desc": "An isometric scene. On the developer's computer, the developer runs laravel-pack build. The CLI reads the config, writes the generated file into the app, and runs go build. A compile error sends the build back to the developer; a build that compiles goes on. The CLI builds the targets of each platform: Linux, Windows, and macOS, and writes them to the output folder. The end user installs a target on their computer. A dot shows one build travelling: go build fails once, then the build passes.",
+ "size": [
+  1300,
+  700
+ ],
+ "origin": [
+  520,
+  350
+ ],
+ "scale": 0.66,
+ "grid": 560,
+ "caption": [
+  "How laravel-pack builds your app",
+  "one config in, a native app for each platform out"
+ ],
+ "packets": true,
+ "zones": [
+  {
+   "at": [
+    -230,
+    -380,
+    500,
+    520
+   ],
+   "kind": "you",
+   "height": 6
+  },
+  {
+   "at": [
+    780,
+    -190,
+    1000,
+    10
+   ],
+   "kind": "neutral",
+   "height": 6
+  }
+ ],
+ "lanes": [
+  {
+   "path": [
+    [
+     0,
+     385
+    ],
+    [
+     0,
+     300
+    ]
+   ],
+   "kind": "you"
+  },
+  {
+   "path": [
+    [
+     0,
+     205
+    ],
+    [
+     0,
+     140
+    ]
+   ],
+   "kind": "server"
+  },
+  {
+   "path": [
+    [
+     0,
+     40
+    ],
+    [
+     0,
+     -36
+    ]
+   ],
+   "kind": "server"
+  },
+  {
+   "path": [
+    [
+     54,
+     -90
+    ],
+    [
+     160,
+     -90
+    ]
+   ],
+   "kind": "check"
+  },
+  {
+   "path": [
+    [
+     190,
+     -120
+    ],
+    [
+     190,
+     -210
+    ],
+    [
+     -180,
+     -210
+    ],
+    [
+     -180,
+     430
+    ],
+    [
+     -50,
+     430
+    ]
+   ],
+   "label": "compile error: fix the app",
+   "tone": "fail",
+   "at": 0.5
+  },
+  {
+   "path": [
+    [
+     220,
+     -90
+    ],
+    [
+     330,
+     -90
+    ]
+   ],
+   "kind": "check"
+  },
+  {
+   "path": [
+    [
+     330,
+     -90
+    ],
+    [
+     330,
+     -290
+    ],
+    [
+     390,
+     -290
+    ]
+   ],
+   "kind": "server"
+  },
+  {
+   "path": [
+    [
+     330,
+     -90
+    ],
+    [
+     390,
+     -90
+    ]
+   ],
+   "kind": "server"
+  },
+  {
+   "path": [
+    [
+     330,
+     -90
+    ],
+    [
+     330,
+     110
+    ],
+    [
+     390,
+     110
+    ]
+   ],
+   "kind": "server"
+  },
+  {
+   "path": [
+    [
+     450,
+     -290
+    ],
+    [
+     640,
+     -290
+    ],
+    [
+     640,
+     -140
+    ]
+   ],
+   "kind": "server"
+  },
+  {
+   "path": [
+    [
+     450,
+     -90
+    ],
+    [
+     590,
+     -90
+    ]
+   ],
+   "kind": "server"
+  },
+  {
+   "path": [
+    [
+     450,
+     110
+    ],
+    [
+     640,
+     110
+    ],
+    [
+     640,
+     -40
+    ]
+   ],
+   "kind": "server"
+  },
+  {
+   "path": [
+    [
+     690,
+     -90
+    ],
+    [
+     845,
+     -90
+    ]
+   ],
+   "label": "installs a target",
+   "kind": "you",
+   "at": 0.5
+  }
+ ],
+ "objects": [
+  {
+   "type": "laptop",
+   "at": [
+    0,
+    430
+   ],
+   "means": "the developer"
+  },
+  {
+   "type": "papers",
+   "at": [
+    0,
+    250
+   ],
+   "means": "the config"
+  },
+  {
+   "type": "pedestal",
+   "at": [
+    0,
+    90
+   ],
+   "kind": "server",
+   "icon": "code",
+   "means": "the generated file"
+  },
+  {
+   "type": "room",
+   "at": [
+    0,
+    -90
+   ],
+   "size": 104,
+   "means": "the CLI"
+  },
+  {
+   "type": "pedestal",
+   "at": [
+    190,
+    -90
+   ],
+   "kind": "check",
+   "icon": "chip",
+   "means": "go build"
+  },
+  {
+   "type": "pedestal",
+   "at": [
+    420,
+    -290
+   ],
+   "kind": "ai",
+   "icon": "terminal",
+   "means": "the Linux targets"
+  },
+  {
+   "type": "pedestal",
+   "at": [
+    420,
+    -90
+   ],
+   "kind": "advisor",
+   "icon": "monitor",
+   "means": "the Windows targets"
+  },
+  {
+   "type": "pedestal",
+   "at": [
+    420,
+    110
+   ],
+   "kind": "check",
+   "icon": "laptop",
+   "means": "the macOS targets"
+  },
+  {
+   "type": "vault",
+   "at": [
+    640,
+    -90
+   ],
+   "means": "the output folder"
+  },
+  {
+   "type": "person",
+   "at": [
+    890,
+    -90
+   ],
+   "kind": "you",
+   "means": "the end user"
+  }
+ ],
+ "labels": [
+  {
+   "n": 1,
+   "head": "You run the build",
+   "sub": "laravel-pack build",
+   "pin": [
+    10,
+    440,
+    16
+   ],
+   "drop": 70,
+   "kind": "you"
+  },
+  {
+   "n": 2,
+   "head": "The config",
+   "sub": "name, app icon, mode, targets",
+   "pin": [
+    8,
+    242,
+    18
+   ],
+   "kind": "you",
+   "drop": 60
+  },
+  {
+   "n": 3,
+   "head": "The generated file",
+   "sub": "embeds public/ and the app icon",
+   "pin": [
+    0,
+    90,
+    22
+   ],
+   "kind": "server",
+   "drop": 64
+  },
+  {
+   "n": 4,
+   "head": "The CLI",
+   "sub": "one binary for each platform",
+   "at": [
+    0,
+    -170,
+    165
+   ],
+   "pin": [
+    0,
+    -90,
+    70
+   ],
+   "kind": "ai"
+  },
+  {
+   "n": 5,
+   "head": "go build",
+   "sub": "compiles the app with the runtime library",
+   "at": [
+    230,
+    -300,
+    60
+   ],
+   "anchor": "start",
+   "pin": [
+    190,
+    -90,
+    22
+   ],
+   "kind": "check"
+  },
+  {
+   "head": "Linux",
+   "sub": "binary, tar.gz, deb, rpm",
+   "pin": [
+    420,
+    -290,
+    22
+   ],
+   "kind": "ai",
+   "at": [
+    480,
+    -360,
+    60
+   ],
+   "anchor": "start"
+  },
+  {
+   "head": "Windows",
+   "sub": "exe, zip",
+   "pin": [
+    420,
+    -90,
+    22
+   ],
+   "kind": "advisor",
+   "at": [
+    500,
+    -160,
+    50
+   ],
+   "anchor": "start"
+  },
+  {
+   "head": "macOS",
+   "sub": "app bundle, zip",
+   "pin": [
+    420,
+    110,
+    22
+   ],
+   "kind": "check",
+   "at": [
+    500,
+    40,
+    50
+   ],
+   "anchor": "start"
+  },
+  {
+   "n": 6,
+   "head": "Output folder",
+   "sub": "dist/",
+   "pin": [
+    640,
+    -90,
+    60
+   ],
+   "kind": "server",
+   "at": [
+    700,
+    -200,
+    60
+   ],
+   "anchor": "start"
+  },
+  {
+   "n": 7,
+   "head": "End user",
+   "sub": "installs and runs the app",
+   "pin": [
+    890,
+    -90,
+    60
+   ],
+   "drop": 70,
+   "kind": "you"
+  }
+ ],
+ "ticket": {
+  "legs": [
+   {
+    "path": [
+     [
+      0,
+      385
+     ],
+     [
+      0,
+      300
+     ]
+    ]
+   },
+   {
+    "path": [
+     [
+      0,
+      205
+     ],
+     [
+      0,
+      140
+     ]
+    ]
+   },
+   {
+    "path": [
+     [
+      0,
+      40
+     ],
+     [
+      0,
+      -36
+     ]
+    ]
+   },
+   {
+    "path": [
+     [
+      54,
+      -90
+     ],
+     [
+      160,
+      -90
+     ]
+    ],
+    "wait": 0.9
+   },
+   {
+    "path": [
+     [
+      190,
+      -120
+     ],
+     [
+      190,
+      -210
+     ],
+     [
+      -180,
+      -210
+     ],
+     [
+      -180,
+      430
+     ],
+     [
+      -50,
+      430
+     ]
+    ],
+    "tone": "fail",
+    "wait": 0.5
+   },
+   {
+    "path": [
+     [
+      0,
+      385
+     ],
+     [
+      0,
+      300
+     ]
+    ]
+   },
+   {
+    "path": [
+     [
+      0,
+      205
+     ],
+     [
+      0,
+      140
+     ]
+    ]
+   },
+   {
+    "path": [
+     [
+      0,
+      40
+     ],
+     [
+      0,
+      -36
+     ]
+    ]
+   },
+   {
+    "path": [
+     [
+      54,
+      -90
+     ],
+     [
+      160,
+      -90
+     ]
+    ],
+    "wait": 0.9
+   },
+   {
+    "path": [
+     [
+      220,
+      -90
+     ],
+     [
+      330,
+      -90
+     ],
+     [
+      390,
+      -90
+     ]
+    ],
+    "tone": "pass",
+    "wait": 0.6
+   },
+   {
+    "path": [
+     [
+      450,
+      -90
+     ],
+     [
+      590,
+      -90
+     ]
+    ]
+   },
+   {
+    "path": [
+     [
+      690,
+      -90
+     ],
+     [
+      845,
+      -90
+     ]
+    ],
+    "tone": "pass"
+   }
+  ]
+ },
+ "note": {
+  "n": 8,
+  "head": "Embed mode",
+  "line": "stops at step 6 with one server binary, no window",
+  "kind": "neutral"
+ }
+}
