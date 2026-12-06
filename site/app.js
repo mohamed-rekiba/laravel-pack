@@ -1,5 +1,5 @@
 // The pages work without this script. It adds the theme switch, the install
-// tabs, the Go and Rust tabs, and the copy buttons.
+// tabs, the diagram tabs, and the copy buttons.
 
 const root = document.documentElement;
 
@@ -77,7 +77,7 @@ for (const button of document.querySelectorAll("[data-copy]")) {
 }
 
 // A click on a diagram opens the SVG of the theme on screen.
-for (const link of document.querySelectorAll(".diagrams a")) {
+for (const link of document.querySelectorAll(".diagram a")) {
 	link.addEventListener("click", () => {
 		link.href = link.querySelector("img").currentSrc;
 	});

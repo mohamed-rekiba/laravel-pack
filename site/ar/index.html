@@ -15,165 +15,161 @@
 	<header class="wrap top">
 		<a class="brand" href="./"><span class="logo" aria-hidden="true">◈</span> laravel pack</a>
 		<nav aria-label="الأقسام">
-			<a href="#why">لماذا</a>
-			<a href="#start">البداية</a>
+			<a href="#modes">الوضعان</a>
 			<a href="#how">كيف يعمل</a>
-			<a href="https://github.com/mohamed-rekiba/laravel-pack">GitHub ↗</a>
+			<a href="#start">البداية</a>
+			<a href="https://github.com/mohamed-rekiba/laravel-pack">GitHub</a>
 		</nav>
 		<div class="tools">
 			<a class="chip" href="../" hreflang="en" lang="en">English</a>
-			<button class="chip theme" type="button" data-theme-toggle aria-label="التبديل بين الوضع الفاتح والداكن">☾</button>
+			<button class="chip" type="button" data-theme-toggle aria-label="التبديل بين الوضع الفاتح والداكن">☾</button>
 		</div>
 	</header>
 
-	<main class="wrap">
-		<section class="hero">
-			<div>
-				<span class="pill">♡ مفتوح المصدر</span>
-				<h1>ابنِ. <em>حزّم.</em> وزّع.</h1>
-				<p class="lead">وزّع تطبيق Laravel for Go أو Laravel for Rust في ملف تنفيذي واحد، أو في تطبيق سطح مكتب بنافذة أصلية.</p>
+	<main>
+		<section class="wrap hero">
+			<div class="pitch">
+				<h1>وزّع تطبيق Laravel for Go أو Rust في ملف واحد.</h1>
+				<p class="lead">يبني laravel pack تطبيقك والواجهة بداخله: ملفًا تنفيذيًا للخادم، أو تطبيق سطح مكتب بنافذة أصلية. ومن ملف إعداد واحد يصنع ملفات Linux وWindows وmacOS.</p>
 				<div class="actions">
-					<a class="primary" href="#start">ابدأ ←</a>
-					<a class="secondary" href="https://github.com/mohamed-rekiba/laravel-pack">GitHub ↗</a>
+					<a class="button" href="#start">ابدأ</a>
+					<a class="link" href="https://github.com/mohamed-rekiba/laravel-pack">المصدر على GitHub</a>
 				</div>
-				<div class="platforms">يبني لأنظمة <span>Linux</span><span>Windows</span><span>macOS</span></div>
 			</div>
-			<svg class="art" dir="ltr" viewBox="0 0 600 510" role="img" aria-label="طبقات Laravel وGo والشيفرة فوق حزمة"><defs><linearGradient id="red" x2="1" y2="1"><stop stop-color="#ff766b"/><stop offset="1" stop-color="#a71959"/></linearGradient><linearGradient id="blue" x2="1" y2="1"><stop stop-color="#31d8ff"/><stop offset="1" stop-color="#3539a8"/></linearGradient><linearGradient id="purple" x2="1" y2="1"><stop stop-color="#a88aff"/><stop offset="1" stop-color="#354d9c"/></linearGradient><filter id="glow"><feGaussianBlur stdDeviation="13"/></filter></defs><ellipse cx="310" cy="410" rx="190" ry="45" fill="#c82b85" opacity=".35" filter="url(#glow)"/><ellipse cx="310" cy="245" rx="265" ry="70" transform="rotate(-25 310 245)" fill="none" stroke="#7655ff" stroke-width="2"/><g stroke-linejoin="round"><path d="M150 325 310 390 310 490 150 420Z" fill="url(#red)" stroke="#ff827a"/><path d="M310 390 470 325 470 420 310 490Z" fill="#37205d" stroke="#c16cff"/><path d="M150 325 310 260 470 325 310 390Z" fill="#fa719c" stroke="#ffb0b8"/><path d="M150 325 80 290 240 225 310 260Z M470 325 540 290 380 225 310 260Z" fill="url(#red)" stroke="#ff9caa"/><text x="175" y="392" fill="white" font-size="22" font-weight="bold" transform="skewY(22) translate(0 -75)">Laravel Pack</text><text x="360" y="420" fill="#e28aff" font-size="38">&gt;_</text></g><g class="float"><g><path d="M165 235 310 175 455 235 310 295Z" fill="url(#purple)" stroke="#b5c5ff" stroke-width="2"/><text x="310" y="247" text-anchor="middle" fill="#b6f8ff" font-size="40" font-weight="bold">&lt;/&gt;</text></g><g><path d="M165 150 310 90 455 150 310 210Z" fill="url(#blue)" stroke="#75edff" stroke-width="2"/><text x="310" y="163" text-anchor="middle" fill="#9cffff" font-size="48" font-weight="bold" font-style="italic">GO</text></g><g><path d="M165 65 310 5 455 65 310 125Z" fill="url(#red)" stroke="#ffb5a8" stroke-width="2"/><text x="310" y="77" text-anchor="middle" fill="white" font-size="32" font-weight="bold">Laravel</text></g></g></svg>
+
+			<figure class="artifact play" dir="ltr" aria-label="ملف الإعداد، وأمر البناء، والملفات التي يصنعها">
+				<div class="file-name">laravel-pack.json</div>
+<pre class="config">{
+  <b>"name"</b>: "Notes",
+  <b>"slug"</b>: "notes",
+  <b>"version"</b>: "1.2.0",
+  <b>"mode"</b>: "desktop",
+  <b>"linux"</b>:   { <b>"targets"</b>: ["tar.gz", "deb", "rpm"] },
+  <b>"windows"</b>: { <b>"targets"</b>: ["exe", "zip"] },
+  <b>"macos"</b>:   { <b>"targets"</b>: ["app", "zip"] }
+}</pre>
+				<div class="run"><span class="prompt" aria-hidden="true">$</span> <span class="cmd">laravel-pack build</span></div>
+				<ul class="files">
+					<li style="--i: 0">dist/</li>
+					<li style="--i: 1">notes-1.2.0-linux-amd64.tar.gz <span>Linux</span></li>
+					<li style="--i: 2">notes_1.2.0_amd64.deb <span>Linux</span></li>
+					<li style="--i: 3">notes-1.2.0-1.x86_64.rpm <span>Linux</span></li>
+					<li style="--i: 4">notes-1.2.0-windows-amd64.exe <span>Windows</span></li>
+					<li style="--i: 5">notes-1.2.0-windows-amd64.zip <span>Windows</span></li>
+					<li style="--i: 6">Notes-1.2.0-macos-arm64.app <span>macOS</span></li>
+					<li style="--i: 7">notes-1.2.0-macos-arm64.zip <span>macOS</span></li>
+					<li style="--i: 8">SHA256SUMS <span>checksums</span></li>
+				</ul>
+			</figure>
 		</section>
 
-		<section id="why">
-			<h2>لماذا <em>laravel pack؟</em></h2>
-			<p class="intro">يقرأ تطبيق Laravel for Go المجلد <code>public/</code> من القرص، ويحتاج إلى خادم ليعمل. ولتوزيعه، تنسخ الواجهة بجانب الملف التنفيذي، وتكتب خيارات البناء لكل نظام، وتبني كل حزمة يدويًا. وينجز laravel pack ذلك من ملف واحد.</p>
-			<div class="cards">
-					<article>
-						<i aria-hidden="true">ϟ</i>
-						<h3>ملف تنفيذي واحد</h3>
-						<p>في وضع embed، يحمل التطبيق <code>public/</code> بداخله. انسخ ملفًا واحدًا إلى الخادم وشغّله.</p>
-					</article>
-					<article>
-						<i aria-hidden="true">▣</i>
-						<h3>تطبيق سطح مكتب</h3>
-						<p>في وضع desktop، يفتح التطبيق نافذة أصلية. لا يحتاج المستخدم إلى متصفح ولا إلى طرفية.</p>
-					</article>
-					<article>
-						<i aria-hidden="true">⚙</i>
-						<h3>ملف إعداد واحد</h3>
-						<p>يبني <code>laravel-pack.json</code> لأنظمة Linux وWindows وmacOS، ومع كل ملف مجموعه الاختباري.</p>
-					</article>
-					<article>
-						<i aria-hidden="true">◇</i>
-						<h3>بلا شيفرة إضافية</h3>
-						<p>يحتوي <code>main</code> في التطبيق على استدعاء واحد، وتتولى مكتبة التشغيل الباقي.</p>
-					</article>
+		<section class="wrap band" id="modes">
+			<h2>وضعان</h2>
+			<div class="modes">
+				<div>
+					<h3>وضع embed</h3>
+					<p>ملف تنفيذي واحد للخادم، بداخله <code>public/</code>. انسخ الملف إلى الخادم وشغّله، دون نسخ الواجهة بجانبه.</p>
+				</div>
+				<div>
+					<h3>وضع desktop</h3>
+					<p>يفتح التطبيق نافذة أصلية على خادمه. لا يحتاج المستخدم إلى متصفح ولا إلى طرفية. ويحفظ التطبيق <code>APP_KEY</code> في سلسلة المفاتيح.</p>
+				</div>
 			</div>
 		</section>
 
-		<section id="how">
-			<h2>كيف يعمل</h2>
+		<section class="wrap band" id="targets">
+			<h2>ما الذي يصنعه</h2>
+			<dl class="targets">
+				<dt>Linux</dt>
+				<dd>الملف التنفيذي، و<code>.tar.gz</code>، و<code>.deb</code>، و<code>.rpm</code></dd>
+				<dt>Windows</dt>
+				<dd><code>.exe</code> بأيقونة التطبيق، و<code>.zip</code></dd>
+				<dt>macOS</dt>
+				<dd>الملف التنفيذي، وحزمة <code>.app</code>، و<code>.zip</code></dd>
+				<dt>كل بناء</dt>
+				<dd><code>SHA256SUMS</code>، ليتحقق المستخدم من كل ملف ينزّله</dd>
+			</dl>
+		</section>
+
+		<section class="wrap band how" id="how">
+			<div class="how-head">
+				<h2>كيف يعمل</h2>
+				<div class="tabs" role="tablist" aria-label="الرسم">
+					<button type="button" role="tab" data-tab="build" aria-controls="diagram-build" aria-selected="true">البناء</button>
+					<button type="button" role="tab" data-tab="run" aria-controls="diagram-run" aria-selected="false">التشغيل</button>
+				</div>
+			</div>
 			<p class="intro">تبني الأداة الواجهة أولًا، ثم تبني التطبيق والواجهة بداخله. وعند التشغيل، يقدّم التطبيق الواجهة من الذاكرة، ويعرضها في نافذة في وضع desktop.</p>
-			<div class="cards pipeline">
-					<article>
-						<i aria-hidden="true">◇</i>
-						<h3>المصدر</h3>
-						<p>تطبيقك وملف <code>laravel-pack.json</code></p>
-					</article>
-					<article>
-						<i aria-hidden="true">⚒</i>
-						<h3>البناء</h3>
-						<p><code>npm run build</code>، ثم <code>go build</code> أو <code>cargo build</code></p>
-					</article>
-					<article>
-						<i aria-hidden="true">▱</i>
-						<h3>التحزيم</h3>
-						<p>الملف التنفيذي والأرشيفات وحزمة تطبيق macOS وملفا <code>.deb</code> و<code>.rpm</code></p>
-					</article>
-					<article>
-						<i aria-hidden="true">↗</i>
-						<h3>التوزيع</h3>
-						<p>كل ملف في <code>dist/</code>، ومعها <code>SHA256SUMS</code></p>
-					</article>
-			</div>
-			<div class="diagrams">
-					<figure>
-						<a href="../diagrams/how-it-builds.svg" target="_blank" rel="noopener">
-							<picture data-diagram data-light="../diagrams/how-it-builds.svg" data-dark="../diagrams/how-it-builds-dark.svg">
-								<source media="(prefers-color-scheme: dark)" srcset="../diagrams/how-it-builds-dark.svg">
-								<img src="../diagrams/how-it-builds.svg" alt="كيف يبني laravel pack التطبيق" loading="lazy">
-							</picture>
-						</a>
-						<figcaption>كيف يُبنى التطبيق. نصوص الرسم بالإنجليزية. انقر عليه لفتحه بالحجم الكامل.</figcaption>
-					</figure>
-					<figure>
-						<a href="../diagrams/how-it-runs.svg" target="_blank" rel="noopener">
-							<picture data-diagram data-light="../diagrams/how-it-runs.svg" data-dark="../diagrams/how-it-runs-dark.svg">
-								<source media="(prefers-color-scheme: dark)" srcset="../diagrams/how-it-runs-dark.svg">
-								<img src="../diagrams/how-it-runs.svg" alt="كيف يعمل التطبيق المبني" loading="lazy">
-							</picture>
-						</a>
-						<figcaption>كيف يعمل التطبيق. نصوص الرسم بالإنجليزية. انقر عليه لفتحه بالحجم الكامل.</figcaption>
-					</figure>
-			</div>
+			<figure class="diagram" id="diagram-build" role="tabpanel">
+				<a href="../diagrams/how-it-builds.svg" target="_blank" rel="noopener">
+					<picture data-diagram data-light="../diagrams/how-it-builds.svg" data-dark="../diagrams/how-it-builds-dark.svg">
+						<source media="(prefers-color-scheme: dark)" srcset="../diagrams/how-it-builds-dark.svg">
+						<img src="../diagrams/how-it-builds.svg" alt="كيف يبني laravel pack التطبيق" width="1300" height="700">
+					</picture>
+				</a>
+				<figcaption>كيف تبني الأداة التطبيق. نصوص الرسم بالإنجليزية. انقر على الرسم لفتحه بالحجم الكامل.</figcaption>
+			</figure>
+			<figure class="diagram" id="diagram-run" role="tabpanel" hidden>
+				<a href="../diagrams/how-it-runs.svg" target="_blank" rel="noopener">
+					<picture data-diagram data-light="../diagrams/how-it-runs.svg" data-dark="../diagrams/how-it-runs-dark.svg">
+						<source media="(prefers-color-scheme: dark)" srcset="../diagrams/how-it-runs-dark.svg">
+						<img src="../diagrams/how-it-runs.svg" alt="كيف يعمل التطبيق المبني" width="1150" height="680" loading="lazy">
+					</picture>
+				</a>
+				<figcaption>ما يحدث عندما يفتح المستخدم التطبيق. نصوص الرسم بالإنجليزية. انقر على الرسم لفتحه بالحجم الكامل.</figcaption>
+			</figure>
 		</section>
 
-		<section id="start" class="quick">
-			<div>
-				<h2>البداية <em>السريعة</em></h2>
-				<p>ثبّت الأداة، ثم جهّز تطبيقك وابنِه.</p>
-				<ol>
-						<li>ثبّت الأداة</li>
-						<li>جهّز التطبيق بالأمر <code>init</code></li>
-						<li>اضبط الاسم والمعرّف والأيقونة في <code>laravel-pack.json</code></li>
-						<li>افحص الإعداد وابنِ التطبيق</li>
-				</ol>
-			</div>
-			<div class="quick-panel">
-				<div class="tabs" role="tablist" aria-label="نظام جهازك" data-install-tabs>
-					<button type="button" role="tab" data-tab="unix" aria-controls="install-unix" aria-selected="true">Linux وmacOS</button>
-					<button type="button" role="tab" data-tab="windows" aria-controls="install-windows" aria-selected="false">Windows</button>
-				</div>
-				<div class="command" id="install-unix" role="tabpanel">
-					<code id="cmd-unix" dir="ltr">curl -fsSL https://mohamed-rekiba.github.io/laravel-pack/install.sh | sh</code>
-					<button class="copy" type="button" data-copy="cmd-unix" data-copied="تم النسخ" data-failed="حدّد النص وانسخه">نسخ</button>
-				</div>
-				<div class="command" id="install-windows" role="tabpanel" hidden>
-					<code id="cmd-windows" dir="ltr">powershell -ExecutionPolicy Bypass -c "irm https://mohamed-rekiba.github.io/laravel-pack/install.ps1 | iex"</code>
-					<button class="copy" type="button" data-copy="cmd-windows" data-copied="تم النسخ" data-failed="حدّد النص وانسخه">نسخ</button>
-				</div>
-				<p class="note">يطابق السكربت الملف الذي نزّله مع ملف <code>SHA256SUMS</code> للإصدار، ولا يثبّت شيئًا إذا اختلفا. اقرأه أولًا: <a href="../install.sh">install.sh</a>، <a href="../install.ps1">install.ps1</a>.</p>
-
-				<div class="terminal" role="group" aria-label="الأوامر">
-					<div class="terminal-bar"><span class="dots" aria-hidden="true"><span></span><span></span><span></span></span><button class="copy" type="button" data-copy="cmd-start" data-copied="تم النسخ" data-failed="حدّد النص وانسخه">نسخ</button></div>
-<pre id="cmd-start" dir="ltr"><span class="comment"># جهّز التطبيق. يطبع init كل تغيير.</span>
-laravel-pack init --mode desktop
-
-<span class="comment"># اضبط الاسم والمعرّف والأيقونة، ثم:</span>
-laravel-pack check
-laravel-pack build</pre>
-				</div>
-				<p class="note">في تطبيق Go، يضيف <code>init</code> مكتبة التشغيل إلى <code>go.mod</code>، ويغيّر <code>laravel.Run</code> في <code>main.go</code> إلى <code>pack.Run</code>.</p>
-				<p class="note">في تطبيق Rust، يضيف <code>init</code> الحزمة <code>laravel-pack</code> اعتماديةً اختيارية، ويضع <code>laravel_pack::run</code> في <code>src/main.rs</code> خلف ميزتها. يعمل <code>cargo build</code> العادي كما كان.</p>
-				<a class="docs" href="https://github.com/mohamed-rekiba/laravel-pack#readme">اقرأ التوثيق ↗</a>
-			</div>
+		<section class="wrap band" id="start">
+			<h2>البداية</h2>
+			<ol class="steps">
+				<li>
+					<h3>ثبّت الأداة</h3>
+					<div class="tabs" role="tablist" aria-label="نظام جهازك" data-install-tabs>
+						<button type="button" role="tab" data-tab="unix" aria-controls="install-unix" aria-selected="true">Linux وmacOS</button>
+						<button type="button" role="tab" data-tab="windows" aria-controls="install-windows" aria-selected="false">Windows</button>
+					</div>
+					<div class="command" id="install-unix" role="tabpanel" dir="ltr">
+						<code id="cmd-unix">curl -fsSL https://mohamed-rekiba.github.io/laravel-pack/install.sh | sh</code>
+						<button class="copy" type="button" data-copy="cmd-unix" data-copied="تم النسخ" data-failed="حدّد النص وانسخه">نسخ</button>
+					</div>
+					<div class="command" id="install-windows" role="tabpanel" dir="ltr" hidden>
+						<code id="cmd-windows">powershell -ExecutionPolicy Bypass -c "irm https://mohamed-rekiba.github.io/laravel-pack/install.ps1 | iex"</code>
+						<button class="copy" type="button" data-copy="cmd-windows" data-copied="تم النسخ" data-failed="حدّد النص وانسخه">نسخ</button>
+					</div>
+					<p>يطابق السكربت الملف الذي نزّله مع ملف <code>SHA256SUMS</code> للإصدار، ولا يثبّت شيئًا إذا اختلفا. اقرأه أولًا: <a href="../install.sh">install.sh</a>، <a href="../install.ps1">install.ps1</a>.</p>
+				</li>
+				<li>
+					<h3>جهّز التطبيق</h3>
+					<div class="command" dir="ltr">
+						<code id="cmd-init">laravel-pack init --mode desktop</code>
+						<button class="copy" type="button" data-copy="cmd-init" data-copied="تم النسخ" data-failed="حدّد النص وانسخه">نسخ</button>
+					</div>
+					<p>في تطبيق Go، يضيف <code>init</code> مكتبة التشغيل إلى <code>go.mod</code>، ويغيّر <code>laravel.Run</code> في <code>main.go</code> إلى <code>pack.Run</code>. وفي تطبيق Rust، يضيف الحزمة <code>laravel-pack</code> اعتماديةً اختيارية، ويضع <code>laravel_pack::run</code> في <code>src/main.rs</code> خلف ميزتها. ويطبع <code>init</code> كل تغيير.</p>
+				</li>
+				<li>
+					<h3>سمِّ التطبيق</h3>
+					<p>اضبط الاسم والمعرّف والأيقونة في <code>laravel-pack.json</code>.</p>
+				</li>
+				<li>
+					<h3>افحص وابنِ</h3>
+					<div class="command" dir="ltr">
+						<code id="cmd-build">laravel-pack check &amp;&amp; laravel-pack build</code>
+						<button class="copy" type="button" data-copy="cmd-build" data-copied="تم النسخ" data-failed="حدّد النص وانسخه">نسخ</button>
+					</div>
+					<p>الملفات في <code>dist/</code>. <a href="https://github.com/mohamed-rekiba/laravel-pack#readme">اقرأ التوثيق</a> لكل إعداد وكل هدف.</p>
+				</li>
+			</ol>
 		</section>
 	</main>
 
-	<footer class="wrap">
-		<div>
-			<a class="brand" href="./"><span class="logo" aria-hidden="true">◈</span> laravel pack</a>
-			<p>laravel pack مفتوح المصدر. يبني تطبيقات Laravel for Go و Laravel for Rust ويحزّمها ويوزّعها.</p>
-		</div>
-		<div>
-			<strong>المنتج</strong>
-			<a href="#why">لماذا</a>
-			<a href="#how">كيف يعمل</a>
-			<a href="#start">البداية السريعة</a>
-		</div>
-		<div>
-			<strong>المصادر</strong>
-			<a href="https://github.com/mohamed-rekiba/laravel-pack">GitHub ↗</a>
-			<a href="https://github.com/mohamed-rekiba/laravel-pack#readme">التوثيق ↗</a>
-			<a href="https://github.com/mohamed-rekiba/laravel-pack/issues">المشكلات ↗</a>
-		</div>
+	<footer class="wrap foot">
+		<p><a class="brand" href="./"><span class="logo" aria-hidden="true">◈</span> laravel pack</a> مفتوح المصدر.</p>
+		<nav aria-label="روابط">
+			<a href="https://github.com/mohamed-rekiba/laravel-pack">GitHub</a>
+			<a href="https://github.com/mohamed-rekiba/laravel-pack#readme">التوثيق</a>
+			<a href="https://github.com/mohamed-rekiba/laravel-pack/issues">المشكلات</a>
+		</nav>
 	</footer>
 </body>
 </html>
