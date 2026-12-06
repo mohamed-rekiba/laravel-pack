@@ -25,6 +25,8 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.x"
+      # make test compiles the desktop package with CGO, which needs these headers.
+      - run: sudo apt-get update && sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev
       - run: pip install pre-commit
       # The hooks run gofmt, vet, and golangci-lint through the Makefile.
       - run: pre-commit run --all-files --show-diff-on-failure

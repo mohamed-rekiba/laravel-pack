@@ -6,7 +6,7 @@ You need:
 
 - Go, at the version in `go.mod`.
 - [pre-commit](https://pre-commit.com).
-- For a desktop build on Linux: a C compiler and the WebKitGTK 4.1 headers (`webkit2gtk4.1-devel` on Fedora, `libwebkit2gtk-4.1-dev` on Debian). The checks do not need them.
+- A C compiler and the GTK3 and WebKitGTK 4.1 headers: `webkit2gtk4.1-devel` on Fedora, `libgtk-3-dev` and `libwebkit2gtk-4.1-dev` on Debian and Ubuntu. `make test` builds the desktop package with CGO, so it needs them.
 
 Then install the Git hooks:
 
