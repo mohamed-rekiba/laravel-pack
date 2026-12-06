@@ -1,0 +1,21 @@
+[package]
+name = "laravel-pack"
+version = "0.3.0"
+edition = "2024"
+rust-version = "1.99"
+description = "Runs a Laravel for Rust app as one binary, or as a desktop app with a native window."
+license = "MIT"
+repository = "https://github.com/mohamed-rekiba/laravel-pack"
+readme = "README.md"
+keywords = ["laravel", "desktop", "webview", "embed"]
+categories = ["gui", "web-programming"]
+
+[features]
+# Opens the app in a native window, with wry and tao.
+desktop = ["dep:wry", "dep:tao"]
+
+[dependencies]
+keyring = "4.2"
+laravel = { package = "laravel-rust", version = "0.2" }
+tao = { version = "0.38", optional = true }
+wry = { version = "0.58", optional = true }
