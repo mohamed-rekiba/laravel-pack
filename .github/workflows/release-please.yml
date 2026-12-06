@@ -8,6 +8,8 @@ permissions:
   contents: write
   issues: write
   pull-requests: write
+  # To start publish-crate.yml.
+  actions: write
 
 jobs:
   release-please:
@@ -69,3 +71,13 @@ jobs:
         env:
           TAG: ${{ steps.release.outputs.tag_name }}
         run: curl -fsS "https://proxy.golang.org/github.com/mohamed-rekiba/laravel-pack/@v/$TAG.info"
+
+      # init adds the crate at the CLI's version to a Rust app, so each
+      # release publishes the crate. A run asked for by name starts even
+      # with the workflow's own token.
+      - if: ${{ steps.release.outputs.release_created }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ steps.release.outputs.tag_name }}
+        run: gh workflow run publish-crate.yml --ref main -f tag="$TAG"
