@@ -1,0 +1,108 @@
+# laravel-pack-go
+
+laravel-pack-go builds a Laravel for Go app into one binary with its frontend inside, or into a desktop app with a native window, and packs it for Linux, Windows, and macOS from one config file.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/how-it-builds-dark.svg">
+  <img alt="How laravel-pack-go builds your app" src="docs/diagrams/how-it-builds.svg">
+</picture>
+
+## Why it exists
+
+A Laravel for Go app reads `public/` from disk and needs a server to run. To ship it to an end user, a developer has to copy the built frontend next to the binary, write build flags for each platform, make an icon in three formats, and build each OS package by hand. laravel-pack-go does all of that from one file, `laravel-pack.json`.
+
+What you get:
+
+- **One binary.** In embed mode, the app carries `public/` inside it. Copy one file to a server and run it.
+- **A desktop app.** In desktop mode, the app also opens a native window. The end user needs no browser and no terminal.
+- **Every platform from one config.** The CLI makes each target: a binary, an `.exe`, an app bundle, a `.zip` or `.tar.gz`, a `.deb`, and an `.rpm`.
+- **No app code to write.** The app's `main.go` holds one line. The runtime library holds the rest.
+
+## Start
+
+1. Add the runtime library and the CLI to your app:
+
+   ```sh
+   go get github.com/mohamed-rekiba/laravel-pack-go
+   go get -tool github.com/mohamed-rekiba/laravel-pack-go/cmd/laravel-pack
+   ```
+
+2. Change `main.go` to call the runtime library:
+
+   ```go
+   package main
+
+   import (
+       pack "github.com/mohamed-rekiba/laravel-pack-go"
+
+       "app/bootstrap"
+   )
+
+   func main() { pack.Run(bootstrap.Options()) }
+   ```
+
+3. Write `laravel-pack.json` in the root of your app:
+
+   ```json
+   {
+     "$schema": "https://raw.githubusercontent.com/mohamed-rekiba/laravel-pack-go/main/laravel-pack.schema.json",
+     "name": "Notes",
+     "slug": "notes",
+     "version": "1.0.0",
+     "identifier": "com.example.notes",
+     "icon": "resources/images/app-icon.png",
+     "mode": "desktop",
+     "linux": { "targets": ["binary", "deb"] },
+     "windows": { "targets": ["exe"] },
+     "macos": { "targets": ["app"] }
+   }
+   ```
+
+4. Build:
+
+   ```sh
+   go tool laravel-pack build
+   ```
+
+   The targets are in `dist/`. Run `go tool laravel-pack build --platform linux` to build one platform.
+
+[Configuration](docs/configuration.md) lists every field. [Targets](docs/targets.md) says what each target needs on your computer and on the end user's computer.
+
+## When to use it
+
+Use laravel-pack-go when:
+
+- you ship a Laravel for Go app to people who install software, not to a server you run;
+- you want one file to deploy, without a `public/` folder next to it;
+- you want the same app on Linux, Windows, and macOS.
+
+Do not use it when:
+
+- the app runs only in your own containers. The `Dockerfile` of a Laravel for Go app already does that;
+- the app needs a mobile build. laravel-pack-go does not build for Android or iOS, because those platforms cannot run the app's server;
+- you need a signed macOS app or a Windows installer today. laravel-pack-go does not sign apps, and it builds no `.msi` or `.dmg`.
+
+What it costs:
+
+- Desktop mode on Linux needs CGO, a C compiler, and the WebKitGTK headers on your computer. The end user needs the WebKitGTK library.
+- Each desktop binary is about 40 MB.
+
+## Documents
+
+- [Architecture](docs/architecture.md): the parts, and what happens when the end user opens the app.
+- [Configuration](docs/configuration.md): every field of `laravel-pack.json`.
+- [Targets](docs/targets.md): each target, and what it needs.
+- Decisions, one record each:
+  [the generated file](docs/adr/0001-a-generated-file-joins-the-app.md),
+  [Wails for the window](docs/adr/0002-wails-for-the-window.md),
+  [the embedded assets on disk](docs/adr/0003-write-embedded-assets-to-disk.md),
+  [every target in Go](docs/adr/0004-build-every-target-in-go.md), and
+  [a local server for the window](docs/adr/0005-a-local-server-for-the-window.md).
+- [Word list](CONTEXT.md): the terms these documents use.
+- [Schema](laravel-pack.schema.json): the JSON Schema of `laravel-pack.json`, for your editor.
+- [Contributing](CONTRIBUTING.md): how to set up, check a change, and write a commit message.
+- [Security](SECURITY.md): how to report a security problem.
+
+## License
+
+[MIT](LICENSE)

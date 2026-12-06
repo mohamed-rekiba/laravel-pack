@@ -1,0 +1,111 @@
+{
+ "type": "c4",
+ "level": "container",
+ "title": "laravel-pack-go",
+ "desc": "The developer writes the config in the app and runs the CLI. The CLI reads the config, writes the generated file into the app, compiles the app with the runtime library, and writes each target to the output folder. The end user installs a target.",
+ "packets": true,
+ "names": {
+  "you": "Person",
+  "server": "laravel-pack-go"
+ },
+ "boundaries": [
+  {
+   "id": "pack",
+   "name": "laravel-pack-go",
+   "type": "Software System"
+  }
+ ],
+ "elements": [
+  {
+   "id": "dev",
+   "type": "person",
+   "name": "Developer",
+   "description": "Writes the config, runs the build",
+   "col": 1,
+   "row": 0
+  },
+  {
+   "id": "user",
+   "type": "person",
+   "name": "End user",
+   "description": "Installs and runs the app",
+   "col": 3,
+   "row": 0
+  },
+  {
+   "id": "app",
+   "type": "system",
+   "external": true,
+   "name": "Your app",
+   "description": "Laravel for Go code, frontend, config",
+   "col": 0,
+   "row": 1
+  },
+  {
+   "id": "cli",
+   "type": "container",
+   "name": "CLI",
+   "tech": "Go",
+   "description": "Reads the config, runs go build",
+   "col": 1,
+   "row": 1,
+   "parent": "pack",
+   "icon": "workflow"
+  },
+  {
+   "id": "dist",
+   "type": "database",
+   "name": "Output folder",
+   "tech": "dist/",
+   "description": "Binaries, app bundles, OS packages",
+   "col": 3,
+   "row": 1,
+   "external": true
+  },
+  {
+   "id": "runtime",
+   "type": "container",
+   "name": "Runtime library",
+   "tech": "Go package",
+   "description": "Serves the app, opens the window",
+   "col": 1,
+   "row": 2,
+   "parent": "pack"
+  }
+ ],
+ "relations": [
+  {
+   "from": "dev",
+   "to": "app",
+   "label": "Writes the config",
+   "route": "hv"
+  },
+  {
+   "from": "dev",
+   "to": "cli",
+   "label": "Runs",
+   "tech": "laravel-pack build"
+  },
+  {
+   "from": "cli",
+   "to": "app",
+   "label": "Writes the generated file"
+  },
+  {
+   "from": "app",
+   "to": "runtime",
+   "label": "Imports",
+   "route": "vh"
+  },
+  {
+   "from": "cli",
+   "to": "dist",
+   "label": "Writes the targets"
+  },
+  {
+   "from": "user",
+   "to": "dist",
+   "label": "Installs a target"
+  }
+ ]
+}

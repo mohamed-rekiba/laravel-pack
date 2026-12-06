@@ -1,0 +1,223 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 680" width="1240" height="680" role="img" aria-labelledby="title desc" font-family="ui-monospace, SFMono-Regular, 'JetBrains Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace">
+<title id="title">What happens when the end user opens the app</title>
+<desc id="desc">An isometric scene on the end user's computer. The end user opens the app. On each start, the runtime library writes the embedded assets to the data directory, and on the first start it writes a new APP_KEY there. It starts the app's server on 127.0.0.1, on a free port. The runtime library waits until the server answers on /up, then opens the window, which shows the app. The server talks to the app's database. When the end user closes the window, the server stops. A dot shows one start.</desc>
+<defs><radialGradient id="glow" cx="0.419" cy="0.485" r="0.6"><stop offset="0" stop-color="#fff" stop-opacity="1"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient><mask id="fade"><rect width="1240" height="680" fill="url(#glow)"/></mask><marker id="arrow-main" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9 L3.2,5 z" fill="#ab7df8"/></marker><marker id="arrow-side" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9 L3.2,5 z" fill="#656c76"/></marker><marker id="arrow-fail" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9 L3.2,5 z" fill="#f85149"/></marker><marker id="arrow-pass" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9 L3.2,5 z" fill="#3fb950"/></marker><marker id="arrow-you" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9 L3.2,5 z" fill="#4493f8"/></marker><marker id="arrow-server" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9 L3.2,5 z" fill="#3fb950"/></marker><marker id="arrow-check" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9 L3.2,5 z" fill="#d29922"/></marker><marker id="arrow-advisor" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9 L3.2,5 z" fill="#f0883e"/></marker></defs>
+<style>.main{stroke-width:3;stroke-dasharray:0 8;animation:flow .8s linear infinite}.side{stroke-width:1.8;stroke-dasharray:6 6;animation:side 1.6s linear infinite}@keyframes flow{to{stroke-dashoffset:-8}}@keyframes side{to{stroke-dashoffset:-12}}.still-arm{display:none}.pulse{transform-box:fill-box;transform-origin:center;opacity:0;animation:pulse 4.2s ease-out infinite}@keyframes pulse{0%{transform:scale(1);opacity:.8}25%{transform:scale(2.5);opacity:0}100%{opacity:0}}@media (prefers-reduced-motion:reduce){.main,.side,.pulse{animation:none}.ticket,.packet,.moving-arm{display:none}.still-arm{display:inline}}</style>
+<rect width="1240" height="680" fill="#0d1117"/>
+<g mask="url(#fade)">
+<line x1="520.0" y1="-44.4" x2="-128.5" y2="330.0" stroke="#656c76" stroke-opacity="0.28" stroke-width="1"/>
+<line x1="520.0" y1="-44.4" x2="1168.5" y2="330.0" stroke="#656c76" stroke-opacity="0.28" stroke-width="1"/>
+<line x1="538.7" y1="-33.6" x2="-109.8" y2="340.8" stroke="#656c76" stroke-opacity="0.28" stroke-width="1"/>
+<line x1="501.3" y1="-33.6" x2="1149.8" y2="340.8" stroke="#656c76" stroke-opacity="0.28" stroke-width="1"/>
+<line x1="557.4" y1="-22.8" x2="-91.0" y2="351.6" stroke="#656c76" stroke-opacity="0.28" stroke-width="1"/>
+<line x1="482.6" y1="-22.8" x2="1131.0" y2="351.6" stroke="#656c76" stroke-opacity="0.28" stroke-width="1"/>
+<line x1="576.1" y1="-12.0" x2="-72.3" y2="362.4" stroke="#656c76" stroke-opacity="0.28" stroke-width="1"/>
+<line x1="463.9" y1="-12.0" x2="1112.3" y2="362.4" stroke="#656c76" stroke-opacity="0.28" stroke-width="1"/>
+<line x1="594.8" y1="-1.2" x2="-53.6" y2="373.2" stroke="#656c76" stroke-opacity="0.28" stroke-width="1"/>
+<line x1="445.2" y1="-1.2" x2="1093.6" y2="373.2" stroke="#656c76" stroke-opacity="0.28" stroke-width="1"/>
+<line x1="613.5" y1="9.6" x2="-34.9" y2="384.0" stroke="#656c76" stroke-opacity="0.28" stroke-width="1"/>
+<line x1="426.5" y1="9.6" x2="1074.9" y2="384.0" stroke="#656c76" stroke-opacity="0.28" stroke-width="1"/>
+<line x1="632.2" y1="20.4" x2="-16.2" y2="394.8" stroke="#656c76" stroke-opacity="0.28" stroke-width="1"/>
+<line x1="407.8" y1="20.4" x2="1056.2" y2="394.8" stroke="#656c76" stroke-opacity="0.28" stroke-width="1"/>
+<line x1="650.9" y1="31.2" x2="2.5" y2="405.6" stroke="#656c76" stroke-opacity="0.28" stroke-width="1"/>
+<line x1="389.1" y1="31.2" x2="1037.5" y2="405.6" stroke="#656c76" stroke-opacity="0.28" stroke-width="1"/>
+<line x1="669.6" y1="42.0" x2="21.2" y2="416.4" stroke="#656c76" stroke-opacity="0.28" stroke-width="1"/>
+<line x1="370.4" y1="42.0" x2="1018.8" y2="416.4" stroke="#656c76" stroke-opacity="0.28" stroke-width="1"/>
+<line x1="688.4" y1="52.8" x2="39.9" y2="427.2" stroke="#656c76" stroke-opacity="0.28" stroke-width="1"/>
+<line x1="351.6" y1="52.8" x2="1000.1" y2="427.2" stroke="#656c76" stroke-opacity="0.28" stroke-width="1"/>
+<line x1="707.1" y1="63.6" x2="58.6" y2="438.0" stroke="#656c76" stroke-opacity="0.28" stroke-width="1"/>
+<line x1="332.9" y1="63.6" x2="981.4" y2="438.0" stroke="#656c76" stroke-opacity="0.28" stroke-width="1"/>
+<line x1="725.8" y1="74.4" x2="77.3" y2="448.8" stroke="#656c76" stroke-opacity="0.28" stroke-width="1"/>
+<line x1="314.2" y1="74.4" x2="962.7" y2="448.8" stroke="#656c76" stroke-opacity="0.28" stroke-width="1"/>
+<line x1="744.5" y1="85.2" x2="96.0" y2="459.6" stroke="#656c76" stroke-opacity="0.28" stroke-width="1"/>
+<line x1="295.5" y1="85.2" x2="944.0" y2="459.6" stroke="#656c76" stroke-opacity="0.28" stroke-width="1"/>
+<line x1="763.2" y1="96.0" x2="114.7" y2="470.4" stroke="#656c76" stroke-opacity="0.28" stroke-width="1"/>
+<line x1="276.8" y1="96.0" x2="925.3" y2="470.4" stroke="#656c76" stroke-opacity="0.28" stroke-width="1"/>
+<line x1="781.9" y1="106.8" x2="133.4" y2="481.2" stroke="#656c76" stroke-opacity="0.28" stroke-width="1"/>
+<line x1="258.1" y1="106.8" x2="906.6" y2="481.2" stroke="#656c76" stroke-opacity="0.28" stroke-width="1"/>
+<line x1="800.6" y1="117.6" x2="152.1" y2="492.0" stroke="#656c76" stroke-opacity="0.28" stroke-width="1"/>
+<line x1="239.4" y1="117.6" x2="887.9" y2="492.0" stroke="#656c76" stroke-opacity="0.28" stroke-width="1"/>
+<line x1="819.3" y1="128.4" x2="170.8" y2="502.8" stroke="#656c76" stroke-opacity="0.28" stroke-width="1"/>
+<line x1="220.7" y1="128.4" x2="869.2" y2="502.8" stroke="#656c76" stroke-opacity="0.28" stroke-width="1"/>
+<line x1="838.0" y1="139.2" x2="189.5" y2="513.6" stroke="#656c76" stroke-opacity="0.28" stroke-width="1"/>
+<line x1="202.0" y1="139.2" x2="850.5" y2="513.6" stroke="#656c76" stroke-opacity="0.28" stroke-width="1"/>
+<line x1="856.7" y1="150.0" x2="208.2" y2="524.4" stroke="#656c76" stroke-opacity="0.28" stroke-width="1"/>
+<line x1="183.3" y1="150.0" x2="831.8" y2="524.4" stroke="#656c76" stroke-opacity="0.28" stroke-width="1"/>
+<line x1="875.4" y1="160.8" x2="226.9" y2="535.2" stroke="#656c76" stroke-opacity="0.28" stroke-width="1"/>
+<line x1="164.6" y1="160.8" x2="813.1" y2="535.2" stroke="#656c76" stroke-opacity="0.28" stroke-width="1"/>
+<line x1="894.1" y1="171.6" x2="245.7" y2="546.0" stroke="#656c76" stroke-opacity="0.28" stroke-width="1"/>
+<line x1="145.9" y1="171.6" x2="794.3" y2="546.0" stroke="#656c76" stroke-opacity="0.28" stroke-width="1"/>
+<line x1="912.8" y1="182.4" x2="264.4" y2="556.8" stroke="#656c76" stroke-opacity="0.28" stroke-width="1"/>
+<line x1="127.2" y1="182.4" x2="775.6" y2="556.8" stroke="#656c76" stroke-opacity="0.28" stroke-width="1"/>
+<line x1="931.5" y1="193.2" x2="283.1" y2="567.6" stroke="#656c76" stroke-opacity="0.28" stroke-width="1"/>
+<line x1="108.5" y1="193.2" x2="756.9" y2="567.6" stroke="#656c76" stroke-opacity="0.28" stroke-width="1"/>
+<line x1="950.2" y1="204.0" x2="301.8" y2="578.4" stroke="#656c76" stroke-opacity="0.28" stroke-width="1"/>
+<line x1="89.8" y1="204.0" x2="738.2" y2="578.4" stroke="#656c76" stroke-opacity="0.28" stroke-width="1"/>
+<line x1="968.9" y1="214.8" x2="320.5" y2="589.2" stroke="#656c76" stroke-opacity="0.28" stroke-width="1"/>
+<line x1="71.1" y1="214.8" x2="719.5" y2="589.2" stroke="#656c76" stroke-opacity="0.28" stroke-width="1"/>
+<line x1="987.6" y1="225.6" x2="339.2" y2="600.0" stroke="#656c76" stroke-opacity="0.28" stroke-width="1"/>
+<line x1="52.4" y1="225.6" x2="700.8" y2="600.0" stroke="#656c76" stroke-opacity="0.28" stroke-width="1"/>
+<line x1="1006.3" y1="236.4" x2="357.9" y2="610.8" stroke="#656c76" stroke-opacity="0.28" stroke-width="1"/>
+<line x1="33.7" y1="236.4" x2="682.1" y2="610.8" stroke="#656c76" stroke-opacity="0.28" stroke-width="1"/>
+<line x1="1025.1" y1="247.2" x2="376.6" y2="621.6" stroke="#656c76" stroke-opacity="0.28" stroke-width="1"/>
+<line x1="14.9" y1="247.2" x2="663.4" y2="621.6" stroke="#656c76" stroke-opacity="0.28" stroke-width="1"/>
+<line x1="1043.8" y1="258.0" x2="395.3" y2="632.4" stroke="#656c76" stroke-opacity="0.28" stroke-width="1"/>
+<line x1="-3.8" y1="258.0" x2="644.7" y2="632.4" stroke="#656c76" stroke-opacity="0.28" stroke-width="1"/>
+<line x1="1062.5" y1="268.8" x2="414.0" y2="643.2" stroke="#656c76" stroke-opacity="0.28" stroke-width="1"/>
+<line x1="-22.5" y1="268.8" x2="626.0" y2="643.2" stroke="#656c76" stroke-opacity="0.28" stroke-width="1"/>
+<line x1="1081.2" y1="279.6" x2="432.7" y2="654.0" stroke="#656c76" stroke-opacity="0.28" stroke-width="1"/>
+<line x1="-41.2" y1="279.6" x2="607.3" y2="654.0" stroke="#656c76" stroke-opacity="0.28" stroke-width="1"/>
+<line x1="1099.9" y1="290.4" x2="451.4" y2="664.8" stroke="#656c76" stroke-opacity="0.28" stroke-width="1"/>
+<line x1="-59.9" y1="290.4" x2="588.6" y2="664.8" stroke="#656c76" stroke-opacity="0.28" stroke-width="1"/>
+<line x1="1118.6" y1="301.2" x2="470.1" y2="675.6" stroke="#656c76" stroke-opacity="0.28" stroke-width="1"/>
+<line x1="-78.6" y1="301.2" x2="569.9" y2="675.6" stroke="#656c76" stroke-opacity="0.28" stroke-width="1"/>
+<line x1="1137.3" y1="312.0" x2="488.8" y2="686.4" stroke="#656c76" stroke-opacity="0.28" stroke-width="1"/>
+<line x1="-97.3" y1="312.0" x2="551.2" y2="686.4" stroke="#656c76" stroke-opacity="0.28" stroke-width="1"/>
+<line x1="1156.0" y1="322.8" x2="507.5" y2="697.2" stroke="#656c76" stroke-opacity="0.28" stroke-width="1"/>
+<line x1="-116.0" y1="322.8" x2="532.5" y2="697.2" stroke="#656c76" stroke-opacity="0.28" stroke-width="1"/>
+</g>
+<polygon points="158.4,419.3 607.3,678.5 607.3,682.8 158.4,423.6" fill="#0d1d35" class="zone" stroke="#4493f8" stroke-width="1.3" stroke-linejoin="round"/>
+<polygon points="607.3,678.5 1056.2,419.3 1056.2,423.6 607.3,682.8" fill="#081322" class="zone" stroke="#4493f8" stroke-width="1.3" stroke-linejoin="round"/>
+<polygon points="158.4,419.3 607.3,678.5 1056.2,419.3 607.3,160.1" fill="#173258" class="zone" stroke="#4493f8" stroke-width="1.3" stroke-linejoin="round"/>
+<polyline class="main" data-lane="1" points="332.9,436.6 389.1,404.2" fill="none" stroke="#4493f8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-you)"/>
+<polyline class="main" data-lane="2" points="451.4,368.2 501.3,339.4" fill="none" stroke="#3fb950" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-server)"/>
+<polyline class="main" data-lane="3" points="578.6,333.6 644.7,371.8" fill="none" stroke="#d29922" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-check)"/>
+<polyline class="main" data-lane="4" points="682.1,393.4 775.6,447.4" fill="none" stroke="#3fb950" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-pass)"/>
+<polyline class="main" data-lane="5" points="578.6,294.7 725.8,209.8" fill="none" stroke="#3fb950" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-server)"/>
+<polyline class="side" data-lane="6" points="838.0,447.4 931.5,393.4 707.1,263.8 616.0,316.3" fill="none" stroke="#f0883e" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-advisor)"/>
+<path d="M739.4,142.8 V186.0 A30.0,17.3 0 0 0 799.4,186.0 V142.8 Z" fill="#151b23" stroke="#9198a1" stroke-width="1.3"/>
+<path d="M739.4,164.4 A30.0,17.3 0 0 0 799.4,164.4" fill="none" stroke="#9198a1" stroke-width="1"/>
+<ellipse cx="769.4" cy="142.8" rx="30.0" ry="17.3" fill="#2b323a" stroke="#9198a1" stroke-width="1.3"/>
+<polygon points="488.8,298.3 544.9,330.7 544.9,348.0 488.8,315.6" fill="#0c2114" stroke="#3fb950" stroke-width="1.3" stroke-linejoin="round"/>
+<polygon points="544.9,330.7 601.1,298.3 601.1,315.6 544.9,348.0" fill="#08150d" stroke="#3fb950" stroke-width="1.3" stroke-linejoin="round"/>
+<polygon points="488.8,298.3 544.9,330.7 601.1,298.3 544.9,265.9" fill="#153c1f" stroke="#3fb950" stroke-width="1.3" stroke-linejoin="round"/>
+<circle cx="497.6" cy="312.0" r="2.1" fill="#3fb950"/>
+<circle cx="503.2" cy="315.2" r="2.1" fill="#3fb950"/>
+<circle cx="508.8" cy="318.5" r="2.1" fill="#3fb950"/>
+<line x1="520.6" y1="325.3" x2="540.0" y2="336.5" stroke="#3fb950" stroke-width="2" stroke-linecap="round"/>
+<polygon points="488.8,278.2 544.9,310.6 544.9,327.8 488.8,295.4" fill="#0c2114" stroke="#3fb950" stroke-width="1.3" stroke-linejoin="round"/>
+<polygon points="544.9,310.6 601.1,278.2 601.1,295.4 544.9,327.8" fill="#08150d" stroke="#3fb950" stroke-width="1.3" stroke-linejoin="round"/>
+<polygon points="488.8,278.2 544.9,310.6 601.1,278.2 544.9,245.8" fill="#153c1f" stroke="#3fb950" stroke-width="1.3" stroke-linejoin="round"/>
+<circle cx="497.6" cy="291.8" r="2.1" fill="#3fb950"/>
+<circle cx="503.2" cy="295.1" r="2.1" fill="#3fb950"/>
+<circle cx="508.8" cy="298.3" r="2.1" fill="#3fb950"/>
+<line x1="520.6" y1="305.2" x2="540.0" y2="316.3" stroke="#3fb950" stroke-width="2" stroke-linecap="round"/>
+<polygon points="488.8,258.0 544.9,290.4 544.9,307.7 488.8,275.3" fill="#0c2114" stroke="#3fb950" stroke-width="1.3" stroke-linejoin="round"/>
+<polygon points="544.9,290.4 601.1,258.0 601.1,275.3 544.9,307.7" fill="#08150d" stroke="#3fb950" stroke-width="1.3" stroke-linejoin="round"/>
+<polygon points="488.8,258.0 544.9,290.4 601.1,258.0 544.9,225.6" fill="#153c1f" stroke="#3fb950" stroke-width="1.3" stroke-linejoin="round"/>
+<circle cx="497.6" cy="271.7" r="2.1" fill="#3fb950"/>
+<circle cx="503.2" cy="274.9" r="2.1" fill="#3fb950"/>
+<circle cx="508.8" cy="278.2" r="2.1" fill="#3fb950"/>
+<line x1="520.6" y1="285.0" x2="540.0" y2="296.2" stroke="#3fb950" stroke-width="2" stroke-linecap="round"/>
+<polygon points="636.0,368.2 663.4,384.0 663.4,399.8 636.0,384.0" fill="#221a08" stroke="#d29922" stroke-width="1.3" stroke-linejoin="round"/>
+<polygon points="663.4,384.0 690.8,368.2 690.8,384.0 663.4,399.8" fill="#161105" stroke="#d29922" stroke-width="1.3" stroke-linejoin="round"/>
+<polygon points="636.0,368.2 663.4,384.0 690.8,368.2 663.4,352.3" fill="#42310d" stroke="#d29922" stroke-width="1.3" stroke-linejoin="round"/>
+<line x1="663.4" y1="345.1" x2="663.4" y2="342.4" stroke="#d29922" stroke-width="1" stroke-dasharray="2 3"/>
+<circle cx="663.4" cy="326.4" r="16" fill="#0d1117" stroke="#d29922" stroke-width="1.4"/>
+<g transform="translate(653.4,316.4) scale(0.8333)" fill="none" stroke="#d29922" stroke-width="2.04" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 1 0 0-17z"/><path d="M12 7.5V12l3 2"/></g>
+<path d="M390.3,344.4 V387.6 A30.0,17.3 0 0 0 450.2,387.6 V344.4 Z" fill="#0c2114" stroke="#3fb950" stroke-width="1.3"/>
+<path d="M390.3,366.0 A30.0,17.3 0 0 0 450.2,366.0" fill="none" stroke="#3fb950" stroke-width="1"/>
+<ellipse cx="420.2" cy="344.4" rx="30.0" ry="17.3" fill="#153c1f" stroke="#3fb950" stroke-width="1.3"/>
+<path d="M275.3,451.7 V456.0 A26.5,15.3 0 0 0 328.2,456.0 V451.7 Z" fill="#0d1d35" stroke="#4493f8" stroke-width="1.3"/>
+<ellipse cx="301.8" cy="451.7" rx="26.5" ry="15.3" fill="#173258" stroke="#4493f8" stroke-width="1.3"/>
+<polygon points="298.7,424.0 307.4,429.0 307.4,453.5 298.7,448.4" fill="#0d1d35" stroke="#4493f8" stroke-width="1.3" stroke-linejoin="round"/>
+<polygon points="307.4,429.0 314.2,425.0 314.2,449.5 307.4,453.5" fill="#081322" stroke="#4493f8" stroke-width="1.3" stroke-linejoin="round"/>
+<polygon points="298.7,424.0 307.4,429.0 314.2,425.0 305.5,420.0" fill="#173258" stroke="#4493f8" stroke-width="1.3" stroke-linejoin="round"/>
+<polygon points="289.3,429.4 298.0,434.4 298.0,458.9 289.3,453.8" fill="#0d1d35" stroke="#4493f8" stroke-width="1.3" stroke-linejoin="round"/>
+<polygon points="298.0,434.4 304.9,430.4 304.9,454.9 298.0,458.9" fill="#081322" stroke="#4493f8" stroke-width="1.3" stroke-linejoin="round"/>
+<polygon points="289.3,429.4 298.0,434.4 304.9,430.4 296.2,425.4" fill="#173258" stroke="#4493f8" stroke-width="1.3" stroke-linejoin="round"/>
+<polygon points="285.6,402.7 296.8,409.2 296.8,436.6 285.6,430.1" fill="#0d1d35" stroke="#4493f8" stroke-width="1.3" stroke-linejoin="round"/>
+<polygon points="296.8,409.2 318.0,397.0 318.0,424.3 296.8,436.6" fill="#081322" stroke="#4493f8" stroke-width="1.3" stroke-linejoin="round"/>
+<polygon points="285.6,402.7 296.8,409.2 318.0,397.0 306.8,390.5" fill="#173258" stroke="#4493f8" stroke-width="1.3" stroke-linejoin="round"/>
+<circle cx="301.8" cy="386.9" r="10.8" fill="#081322" stroke="#4493f8" stroke-width="1.3"/>
+<circle cx="298.5" cy="383.6" r="5.9" fill="#173258"/>
+<polygon points="779.4,451.0 806.8,466.8 806.8,482.6 779.4,466.8" fill="#1b1430" stroke="#ab7df8" stroke-width="1.3" stroke-linejoin="round"/>
+<polygon points="806.8,466.8 834.3,451.0 834.3,466.8 806.8,482.6" fill="#120d1f" stroke="#ab7df8" stroke-width="1.3" stroke-linejoin="round"/>
+<polygon points="779.4,451.0 806.8,466.8 834.3,451.0 806.8,435.1" fill="#352754" stroke="#ab7df8" stroke-width="1.3" stroke-linejoin="round"/>
+<line x1="806.8" y1="427.9" x2="806.8" y2="425.2" stroke="#ab7df8" stroke-width="1" stroke-dasharray="2 3"/>
+<circle cx="806.8" cy="409.2" r="16" fill="#0d1117" stroke="#ab7df8" stroke-width="1.4"/>
+<g transform="translate(796.8,399.2) scale(0.8333)" fill="none" stroke="#ab7df8" stroke-width="2.04" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 5h17v14h-17z"/><path d="M3.5 9h17"/><path d="M6.5 7h.01M9 7h.01M11.5 7h.01"/></g>
+<text x="40" y="48" font-size="13" font-weight="700" letter-spacing="2" fill="#f0f6fc">WHAT HAPPENS WHEN THE END USER OPENS THE APP</text>
+<text x="40" y="68" font-size="12" fill="#9198a1">one process: the app's server and its window</text>
+<g class="pin" data-n="6">
+<circle cx="50.0" cy="98.0" r="10" fill="#9198a1"/>
+<text x="50.0" y="102.0" text-anchor="middle" font-size="11" font-weight="700" fill="#0d1117">6</text>
+<text x="68.0" y="102.0" font-size="12" font-weight="700" letter-spacing="1.4" fill="#f0f6fc">WITH ARGUMENTS</text>
+<text x="202.4" y="102.0" font-size="12" fill="#9198a1">the app runs a console command, such as migrate, and opens no window</text>
+</g>
+<circle class="packet" r="3.8" fill="#4493f8" stroke="#0d1117" stroke-width="1.2"><animateMotion path="M332.9,436.6 L389.1,404.2" dur="1.20s" begin="-0.37s" repeatCount="indefinite"/></circle>
+<circle class="packet" r="3.8" fill="#3fb950" stroke="#0d1117" stroke-width="1.2"><animateMotion path="M451.4,368.2 L501.3,339.4" dur="1.20s" begin="-0.74s" repeatCount="indefinite"/></circle>
+<circle class="packet" r="3.8" fill="#d29922" stroke="#0d1117" stroke-width="1.2"><animateMotion path="M578.6,333.6 L644.7,371.8" dur="1.20s" begin="-1.11s" repeatCount="indefinite"/></circle>
+<circle class="packet" r="3.8" fill="#3fb950" stroke="#0d1117" stroke-width="1.2"><animateMotion path="M682.1,393.4 L775.6,447.4" dur="1.20s" begin="-0.28s" repeatCount="indefinite"/></circle>
+<rect class="pill" data-lane="4" x="684.6" y="410.4" width="88.6" height="20" rx="3" fill="#0d1117" stroke="#3fb950"/>
+<text x="728.9" y="424.4" text-anchor="middle" font-size="11" fill="#3fb950">/up answers</text>
+<circle class="packet" r="3.8" fill="#3fb950" stroke="#0d1117" stroke-width="1.2"><animateMotion path="M578.6,294.7 L725.8,209.8" dur="1.54s" begin="-0.31s" repeatCount="indefinite"/></circle>
+<rect class="pill" data-lane="5" x="619.3" y="233.7" width="95.2" height="20" rx="3" fill="#0d1117" stroke="#9198a1"/>
+<text x="666.9" y="247.7" text-anchor="middle" font-size="11" fill="#9198a1">DATABASE_URL</text>
+<circle class="packet" r="3" fill="#f0883e" stroke="#0d1117" stroke-width="1.2"><animateMotion path="M838.0,447.4 L931.5,393.4 L707.1,263.8 L616.0,316.3" dur="7.87s" begin="-2.22s" repeatCount="indefinite"/></circle>
+<rect class="pill" data-lane="6" x="697.0" y="319.3" width="247.0" height="20" rx="3" fill="#0d1117" stroke="#9198a1"/>
+<text x="820.5" y="333.3" text-anchor="middle" font-size="11" fill="#9198a1">the window closes: the server stops</text>
+<g class="pin" data-n="1">
+<path d="M301.8,408.8 L301.8,456.8" fill="none" stroke="#4493f8" stroke-width="1.3" stroke-opacity="0.85" stroke-dasharray="2 3" stroke-linecap="round"/>
+<ellipse cx="301.8" cy="412.8" rx="7" ry="4" fill="#4493f8" fill-opacity="0.25" stroke="#4493f8" stroke-width="1.6"/>
+<circle cx="301.8" cy="412.8" r="1.8" fill="#4493f8"/>
+<ellipse class="pulse" cx="301.8" cy="412.8" rx="7" ry="4" fill="none" stroke="#4493f8" stroke-width="1.2" style="animation-delay:0.0s"/>
+<circle cx="301.8" cy="468.8" r="10" fill="#4493f8"/>
+<text x="301.8" y="472.8" text-anchor="middle" font-size="11" font-weight="700" fill="#0d1117">1</text>
+<text x="321.8" y="472.8" text-anchor="start" font-size="12" font-weight="700" letter-spacing="1.4" fill="#f0f6fc">THE END USER OPENS THE APP</text>
+<text x="321.8" y="488.8" text-anchor="start" font-size="12" fill="#9198a1">from the menu, Finder, or Explorer</text>
+</g>
+<g class="pin" data-n="2">
+<path d="M420.2,347.6 L420.2,405.6" fill="none" stroke="#3fb950" stroke-width="1.3" stroke-opacity="0.85" stroke-dasharray="2 3" stroke-linecap="round"/>
+<ellipse cx="420.2" cy="351.6" rx="7" ry="4" fill="#3fb950" fill-opacity="0.25" stroke="#3fb950" stroke-width="1.6"/>
+<circle cx="420.2" cy="351.6" r="1.8" fill="#3fb950"/>
+<ellipse class="pulse" cx="420.2" cy="351.6" rx="7" ry="4" fill="none" stroke="#3fb950" stroke-width="1.2" style="animation-delay:0.6s"/>
+<circle cx="420.2" cy="417.6" r="10" fill="#3fb950"/>
+<text x="420.2" y="421.6" text-anchor="middle" font-size="11" font-weight="700" fill="#0d1117">2</text>
+<text x="440.2" y="421.6" text-anchor="start" font-size="12" font-weight="700" letter-spacing="1.4" fill="#f0f6fc">THE DATA DIRECTORY</text>
+<text x="440.2" y="437.6" text-anchor="start" font-size="12" fill="#9198a1">public/ on each start, APP_KEY once</text>
+</g>
+<g class="pin" data-n="3">
+<path d="M544.9,254.0 L544.9,179.6" fill="none" stroke="#3fb950" stroke-width="1.3" stroke-opacity="0.85" stroke-dasharray="2 3" stroke-linecap="round"/>
+<ellipse cx="544.9" cy="258.0" rx="7" ry="4" fill="#3fb950" fill-opacity="0.25" stroke="#3fb950" stroke-width="1.6"/>
+<circle cx="544.9" cy="258.0" r="1.8" fill="#3fb950"/>
+<ellipse class="pulse" cx="544.9" cy="258.0" rx="7" ry="4" fill="none" stroke="#3fb950" stroke-width="1.2" style="animation-delay:1.2s"/>
+<circle cx="544.9" cy="167.6" r="10" fill="#3fb950"/>
+<text x="544.9" y="171.6" text-anchor="middle" font-size="11" font-weight="700" fill="#0d1117">3</text>
+<text x="524.9" y="171.6" text-anchor="end" font-size="12" font-weight="700" letter-spacing="1.4" fill="#f0f6fc">THE APP'S SERVER</text>
+<text x="524.9" y="187.6" text-anchor="end" font-size="12" fill="#9198a1">127.0.0.1, on a free port</text>
+</g>
+<g class="pin" data-n="4">
+<path d="M663.4,364.2 L663.4,506.8 Q663.4,516.8 653.4,516.8 L593.1,516.8" fill="none" stroke="#d29922" stroke-width="1.3" stroke-opacity="0.85" stroke-dasharray="2 3" stroke-linecap="round"/>
+<ellipse cx="663.4" cy="368.2" rx="7" ry="4" fill="#d29922" fill-opacity="0.25" stroke="#d29922" stroke-width="1.6"/>
+<circle cx="663.4" cy="368.2" r="1.8" fill="#d29922"/>
+<ellipse class="pulse" cx="663.4" cy="368.2" rx="7" ry="4" fill="none" stroke="#d29922" stroke-width="1.2" style="animation-delay:1.8s"/>
+<circle cx="581.1" cy="516.8" r="10" fill="#d29922"/>
+<text x="581.1" y="520.8" text-anchor="middle" font-size="11" font-weight="700" fill="#0d1117">4</text>
+<text x="601.1" y="520.8" text-anchor="start" font-size="12" font-weight="700" letter-spacing="1.4" fill="#f0f6fc">READY CHECK</text>
+<text x="601.1" y="536.8" text-anchor="start" font-size="12" fill="#9198a1">waits until /up answers</text>
+</g>
+<g class="pin" data-n="5">
+<path d="M806.8,441.2 L806.8,426.0 Q806.8,416.0 816.8,416.0 L905.8,416.0" fill="none" stroke="#ab7df8" stroke-width="1.3" stroke-opacity="0.85" stroke-dasharray="2 3" stroke-linecap="round"/>
+<ellipse cx="806.8" cy="445.2" rx="7" ry="4" fill="#ab7df8" fill-opacity="0.25" stroke="#ab7df8" stroke-width="1.6"/>
+<circle cx="806.8" cy="445.2" r="1.8" fill="#ab7df8"/>
+<ellipse class="pulse" cx="806.8" cy="445.2" rx="7" ry="4" fill="none" stroke="#ab7df8" stroke-width="1.2" style="animation-delay:2.4s"/>
+<circle cx="917.8" cy="416.0" r="10" fill="#ab7df8"/>
+<text x="917.8" y="420.0" text-anchor="middle" font-size="11" font-weight="700" fill="#0d1117">5</text>
+<text x="937.8" y="420.0" text-anchor="start" font-size="12" font-weight="700" letter-spacing="1.4" fill="#f0f6fc">THE WINDOW</text>
+<text x="937.8" y="436.0" text-anchor="start" font-size="12" fill="#9198a1">the webview shows the app</text>
+</g>
+<g class="pin" data-n="">
+<path d="M769.4,146.0 L769.4,161.2 Q769.4,171.2 779.4,171.2 L864.9,171.2" fill="none" stroke="#9198a1" stroke-width="1.3" stroke-opacity="0.85" stroke-dasharray="2 3" stroke-linecap="round"/>
+<ellipse cx="769.4" cy="150.0" rx="7" ry="4" fill="#9198a1" fill-opacity="0.25" stroke="#9198a1" stroke-width="1.6"/>
+<circle cx="769.4" cy="150.0" r="1.8" fill="#9198a1"/>
+<circle cx="867.9" cy="171.2" r="2.5" fill="#9198a1"/>
+<text x="887.9" y="175.2" text-anchor="start" font-size="12" font-weight="700" letter-spacing="1.4" fill="#f0f6fc">YOUR DATABASE</text>
+<text x="887.9" y="191.2" text-anchor="start" font-size="12" fill="#9198a1">Postgres, MySQL, or SQLite</text>
+</g>
+<g class="ticket" transform="translate(332.9 436.6)">
+<circle r="12" fill="#ab7df8" opacity="0.22"><animate attributeName="fill" values="#ab7df8;#ab7df8;#ab7df8;#3fb950;#ab7df8" keyTimes="0.0000;0.1202;0.1948;0.3235;0.4997" calcMode="discrete" dur="12.39s" repeatCount="indefinite"/></circle>
+<circle r="6" fill="#ab7df8" stroke="#0d1117" stroke-width="2"><animate attributeName="fill" values="#ab7df8;#ab7df8;#ab7df8;#3fb950;#ab7df8" keyTimes="0.0000;0.1202;0.1948;0.3235;0.4997" calcMode="discrete" dur="12.39s" repeatCount="indefinite"/></circle>
+<animateMotion path="M0.0,0.0 L56.1,-32.4 L118.5,-68.4 L168.4,-97.2 L245.7,-103.0 L311.8,-64.8 L349.2,-43.2 L442.7,10.8 L505.1,10.8 L598.6,-43.2 L374.1,-172.8 L283.1,-120.2" keyPoints="0.0000;0.0000;0.0648;0.0648;0.1367;0.1943;0.1943;0.2550;0.3313;0.3313;0.3745;0.4824;0.4824;0.5280;0.6359;0.8950;1.0000;1.0000;1.0000" keyTimes="0.0000;0.0403;0.0880;0.1202;0.1202;0.1625;0.1948;0.1948;0.2509;0.3235;0.3235;0.4029;0.4997;0.4997;0.5790;0.7695;0.8467;0.8790;1.0000" calcMode="linear" dur="12.39s" repeatCount="indefinite"/>
+</g>
+</svg>
