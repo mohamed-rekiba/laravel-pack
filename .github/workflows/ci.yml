@@ -31,3 +31,5 @@ jobs:
       # The hooks run gofmt, vet, and golangci-lint through the Makefile.
       - run: pre-commit run --all-files --show-diff-on-failure
       - run: make test
+      # The release job runs the same target, so a PR shows a cross-build that fails.
+      - run: make dist-cli

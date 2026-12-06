@@ -14,12 +14,15 @@ import (
 	"fmt"
 	"io/fs"
 	"log"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 
 	laravel "go.laravel.com"
 
 	"github.com/mohamed-rekiba/laravel-pack/internal/config"
+	"github.com/mohamed-rekiba/laravel-pack/internal/native"
 )
 
 // App is what the window of desktop mode needs to run the app.
@@ -68,7 +71,8 @@ func Run(options laravel.Options) {
 }
 
 // prepare reads the config, makes the data directory the app's root, writes
-// the embedded assets there, and in desktop mode makes sure of an APP_KEY.
+// the embedded assets there, sets the env defaults, and in desktop mode makes
+// sure of an APP_KEY.
 func prepare(options laravel.Options, files fs.FS, desktop bool) (*App, error) {
 	raw, err := fs.ReadFile(files, config.File)
 	if err != nil {
@@ -101,8 +105,15 @@ func prepare(options laravel.Options, files fs.FS, desktop bool) (*App, error) {
 		return nil, err
 	}
 
+	// The process environment and dir/.env win over the env defaults.
+	for _, name := range slices.Sorted(maps.Keys(cfg.Env)) {
+		if err := native.DefaultEnv(dir, name, cfg.Env[name]); err != nil {
+			return nil, fmt.Errorf("env.%s: %w", name, err)
+		}
+	}
+
 	if desktop {
-		if err := ensureKey(dir); err != nil {
+		if err := ensureKey(dir, cfg.Identifier); err != nil {
 			return nil, err
 		}
 	}

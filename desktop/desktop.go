@@ -9,6 +9,7 @@ import (
 	"log"
 	"os"
 	"runtime"
+	"slices"
 	"strconv"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -27,6 +28,8 @@ func Enable() {
 }
 
 // run serves the app on a free port on 127.0.0.1 and shows it in a window.
+// The server answers only requests that carry the launch secret, which only
+// the window gets.
 // Closing the window stops the server, and a server that stops closes the
 // window. It returns the exit code.
 func run(app *pack.App) int {
@@ -57,7 +60,14 @@ func run(app *pack.App) int {
 		}
 	}
 
-	server, err := laravel.New(app.Options)
+	launch, err := native.NewLaunchSecret()
+	if err != nil {
+		log.Print(err)
+		return 1
+	}
+	options := app.Options
+	options.Packages = slices.Concat(options.Packages, []laravel.Package{launchPackage{launch}})
+	server, err := laravel.New(options)
 	if err != nil {
 		log.Print(err)
 		return 1
@@ -96,7 +106,7 @@ func run(app *pack.App) int {
 					MinWidth:      cfg.Window.MinWidth,
 					MinHeight:     cfg.Window.MinHeight,
 					DisableResize: !cfg.Window.IsResizable(),
-					URL:           url,
+					URL:           url + launch.OpenPath(),
 				})
 			}
 		}()
@@ -108,6 +118,15 @@ func run(app *pack.App) int {
 	}
 	stop()
 	return exitCode(<-served)
+}
+
+// launchPackage puts the launch secret first in the global middleware, so
+// the app's server answers only the window.
+type launchPackage struct{ launch native.LaunchSecret }
+
+func (p launchPackage) Register(app *laravel.Registrar) error {
+	app.Middleware(func(m *laravel.Middleware) { m.Global.Prepend(p.launch) })
+	return nil
 }
 
 // installEntry writes a desktop entry for a raw binary, so the window gets its
