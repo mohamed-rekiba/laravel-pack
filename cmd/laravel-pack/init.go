@@ -37,8 +37,9 @@ type starter struct {
 // step is one change that init makes to the app.
 type step struct {
 	verb, path, note string
-	// apply makes the change. It is nil for a step that changes nothing.
-	apply func() error
+	// apply makes the change, and says on stdout what it did in place of the
+	// step, if anything. It is nil for a step that changes nothing.
+	apply func(stdout io.Writer) error
 }
 
 var notSlug = regexp.MustCompile(`[^a-z0-9]+`)
@@ -82,7 +83,7 @@ func initCommand(args []string, dir string, stdout, stderr io.Writer) int {
 		if s.apply == nil || *dryRun {
 			continue
 		}
-		if err := s.apply(); err != nil {
+		if err := s.apply(stdout); err != nil {
 			say(stderr, "laravel-pack init: %s: %v\n", s.path, err)
 			return 1
 		}
@@ -124,7 +125,7 @@ func plan(dir string, mode config.Mode, modeSet bool) ([]step, []string, error) 
 
 	iconPath := filepath.Join(dir, filepath.FromSlash(cfg.Icon))
 	if _, err := os.Stat(iconPath); errors.Is(err, fs.ErrNotExist) {
-		steps = append(steps, step{"create", cfg.Icon, "a placeholder: replace it with your app icon", func() error {
+		steps = append(steps, step{"create", cfg.Icon, "a placeholder: replace it with your app icon", func(io.Writer) error {
 			return writePlaceholderIcon(iconPath)
 		}})
 	}
@@ -169,7 +170,7 @@ func plan(dir string, mode config.Mode, modeSet bool) ([]step, []string, error) 
 	if old, err := os.ReadFile(genPath); err == nil && bytes.Equal(old, gen) {
 		steps = append(steps, step{"keep", generate.File, "", nil})
 	} else {
-		steps = append(steps, step{"write", generate.File, "commit it with the app", func() error {
+		steps = append(steps, step{"write", generate.File, "commit it with the app", func(io.Writer) error {
 			return files.WriteIfChanged(genPath, gen, 0o644)
 		}})
 	}
@@ -224,7 +225,7 @@ func planConfig(dir string, mode config.Mode, modeSet bool) (config.Config, step
 	if v := moduleVersion(); config.IsRelease(v) {
 		schema = "the schema of laravel-pack " + v
 	}
-	return cfg, step{"create", config.File, schema, func() error {
+	return cfg, step{"create", config.File, schema, func(io.Writer) error {
 		return writeNew(path, data)
 	}}, nil
 }
@@ -243,7 +244,7 @@ func planMain(dir string) (step, error) {
 	if err != nil {
 		return step{}, err
 	}
-	return step{"change", "main.go", "it calls pack.Run in place of laravel.Run", func() error {
+	return step{"change", "main.go", "it calls pack.Run in place of laravel.Run", func(io.Writer) error {
 		info, err := os.Stat(path)
 		if err != nil {
 			return err
@@ -273,7 +274,7 @@ func planGitignore(dir string, paths ...string) step {
 	if len(missing) == 0 {
 		return step{"keep", ".gitignore", "it ignores " + strings.Join(paths, " and "), nil}
 	}
-	return step{"change", ".gitignore", "it ignores " + strings.Join(missing, " and "), func() error {
+	return step{"change", ".gitignore", "it ignores " + strings.Join(missing, " and "), func(io.Writer) error {
 		if len(raw) > 0 && !bytes.HasSuffix(raw, []byte("\n")) {
 			raw = append(raw, '\n')
 		}

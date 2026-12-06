@@ -6,7 +6,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -47,6 +49,9 @@ type cargoDependency struct {
 	Req      string `json:"req"`
 	Optional bool   `json:"optional"`
 	Path     string `json:"path"`
+	// Source is where cargo gets the crate. For a git dependency it is
+	// git+<url>?tag=<tag>, or with branch or rev in place of tag.
+	Source string `json:"source"`
 }
 
 // cargoMetadata runs cargo metadata in dir. Tests replace it, so that they run
@@ -181,11 +186,34 @@ func rustRuntimeWarnings(dep *cargoDependency, cliVersion string) []string {
 	if dep == nil || dep.Path != "" || !config.IsRelease(cliVersion) {
 		return nil
 	}
+	if ref, ok := strings.CutPrefix(dep.Source, "git+"); ok {
+		if gitTag(ref) == cliVersion {
+			return nil
+		}
+		return []string{fmt.Sprintf("Cargo.toml takes %s from %s, but this CLI is %s: run cargo add %s", rustCrate, ref, cliVersion, strings.Join(gitCrate(cliVersion), " "))}
+	}
 	want := strings.TrimPrefix(cliVersion, "v")
 	if strings.TrimLeft(dep.Req, "^=~ ") == want {
 		return nil
 	}
 	return []string{fmt.Sprintf("Cargo.toml requires %s %s, but this CLI is %s: run cargo add %s@%s --optional", rustCrate, dep.Req, cliVersion, rustCrate, want)}
+}
+
+// gitCrate is the cargo add arguments for the crate at the tag of a release
+// in the repository.
+func gitCrate(version string) []string {
+	return []string{rustCrate, "--git", "https://" + config.Module, "--tag", version, "--optional"}
+}
+
+// gitTag returns the tag of a git source, url?tag=<tag>, or "" when it has
+// none.
+func gitTag(ref string) string {
+	_, query, _ := strings.Cut(ref, "?")
+	values, err := url.ParseQuery(query)
+	if err != nil {
+		return ""
+	}
+	return values.Get("tag")
 }
 
 // checkRustMain stops a build of an app whose main does not call
@@ -233,7 +261,7 @@ fn main() -> $1 {
     $2::configure().run()
 }
 `))
-	return step{"change", rustMain, "with the laravel-pack feature, it calls laravel_pack::run", func() error {
+	return step{"change", rustMain, "with the laravel-pack feature, it calls laravel_pack::run", func(io.Writer) error {
 		info, err := os.Stat(path)
 		if err != nil {
 			return err
@@ -263,8 +291,16 @@ func planRustRuntime(dir string, dep *cargoDependency) (step, string) {
 			return step{}, fmt.Sprintf("Cargo.toml: add the runtime library as an optional dependency: cargo add %s --optional, or cargo add --path <your copy>/rust --optional", rustCrate)
 		}
 		spec := rustCrate + "@" + strings.TrimPrefix(version, "v")
-		return step{"run", "cargo add " + spec + " --optional", "", func() error {
-			return cargoAdd(dir, spec, "--optional")
+		return step{"run", "cargo add " + spec + " --optional", "", func(stdout io.Writer) error {
+			err := cargoAdd(dir, spec, "--optional")
+			if err == nil || !strings.Contains(err.Error(), "could not be found in registry index") {
+				return err
+			}
+			// crates.io has no release of the crate yet. The tag of the
+			// release in the repository has the same source.
+			args := gitCrate(version)
+			say(stdout, "run     cargo add %s: crates.io has no %s\n", strings.Join(args, " "), spec)
+			return cargoAdd(dir, args...)
 		}}, ""
 	case dep.Rename != "":
 		return step{}, fmt.Sprintf("Cargo.toml renames %s to %s: use the name %s", rustCrate, dep.Rename, rustCrate)

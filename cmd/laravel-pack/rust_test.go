@@ -2,6 +2,8 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -96,7 +98,7 @@ func rustBuildApp(t *testing.T, fields string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := step.apply(); err != nil {
+	if err := step.apply(io.Discard); err != nil {
 		t.Fatal(err)
 	}
 	config := `{"$schema": "https://github.com/mohamed-rekiba/laravel-pack/releases/latest/download/laravel-pack.schema.json",
@@ -181,6 +183,54 @@ fn main() -> ExitCode {
 	code, stdout, _ = runCLI(t, dir, "init")
 	if code != 0 || strings.Contains(stdout, "change") {
 		t.Errorf("second init = %d, %s, want 0 and no change", code, stdout)
+	}
+}
+
+func TestInitAddsTheCrateFromGitWhenCratesIOHasNoRelease(t *testing.T) {
+	setVersion(t, "v0.3.0")
+	fakeCargo(t, nil)
+	var added [][]string
+	cargoAdd = func(_ string, args ...string) error {
+		added = append(added, args)
+		if args[0] == "laravel-pack@0.3.0" {
+			return errors.New("exit status 101: error: the crate `laravel-pack@0.3.0` could not be found in registry index.")
+		}
+		return nil
+	}
+	dir := newRustApp(t, rustMainSource)
+
+	code, stdout, stderr := runCLI(t, dir, "init")
+	if code != 0 {
+		t.Fatalf("init = %d, want 0\nstdout: %s\nstderr: %s", code, stdout, stderr)
+	}
+	want := [][]string{
+		{"laravel-pack@0.3.0", "--optional"},
+		{"laravel-pack", "--git", "https://github.com/mohamed-rekiba/laravel-pack", "--tag", "v0.3.0", "--optional"},
+	}
+	if !slices.EqualFunc(added, want, slices.Equal) {
+		t.Errorf("cargo add args = %q, want %q", added, want)
+	}
+	if !strings.Contains(stdout, "--tag v0.3.0") {
+		t.Errorf("stdout = %s, want the git dependency it added", stdout)
+	}
+}
+
+func TestInitStopsWhenCargoAddFailsForAnotherReason(t *testing.T) {
+	setVersion(t, "v0.3.0")
+	fakeCargo(t, nil)
+	var added [][]string
+	cargoAdd = func(_ string, args ...string) error {
+		added = append(added, args)
+		return errors.New("exit status 101: error: failed to download from the index: network unreachable")
+	}
+	dir := newRustApp(t, rustMainSource)
+
+	code, _, stderr := runCLI(t, dir, "init")
+	if code != 1 || !strings.Contains(stderr, "network unreachable") {
+		t.Errorf("init = %d, stderr %s, want 1 and the cargo error", code, stderr)
+	}
+	if len(added) != 1 {
+		t.Errorf("cargo add ran %d times, want once: %q", len(added), added)
 	}
 }
 
@@ -436,6 +486,9 @@ func TestRustRuntimeWarnings(t *testing.T) {
 		{"exact release", &cargoDependency{Req: "=0.3.0"}, "v0.3.0", false},
 		{"other release", &cargoDependency{Req: "^0.2.0"}, "v0.3.0", true},
 		{"local copy", &cargoDependency{Req: "*", Path: "/src/laravel-pack/rust"}, "v0.3.0", false},
+		{"git tag of the release", &cargoDependency{Req: "*", Source: "git+https://github.com/mohamed-rekiba/laravel-pack?tag=v0.3.0"}, "v0.3.0", false},
+		{"git tag of another release", &cargoDependency{Req: "*", Source: "git+https://github.com/mohamed-rekiba/laravel-pack?tag=v0.2.0"}, "v0.3.0", true},
+		{"git branch", &cargoDependency{Req: "*", Source: "git+https://github.com/mohamed-rekiba/laravel-pack?branch=main"}, "v0.3.0", true},
 		{"CLI from source", &cargoDependency{Req: "^0.2.0"}, "", false},
 		{"no runtime", nil, "v0.3.0", false},
 	} {
