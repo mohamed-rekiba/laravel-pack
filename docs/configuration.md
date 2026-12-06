@@ -24,6 +24,10 @@ Set `$schema` to the schema file of laravel-pack-go, `laravel-pack.schema.json`,
     "dir": "public"
   },
   "output": "dist",
+  "env": {
+    "APP_ENV": "production",
+    "LOG_LEVEL": "info"
+  },
   "window": {
     "title": "Notes",
     "width": 1280,
@@ -39,12 +43,14 @@ Set `$schema` to the schema file of laravel-pack-go, `laravel-pack.schema.json`,
   },
   "windows": {
     "targets": ["exe", "zip"],
-    "arch": ["amd64"]
+    "arch": ["amd64"],
+    "sign": ["scripts/sign-windows.sh", "{file}"]
   },
   "macos": {
     "targets": ["app", "zip"],
     "arch": ["arm64", "amd64"],
-    "minimumSystemVersion": "11.0"
+    "minimumSystemVersion": "11.0",
+    "sign": ["scripts/sign-macos.sh", "{file}"]
   }
 }
 ```
@@ -71,6 +77,7 @@ Set `$schema` to the schema file of laravel-pack-go, `laravel-pack.schema.json`,
 | `assets.command` | `["npm", "run", "build"]` | The command that builds the frontend, before `go build`. Set `[]` to skip it. |
 | `assets.dir` | `"public"` | The folder to embed. It must hold `build/manifest.json`. |
 | `output` | `"dist"` | The output folder. |
+| `env` | `{}` | Env defaults: settings that are not secret. See [Env defaults](#env-defaults). |
 
 ## The window
 
@@ -95,11 +102,39 @@ The CLI builds each platform that the config names. Leave a platform out to skip
 | `linux.depends` | See below | Extra packages the OS packages depend on, as `{"deb": [...], "rpm": [...]}`. |
 | `windows.targets` | `["exe"]` | Any of `exe`, `zip`. |
 | `windows.arch` | `["amd64"]` | Any of `amd64`, `arm64`. |
+| `windows.sign` | None | The sign command for each `.exe`. See [Sign commands](#sign-commands). |
 | `macos.targets` | `["app"]` in desktop mode, `["binary"]` in embed mode | Any of `binary`, `app`, `zip`. `app` needs desktop mode. |
 | `macos.arch` | `["arm64"]` | Any of `arm64`, `amd64`. |
 | `macos.minimumSystemVersion` | `"11.0"` | The oldest macOS that runs the app. |
+| `macos.sign` | None | The sign command for each app bundle. See [Sign commands](#sign-commands). |
 
 In desktop mode, the `.deb` depends on `libwebkit2gtk-4.1-0`, and the `.rpm` on `webkit2gtk4.1`. `linux.depends` adds packages to these.
+
+## Env defaults
+
+`env` sets settings that are not secret, such as `APP_ENV` or `LOG_LEVEL`. The generated file embeds them, so anyone who has the binary can read them. The process environment and `.env` in the data directory win over them. See [decision 0006](adr/0006-settings-and-secrets.md).
+
+A name is uppercase letters, digits, and `_`, starting with a letter or `_`. The CLI and the runtime library refuse:
+
+- `APP_KEY`;
+- a name that ends in `_KEY`, `_SECRET`, `_PASSWORD`, `_PASS`, or `_TOKEN`;
+- a value that is a URL with a password in it, such as `postgres://app:secret@db/app`.
+
+Give secrets to the app where it runs. See [Securing an app](securing-an-app.md#settings-and-secrets).
+
+## Sign commands
+
+`windows.sign` and `macos.sign` are commands that the CLI runs on each file it signs: each `.exe` on Windows, and each app bundle on macOS. The first item is the program, and the others are its arguments. The CLI puts the path of the file in place of `{file}`, runs the command with no shell, from the root of the app, and stops the build when the command fails. The command signs the file in place.
+
+Do not put a key or a password in the config. The command reads them from the environment, as in this script for `signtool`:
+
+```sh
+#!/bin/sh
+signtool sign /fd sha256 /tr http://timestamp.digicert.com /td sha256 \
+  /f "$WINDOWS_CERT_FILE" /p "$WINDOWS_CERT_PASSWORD" "$1"
+```
+
+The CLI signs the `.deb` and `.rpm` with GPG when `LARAVEL_PACK_GPG_KEY` is set. See [Securing an app: signing](securing-an-app.md#signing).
 
 ## Rules the CLI checks
 
@@ -107,6 +142,8 @@ The CLI stops with an error, and names the field, when:
 
 - a required field is missing;
 - `slug` or `identifier` has a character it does not allow;
+- an env default breaks a rule of [Env defaults](#env-defaults);
+- a sign command is empty, or does not hold `{file}`;
 - the app icon is not a square PNG of at least 512 by 512 pixels;
 - `deb` or `rpm` is a target and `publisher` is missing;
 - `macos.targets` names `app` in embed mode;

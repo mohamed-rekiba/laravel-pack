@@ -6,8 +6,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
+	"net/url"
 	"path"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -23,23 +26,25 @@ const (
 )
 
 type Config struct {
-	Schema      string   `json:"$schema"`
-	Name        string   `json:"name"`
-	Slug        string   `json:"slug"`
-	Version     string   `json:"version"`
-	Identifier  string   `json:"identifier"`
-	Description string   `json:"description"`
-	Publisher   string   `json:"publisher"`
-	Homepage    string   `json:"homepage"`
-	License     string   `json:"license"`
-	Icon        string   `json:"icon"`
-	Mode        Mode     `json:"mode"`
-	Assets      Assets   `json:"assets"`
-	Output      string   `json:"output"`
-	Window      Window   `json:"window"`
-	Linux       *Linux   `json:"linux"`
-	Windows     *Windows `json:"windows"`
-	MacOS       *MacOS   `json:"macos"`
+	Schema      string `json:"$schema"`
+	Name        string `json:"name"`
+	Slug        string `json:"slug"`
+	Version     string `json:"version"`
+	Identifier  string `json:"identifier"`
+	Description string `json:"description"`
+	Publisher   string `json:"publisher"`
+	Homepage    string `json:"homepage"`
+	License     string `json:"license"`
+	Icon        string `json:"icon"`
+	Mode        Mode   `json:"mode"`
+	Assets      Assets `json:"assets"`
+	Output      string `json:"output"`
+	// Env holds the env defaults: settings that are not secret.
+	Env     map[string]string `json:"env"`
+	Window  Window            `json:"window"`
+	Linux   *Linux            `json:"linux"`
+	Windows *Windows          `json:"windows"`
+	MacOS   *MacOS            `json:"macos"`
 }
 
 type Assets struct {
@@ -73,19 +78,26 @@ type Depends struct {
 type Windows struct {
 	Targets []string `json:"targets"`
 	Arch    []string `json:"arch"`
+	Sign    []string `json:"sign"`
 }
 
 type MacOS struct {
 	Targets              []string `json:"targets"`
 	Arch                 []string `json:"arch"`
 	MinimumSystemVersion string   `json:"minimumSystemVersion"`
+	Sign                 []string `json:"sign"`
 }
 
 var (
 	slugPattern       = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
 	identifierPattern = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9-]*(\.[A-Za-z][A-Za-z0-9-]*)+$`)
 	versionPattern    = regexp.MustCompile(`^\d+\.\d+\.\d+$`)
+	envNamePattern    = regexp.MustCompile(`^[A-Z_][A-Z0-9_]*$`)
 )
+
+// secretSuffixes end the names of settings that hold a secret. The binary
+// embeds the env defaults, so none of them may be a secret.
+var secretSuffixes = []string{"_KEY", "_SECRET", "_PASSWORD", "_PASS", "_TOKEN"}
 
 // Parse reads a config, fills in the defaults, and checks the fields that the
 // runtime library and every build need.
@@ -158,7 +170,53 @@ func (c Config) check() error {
 	if c.Window.Width < 0 || c.Window.Height < 0 || c.Window.MinWidth < 0 || c.Window.MinHeight < 0 {
 		add("window", "sizes are 0 or more")
 	}
+	for _, name := range slices.Sorted(maps.Keys(c.Env)) {
+		if rule := envRule(name, c.Env[name]); rule != "" {
+			add("env."+name, rule)
+		}
+	}
+	if c.Windows != nil {
+		if rule := signRule(c.Windows.Sign); rule != "" {
+			add("windows.sign", rule)
+		}
+	}
+	if c.MacOS != nil {
+		if rule := signRule(c.MacOS.Sign); rule != "" {
+			add("macos.sign", rule)
+		}
+	}
 	return errors.Join(problems...)
+}
+
+// envRule returns the rule that an env default breaks, or "".
+func envRule(name, value string) string {
+	if !envNamePattern.MatchString(name) {
+		return "the name is uppercase letters, digits, and _, starting with a letter or _"
+	}
+	if name == "APP_KEY" || slices.ContainsFunc(secretSuffixes, func(suffix string) bool { return strings.HasSuffix(name, suffix) }) {
+		return "looks like a secret, and the binary would show it: set it where the app runs"
+	}
+	if u, err := url.Parse(value); err == nil && u.User != nil {
+		if _, ok := u.User.Password(); ok {
+			return "is a URL with a password, and the binary would show it: set it where the app runs"
+		}
+	}
+	return ""
+}
+
+// signRule returns the rule that a sign command breaks, or "". A nil command
+// means no signing.
+func signRule(command []string) string {
+	if command == nil {
+		return ""
+	}
+	if len(command) == 0 || command[0] == "" {
+		return "names a program"
+	}
+	if !slices.ContainsFunc(command, func(arg string) bool { return strings.Contains(arg, "{file}") }) {
+		return "holds {file}, the path of the file to sign"
+	}
+	return ""
 }
 
 // cleanPath makes a path from the config relative to the root of the app, in
