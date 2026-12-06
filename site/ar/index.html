@@ -3,13 +3,11 @@
 <head>
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
-	<title>laravel-pack: انشر تطبيق Laravel for Go كملف واحد أو كتطبيق سطح مكتب</title>
+	<title>laravel-pack: وزّع تطبيق Laravel for Go في ملف تنفيذي واحد أو في تطبيق سطح مكتب</title>
 	<meta name="description" content="يبني laravel-pack تطبيق Laravel for Go في ملف تنفيذي واحد بداخله الواجهة، أو في تطبيق سطح مكتب بنافذة أصلية، لأنظمة Linux وWindows وmacOS.">
 	<link rel="alternate" hreflang="en" href="../">
 	<link rel="icon" href="../favicon.svg" type="image/svg+xml">
-	<link rel="preconnect" href="https://fonts.googleapis.com">
-	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Kufi+Arabic:wght@100..900&amp;family=Noto+Naskh+Arabic:wght@400..700&amp;family=Ubuntu:ital,wght@0,300;0,400;0,500;0,700;1,300;1,400;1,500;1,700&amp;family=Ubuntu+Mono:wght@400;700&amp;display=swap">
+	<link rel="stylesheet" href="../fonts/fonts.css">
 	<link rel="stylesheet" href="../style.css">
 	<script src="../app.js" defer></script>
 </head>
@@ -35,7 +33,7 @@
 		<div class="wrap hero">
 			<div>
 				<p class="eyebrow">لتطبيقات Laravel for Go</p>
-				<h1>انشر تطبيقك <em>كملف واحد</em>.</h1>
+				<h1>وزّع تطبيقك <em>في ملف واحد</em>.</h1>
 				<p class="lead">يبني laravel-pack تطبيق Laravel for Go في ملف تنفيذي واحد بداخله الواجهة، أو في تطبيق سطح مكتب بنافذة أصلية. ملف إعداد واحد يغطي Linux وWindows وmacOS.</p>
 
 				<div class="install">
@@ -52,10 +50,10 @@
 						<button class="chip copy" type="button" data-copy="cmd-windows" data-copied="تم النسخ" data-failed="حدّد النص وانسخه">نسخ</button>
 					</div>
 				</div>
-				<p class="note">يتحقق السكربت من الملف المنزَّل مقابل ملف <code>SHA256SUMS</code> للإصدار، ولا يثبّت شيئًا إذا لم يتطابقا. اقرأه أولًا: <a href="../install.sh">install.sh</a>، <a href="../install.ps1">install.ps1</a>.</p>
+				<p class="note">يطابق السكربت الملف الذي نزّله مع ملف <code>SHA256SUMS</code> للإصدار، ولا يثبّت شيئًا إذا اختلفا. اقرأه أولًا: <a href="../install.sh">install.sh</a>، <a href="../install.ps1">install.ps1</a>.</p>
 			</div>
 
-			<div class="terminal" aria-label="مثال على جلسة">
+			<div class="terminal" aria-label="مثال لجلسة في الطرفية">
 				<div class="terminal-bar" aria-hidden="true"><span></span><span></span><span></span></div>
 <pre data-terminal>$ curl -fsSL https://mohamed-rekiba.github.io/laravel-pack/install.sh | sh
 Installed laravel-pack v0.3.0 to ~/.local/bin/laravel-pack
@@ -76,8 +74,8 @@ write   dist/SHA256SUMS
 
 		<section id="why">
 			<div class="wrap">
-				<h2>لماذا وُجد</h2>
-				<p class="section-lead">يقرأ تطبيق Laravel for Go مجلد <code>public/</code> من القرص، ويحتاج إلى خادم ليعمل. ولتوصيله إلى المستخدمين، تنسخ الواجهة بجوار الملف التنفيذي، وتكتب خيارات البناء لكل نظام، وتبني كل حزمة يدويًا. يقوم laravel-pack بذلك كله من ملف واحد: <code>laravel-pack.json</code>.</p>
+				<h2>لماذا laravel-pack</h2>
+				<p class="section-lead">يقرأ تطبيق Laravel for Go مجلد <code>public/</code> من القرص، ويحتاج إلى خادم ليعمل. ولتوزيعه على المستخدمين، تنسخ الواجهة بجوار الملف التنفيذي، وتكتب خيارات البناء لكل نظام، وتبني كل حزمة يدويًا. وينجز laravel-pack ذلك كله من ملف واحد: <code>laravel-pack.json</code>.</p>
 				<ul class="cards">
 					<li>
 						<span class="icon" aria-hidden="true">1</span>
@@ -92,12 +90,12 @@ write   dist/SHA256SUMS
 					<li>
 						<span class="icon" aria-hidden="true">3×</span>
 						<h3>كل الأنظمة</h3>
-						<p>ملف إعداد واحد يبني لأنظمة Linux وWindows وmacOS، وكل ملف معه بصمته.</p>
+						<p>ملف إعداد واحد يبني لأنظمة Linux وWindows وmacOS، ومع كل ملف مجموعه الاختباري.</p>
 					</li>
 					<li>
 						<span class="icon" aria-hidden="true">{}</span>
-						<h3>بلا كود إضافي</h3>
-						<p>يحتوي ملف <code>main.go</code> على استدعاء واحد. وتتولى مكتبة التشغيل الباقي.</p>
+						<h3>بلا شيفرة إضافية</h3>
+						<p>يحتوي ملف <code>main.go</code> على استدعاء واحد، وتتولى مكتبة التشغيل الباقي.</p>
 					</li>
 				</ul>
 			</div>
@@ -115,7 +113,7 @@ write   dist/SHA256SUMS
 				<div id="start-go" role="tabpanel">
 					<ol class="steps">
 						<li>
-							<p>أضف الأداة إلى تطبيقك. هذا يثبّت إصدارها في <code>go.mod</code>، ويضيف مكتبة التشغيل.</p>
+							<p>أضف الأداة إلى تطبيقك. يثبّت هذا الأمر إصدارها في <code>go.mod</code>، ويضيف مكتبة التشغيل.</p>
 							<pre><code>go get -tool github.com/mohamed-rekiba/laravel-pack/cmd/laravel-pack</code></pre>
 						</li>
 						<li>
@@ -132,7 +130,7 @@ go tool laravel-pack build</code></pre>
 
 				<div id="start-rust" role="tabpanel" hidden>
 					<div class="soon">
-						<p>حزمة Rust مخطط لها، لتطبيقات Laravel for Rust. ستستخدم الأداة نفسها والملف <code>laravel-pack.json</code> نفسه. لم تصدر بعد. تابع العمل على <a href="https://github.com/mohamed-rekiba/laravel-pack">GitHub</a>.</p>
+						<p>نخطط لحزمة Rust لتطبيقات Laravel for Rust. ستستخدم الأداة نفسها والملف <code>laravel-pack.json</code> نفسه، ولم تصدر بعد. تابع العمل على <a href="https://github.com/mohamed-rekiba/laravel-pack">GitHub</a>.</p>
 					</div>
 				</div>
 			</div>
@@ -141,21 +139,21 @@ go tool laravel-pack build</code></pre>
 		<section id="how">
 			<div class="wrap">
 				<h2>كيف يعمل</h2>
-				<p class="section-lead">تبني الأداة الواجهة أولًا، ثم تبني التطبيق والواجهة بداخله. وعند التشغيل، يقدّم التطبيق الواجهة من الذاكرة، ويفتح عليها نافذة في وضع desktop.</p>
+				<p class="section-lead">تبني الأداة الواجهة أولًا، ثم تبني التطبيق والواجهة بداخله. وعند التشغيل، يقدّم التطبيق الواجهة من الذاكرة، ويعرضها في نافذة في وضع desktop.</p>
 				<div class="diagrams">
 					<figure>
 						<picture data-diagram data-light="../diagrams/how-it-builds.svg" data-dark="../diagrams/how-it-builds-dark.svg">
 							<source media="(prefers-color-scheme: dark)" srcset="../diagrams/how-it-builds-dark.svg">
 							<img src="../diagrams/how-it-builds.svg" alt="كيف يبني laravel-pack التطبيق" loading="lazy">
 						</picture>
-						<figcaption>كيف يبني التطبيق. الرسم باللغة الإنجليزية.</figcaption>
+						<figcaption>كيف يُبنى التطبيق. نصوص الرسم بالإنجليزية.</figcaption>
 					</figure>
 					<figure>
 						<picture data-diagram data-light="../diagrams/how-it-runs.svg" data-dark="../diagrams/how-it-runs-dark.svg">
 							<source media="(prefers-color-scheme: dark)" srcset="../diagrams/how-it-runs-dark.svg">
 							<img src="../diagrams/how-it-runs.svg" alt="كيف يعمل التطبيق المبني" loading="lazy">
 						</picture>
-						<figcaption>كيف يعمل التطبيق. الرسم باللغة الإنجليزية.</figcaption>
+						<figcaption>كيف يعمل التطبيق. نصوص الرسم بالإنجليزية.</figcaption>
 					</figure>
 				</div>
 			</div>
@@ -165,7 +163,7 @@ go tool laravel-pack build</code></pre>
 	<footer>
 		<div class="wrap">
 			<p>laravel-pack مفتوح المصدر. <a href="https://github.com/mohamed-rekiba/laravel-pack">المصدر على GitHub</a>.</p>
-			<p>الخطوط: Ubuntu وNoto Kufi Arabic وNoto Naskh Arabic، من Google Fonts.</p>
+			<p>الخطوط: Ubuntu وNoto Kufi Arabic وNoto Naskh Arabic، ويقدّمها هذا الموقع بنفسه.</p>
 		</div>
 	</footer>
 </body>
