@@ -1,0 +1,57 @@
+# Install with `make hooks`. The Go hooks call Makefile targets, so the hooks,
+# `make check`, and CI run the same commands. Dependabot updates each rev.
+default_install_hook_types: [pre-commit, commit-msg]
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: 3e8a8703264a2f4a69428a0aa4dcb512790b2c8c # frozen: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+        exclude: \.svg$
+      - id: end-of-file-fixer
+        exclude: \.svg$
+      - id: check-yaml
+      - id: check-json
+      - id: check-merge-conflict
+      - id: check-added-large-files
+      - id: mixed-line-ending
+        args: [--fix=lf]
+
+  - repo: https://github.com/python-jsonschema/check-jsonschema
+    rev: 5cd68003238a7d47422b94d96a5fa492667cc92c # frozen: 0.40.0
+    hooks:
+      - id: check-metaschema
+        files: ^laravel-pack\.schema\.json$
+      - id: check-jsonschema
+        name: check the config examples against the schema
+        files: ^internal/config/testdata/.*\.json$
+        args: [--schemafile, laravel-pack.schema.json]
+      - id: check-github-workflows
+      - id: check-dependabot
+
+  - repo: https://github.com/compilerla/conventional-pre-commit
+    rev: 33b50eb042bee26eac0ee96ad84aa9c1b4dccdd8 # frozen: v4.5.0
+    hooks:
+      - id: conventional-pre-commit
+        stages: [commit-msg]
+
+  - repo: local
+    hooks:
+      - id: gofmt
+        name: gofmt
+        entry: make fmt-check
+        language: system
+        files: \.go$
+        pass_filenames: false
+      - id: go-vet
+        name: go vet
+        entry: make vet
+        language: system
+        files: (\.go|go\.mod|go\.sum)$
+        pass_filenames: false
+      - id: golangci-lint
+        name: golangci-lint
+        entry: make lint
+        language: system
+        files: (\.go|go\.mod|go\.sum|\.golangci\.yml)$
+        pass_filenames: false
