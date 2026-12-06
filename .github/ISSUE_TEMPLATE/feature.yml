@@ -1,0 +1,16 @@
+name: Feature
+description: Ask for a new target, a config field, or other behavior.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What you need
+      description: The problem, and who has it.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What you suggest
+      description: How laravel-pack-go could solve it. A config example helps.
