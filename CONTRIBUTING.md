@@ -24,6 +24,8 @@ It runs gofmt, `go vet` for Linux, Windows, and macOS, golangci-lint, and the te
 
 ## Try a change in an app
 
+### A Go app
+
 Point the app at your copy of laravel-pack with a `replace` line, then run the CLI from the root of the app:
 
 ```sh
@@ -36,6 +38,37 @@ The path is the folder of your copy, relative to the app. Do not commit the `rep
 
 ```sh
 go mod edit -dropreplace=github.com/mohamed-rekiba/laravel-pack
+```
+
+### A Rust app
+
+You need Rust, from [rustup](https://rustup.rs). For desktop mode on Linux, you also need the GTK3 and WebKitGTK 4.1 headers: `gtk3-devel` and `webkit2gtk4.1-devel` on Fedora, `libgtk-3-dev` and `libwebkit2gtk-4.1-dev` on Debian and Ubuntu.
+
+Build the CLI from your copy, point the app at your copy of the crate, then build the app:
+
+```sh
+# In your copy of laravel-pack
+go build -o /tmp/laravel-pack ./cmd/laravel-pack
+
+# In the root of the app
+cargo add laravel-pack --path ../laravel-pack/rust --optional
+/tmp/laravel-pack init --mode desktop
+/tmp/laravel-pack build
+./dist/<slug>-<version>-linux-amd64
+```
+
+The path is the folder of your copy, relative to the app. `init` changes `src/main.rs` and `.gitignore`, and does not replace a `laravel-pack.json` or an app icon that is there.
+
+In desktop mode, check that:
+
+- the window shows the app;
+- the app icon shows in the taskbar;
+- when you start the app again while it is open, the second copy ends at once, and the first window stays.
+
+Do not commit the path dependency. Put back the release with:
+
+```sh
+cargo add laravel-pack@<version> --optional
 ```
 
 ## Change the site
