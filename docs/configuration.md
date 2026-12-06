@@ -99,7 +99,7 @@ These fields apply in desktop mode only.
 
 ## The platforms
 
-The CLI builds each platform that the config names. Leave a platform out to skip it.
+The CLI builds each platform that the config names. Leave a platform out to skip it. When the config names no platform, the CLI builds the binary for the computer it runs on, such as `binary` for Linux on `amd64`.
 
 | Field | Default | Meaning |
 |---|---|---|
@@ -155,6 +155,9 @@ The CLI stops with an error, and names the field, when:
 - `deb` or `rpm` is a target and `publisher` is missing;
 - `macos.targets` names `app` in embed mode;
 - a target or an architecture is not one that its platform lists, or is there twice;
-- desktop mode builds for Linux on a computer that is not Linux, because that build needs CGO and the WebKitGTK headers.
+- desktop mode builds for Linux on a computer that is not Linux, because that build needs CGO and the WebKitGTK headers;
+- desktop mode builds for Linux on another architecture and `CC` does not name a C compiler for it;
+- `main.go` does not call `pack.Run`;
+- `public/hot` is there, because the Vite dev server runs.
 
 The CLI warns, and goes on, when `$schema` is not set, or pins a release other than the CLI's own.
