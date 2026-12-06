@@ -123,10 +123,10 @@ The CLI reads its own version from the Go build information. So it knows the ver
 1. It reads and checks the config and `main.go`. An error names the field and the rule.
 2. It runs the frontend build command of the config, `npm run build` by default, unless `--skip-assets` is set. It stops when `public/hot` is there, because then the Vite dev server runs and the build would point at it. Then it checks that `public/build/manifest.json` is there.
 3. It writes the generated file.
-4. It makes the icons of the platform from the app icon: PNG files in each size for Linux, an `.ico` for Windows, and an `.icns` for macOS.
-5. It runs `go build` with the tags of the mode and the platform, for each architecture in the config, with `-trimpath` and `-ldflags="-s -w -buildid= -B none"`. In desktop mode on Windows it adds `-H=windowsgui`, so the app starts with no console window. For desktop mode on Linux, it sets `CGO_CFLAGS=-Wno-deprecated-declarations`: the C code of Wails calls X11 functions that GTK4 marks deprecated, and the warnings are not about the app.
-6. It runs the sign command of the platform on each `.exe` or app bundle, when the config sets one.
-7. It makes each target from the binary, and writes it to the output folder. It signs the `.deb` and `.rpm` when `LARAVEL_PACK_GPG_KEY` is set.
+4. For a Windows binary, it writes `laravelpack_windows_<arch>.syso` to the root of the app. The file holds the app icon as an `.ico`, the version, and a manifest for screens with high DPI. `go build` links it into the `.exe`, and the CLI removes it after the build. The CLI stops when the app holds a `.syso` file of its own, because the linker fails on two sets of resources.
+5. It runs `go build` with the tags of the mode and the platform, for each architecture in the config, with `-trimpath` and `-ldflags="-s -w -buildid= -B none"`. In desktop mode on Windows it adds `-H=windowsgui`, so the app starts with no console window. For desktop mode on Linux, it sets `CGO_CFLAGS=-Wno-deprecated-declarations`: the C code of Wails calls X11 functions that GTK4 marks deprecated, and the warnings are not about the app. The binary goes to a temporary folder.
+6. It runs `windows.sign` on each `.exe`, when the config sets it.
+7. It makes each target from the binary, and writes it to the output folder. For macOS in desktop mode, it writes the app bundle with the `.icns`, runs `macos.sign` on it, and then makes the `.zip` from the signed bundle. For the `.deb` and `.rpm` in desktop mode, it adds the desktop entry and the app icon in each size. It signs the `.deb` and `.rpm` when `LARAVEL_PACK_GPG_KEY` is set.
 8. It writes `SHA256SUMS` to the output folder.
 
 The CLI makes the icons, the app bundle, the Windows resources, and the OS packages in Go, so it needs no tools besides Go itself. See [decision 0004](adr/0004-build-and-sign-every-target-in-go.md).

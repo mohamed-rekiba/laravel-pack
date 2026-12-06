@@ -124,8 +124,9 @@ What it costs:
   [settings and secrets](docs/adr/0006-settings-and-secrets.md),
   [hardening and signing each build](docs/adr/0007-harden-and-sign-each-build.md),
   [a launch secret for the window](docs/adr/0008-a-launch-secret-for-the-window.md),
-  [GTK4 on Linux](docs/adr/0009-gtk4-on-linux.md), and
-  [no direct connection for the window](docs/adr/0010-no-direct-connection-for-the-window.md).
+  [GTK4 on Linux](docs/adr/0009-gtk4-on-linux.md),
+  [no direct connection for the window](docs/adr/0010-no-direct-connection-for-the-window.md), and
+  [build and sign every target in Go](docs/adr/0011-build-and-sign-every-target-in-go.md).
 - [Word list](CONTEXT.md): the terms these documents use.
 - [Schema](laravel-pack.schema.json): the JSON Schema of `laravel-pack.json`, for your editor.
 - [Contributing](CONTRIBUTING.md): how to set up, check a change, try it in an app, change the site, and write a commit message.

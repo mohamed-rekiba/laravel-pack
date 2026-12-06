@@ -84,10 +84,12 @@ func (e Entry) Install(dataHome string) error {
 	if err := files.WriteIfChanged(iconPath, e.Icon, 0o644); err != nil {
 		return err
 	}
-	return files.WriteIfChanged(filepath.Join(dataHome, "applications", e.ID+".desktop"), e.render(iconPath), 0o644)
+	return files.WriteIfChanged(filepath.Join(dataHome, "applications", e.ID+".desktop"), e.Render(iconPath), 0o644)
 }
 
-func (e Entry) render(icon string) []byte {
+// Render returns the entry, with icon as its Icon: a path, or a name in the icon
+// theme.
+func (e Entry) Render(icon string) []byte {
 	lines := []string{
 		"[Desktop Entry]",
 		"Type=Application",

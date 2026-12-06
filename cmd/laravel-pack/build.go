@@ -17,6 +17,7 @@ import (
 	"github.com/mohamed-rekiba/laravel-pack/internal/config"
 	"github.com/mohamed-rekiba/laravel-pack/internal/files"
 	"github.com/mohamed-rekiba/laravel-pack/internal/generate"
+	"github.com/mohamed-rekiba/laravel-pack/internal/icons"
 )
 
 // The computer that runs the CLI. They are variables so that tests can act as
@@ -64,7 +65,7 @@ func buildCommand(args []string, dir string, stdout, stderr io.Writer) int {
 }
 
 // build checks the app in dir, builds its frontend, writes the generated
-// file, and builds each binary target into the output folder.
+// file, and makes each target into the output folder.
 func build(dir, only string, skipAssets bool, stdout, stderr io.Writer) error {
 	cfg, warnings, err := checkApp(dir)
 	for _, warning := range warnings {
@@ -80,14 +81,13 @@ func build(dir, only string, skipAssets bool, stdout, stderr io.Writer) error {
 	if err := checkMain(dir); err != nil {
 		return err
 	}
-	for _, p := range platforms {
-		for _, target := range p.targets {
-			if target != binaryTargets[p.name] {
-				say(stderr, "warning: %s.targets: this version of the CLI does not build %q yet\n", p.name, target)
-			}
-		}
+	if err := checkSyso(dir); err != nil {
+		return err
 	}
-
+	gpgKey, err := checkGPGKey()
+	if err != nil {
+		return err
+	}
 	if err := checkDevServer(dir, cfg); err != nil {
 		return err
 	}
@@ -113,27 +113,32 @@ func build(dir, only string, skipAssets bool, stdout, stderr io.Writer) error {
 	if err := os.MkdirAll(output, 0o755); err != nil {
 		return err
 	}
-	var built []string
-	for _, p := range platforms {
-		if !slices.Contains(p.targets, binaryTargets[p.name]) {
-			continue
-		}
-		for _, arch := range p.arch {
-			name := binaryName(cfg, p, arch)
-			say(stdout, "build   %s\n", filepath.ToSlash(filepath.Join(cfg.Output, name)))
-			cmd := goBuild(dir, cfg, p, arch, filepath.Join(output, name))
-			cmd.Stdout, cmd.Stderr = stdout, stderr
-			if err := runCommand(cmd); err != nil {
-				return fmt.Errorf("go build for %s/%s: %w", p.name, arch, err)
-			}
-			built = append(built, name)
-		}
+	icon, err := icons.Load(filepath.Join(dir, filepath.FromSlash(cfg.Icon)))
+	if err != nil {
+		return err
 	}
-	if len(built) == 0 {
-		return errors.New("no target to build: add a binary target to a platform in " + config.File)
+	mtime, warning := sourceTime(dir)
+	if warning != "" {
+		say(stderr, "warning: %s\n", warning)
 	}
+	staging, err := os.MkdirTemp("", "laravel-pack-build-")
+	if err != nil {
+		return err
+	}
+	defer func() { _ = os.RemoveAll(staging) }()
 
-	if err := writeSums(output, built); err != nil {
+	pk := &packer{
+		dir: dir, output: output, cfg: cfg, icon: icon, mtime: mtime,
+		staging: staging, gpgKey: gpgKey, stdout: stdout, stderr: stderr,
+	}
+	for _, p := range platforms {
+		for _, arch := range p.arch {
+			if err := pk.makeTargets(p, arch); err != nil {
+				return err
+			}
+		}
+	}
+	if err := writeSums(output, pk.made); err != nil {
 		return err
 	}
 	say(stdout, "write   %s\n", filepath.ToSlash(filepath.Join(cfg.Output, "SHA256SUMS")))
