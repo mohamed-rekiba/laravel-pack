@@ -34,7 +34,7 @@ The CLI finds the language from the root of the app: `go.mod` for Go, and else `
    - changes `src/main.rs`, as the next section shows;
    - adds the output folder and `src/laravelpack_gen.rs` to `.gitignore`.
 
-   A CLI built from source has no release of the crate to add. Then `init` lists the dependency under "Left to do". Add a local copy with `cargo add --path <your copy>/rust --optional`.
+   A CLI built from source has no release of the crate to add. Then `init` lists the dependency under "Left to do". Add a local copy with `cargo add --path <your copy>/rust --optional`. See [Try a change in an app](../CONTRIBUTING.md#a-rust-app).
 
 3. Check and build:
 
@@ -83,6 +83,8 @@ It does the steps of [Architecture: what `pack.Run` does](architecture.md#what-p
 5. When the process has arguments, such as `migrate`, it runs them as a console command, as `run()` does.
 6. In embed mode, it runs the server, as `main` did before.
 7. In desktop mode, it adds the launch secret as the first global middleware, and serves the app on a free port of `127.0.0.1`. It opens the window at once, with wry and tao, and loads the open path of the launch secret when `/up` answers. When `/up` does not answer in 60 seconds, the process ends with an error. When the end user closes the window, the process ends.
+
+On Linux, when the end user starts the app while it is open, the second copy ends at once, and the open window asks for focus. GTK sends the start of the second copy to the first one over D-Bus. The compositor can refuse the focus.
 
 laravel-rust answers `/up` before its middleware runs, so `/up` answers without the launch secret. It returns no data of the app.
 
@@ -137,7 +139,9 @@ The Windows and macOS builds of a Rust app are not tested yet: the CLI was run o
 
 ### Linux on Wayland
 
-On one test computer, KDE Plasma on Fedora, screenshots of the window on native Wayland showed it empty, for the app and for wry's own example. The webview did load the page. Under XWayland, with `GDK_BACKEND=x11`, the screenshots showed the app. The screenshot tool may not capture a native Wayland webview, so this is not confirmed. Other Wayland desktops are not tested.
+On KDE Plasma on Fedora, the window shows the app on native Wayland. With no `DISPLAY` and no `GDK_BACKEND`, so that GTK can use only Wayland, the app starts, `/up` answers, and a request without the launch secret gets 403. Other Wayland desktops are not tested.
+
+The compositor takes the icon of a window from the desktop entry whose file name matches the Wayland app ID of the window. GTK3 sends the program name as the app ID, and the program name is the file name of the binary by default. So before GTK starts, the runtime library sets the program name to the identifier, and the window sends `<identifier>` to match `<identifier>.desktop`.
 
 ## Versions
 
