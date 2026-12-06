@@ -20,8 +20,8 @@ func TestSchemaVersionReadsTheReleaseOfAURL(t *testing.T) {
 	for url, want := range map[string]string{
 		SchemaURL("v0.2.0"): "v0.2.0",
 		latestSchema:        "",
-		"https://example.com/laravel-pack.schema.json":                                                   "",
-		"https://raw.githubusercontent.com/mohamed-rekiba/laravel-pack-go/main/laravel-pack.schema.json": "",
+		"https://example.com/laravel-pack.schema.json":                                                "",
+		"https://raw.githubusercontent.com/mohamed-rekiba/laravel-pack/main/laravel-pack.schema.json": "",
 	} {
 		if got := SchemaVersion(url); got != want {
 			t.Errorf("SchemaVersion(%q) = %q, want %q", url, got, want)

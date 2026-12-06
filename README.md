@@ -1,15 +1,15 @@
-# laravel-pack-go
+# laravel-pack
 
-laravel-pack-go builds a Laravel for Go app into one binary with its frontend inside, or into a desktop app with a native window, and packs it for Linux, Windows, and macOS from one config file.
+laravel-pack builds a Laravel for Go app into one binary with its frontend inside, or into a desktop app with a native window, and packs it for Linux, Windows, and macOS from one config file.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/how-it-builds-dark.svg">
-  <img alt="How laravel-pack-go builds your app" src="docs/diagrams/how-it-builds.svg">
+  <img alt="How laravel-pack builds your app" src="docs/diagrams/how-it-builds.svg">
 </picture>
 
 ## Why it exists
 
-A Laravel for Go app reads `public/` from disk and needs a server to run. To ship it to an end user, a developer has to copy the built frontend next to the binary, write build flags for each platform, make an icon in three formats, and build each OS package by hand. laravel-pack-go does all of that from one file, `laravel-pack.json`.
+A Laravel for Go app reads `public/` from disk and needs a server to run. To ship it to an end user, a developer has to copy the built frontend next to the binary, write build flags for each platform, make an icon in three formats, and build each OS package by hand. laravel-pack does all of that from one file, `laravel-pack.json`.
 
 What you get:
 
@@ -23,7 +23,7 @@ What you get:
 1. Add the CLI to your app. This also adds the runtime library:
 
    ```sh
-   go get -tool github.com/mohamed-rekiba/laravel-pack-go/cmd/laravel-pack
+   go get -tool github.com/mohamed-rekiba/laravel-pack/cmd/laravel-pack
    ```
 
 2. Set up the app:
@@ -46,7 +46,7 @@ What you get:
 
    ```json
    {
-     "$schema": "https://github.com/mohamed-rekiba/laravel-pack-go/releases/latest/download/laravel-pack.schema.json",
+     "$schema": "https://github.com/mohamed-rekiba/laravel-pack/releases/latest/download/laravel-pack.schema.json",
      "name": "Notes",
      "slug": "notes",
      "version": "1.0.0",
@@ -72,7 +72,7 @@ What you get:
 
 ## When to use it
 
-Use laravel-pack-go when:
+Use laravel-pack when:
 
 - you ship a Laravel for Go app to people who install software, not to a server you run;
 - you want one file to deploy, without a `public/` folder next to it;
@@ -81,8 +81,8 @@ Use laravel-pack-go when:
 Do not use it when:
 
 - the app runs only in your own containers. The `Dockerfile` of a Laravel for Go app already does that;
-- the app needs a mobile build. laravel-pack-go does not build for Android or iOS, because those platforms cannot run the app's server;
-- you need a Windows installer or a macOS disk image. laravel-pack-go builds no `.msi` or `.dmg`.
+- the app needs a mobile build. laravel-pack does not build for Android or iOS, because those platforms cannot run the app's server;
+- you need a Windows installer or a macOS disk image. laravel-pack builds no `.msi` or `.dmg`.
 
 What it costs:
 
@@ -95,6 +95,7 @@ What it costs:
 - [Configuration](docs/configuration.md): every field of `laravel-pack.json`.
 - [Targets](docs/targets.md): each target, and what it needs.
 - [Securing an app](docs/securing-an-app.md): what the binary shows, where secrets go, and how to sign a release.
+- [Upgrading](docs/upgrading.md): the changes an app needs for each release that breaks it.
 - Decisions, one record each:
   [the generated file](docs/adr/0001-a-generated-file-joins-the-app.md),
   [Wails for the window](docs/adr/0002-wails-for-the-window.md),

@@ -7,10 +7,10 @@ import (
 )
 
 const (
-	// Module is the module path of laravel-pack-go.
-	Module = "github.com/mohamed-rekiba/laravel-pack-go"
+	// Module is the module path of laravel-pack.
+	Module = "github.com/mohamed-rekiba/laravel-pack"
 
-	releases     = "https://github.com/mohamed-rekiba/laravel-pack-go/releases/"
+	releases     = "https://github.com/mohamed-rekiba/laravel-pack/releases/"
 	schemaFile   = "/laravel-pack.schema.json"
 	latestSchema = releases + "latest/download" + schemaFile
 )
@@ -48,7 +48,7 @@ func IsRelease(version string) bool {
 	return releasePattern.MatchString(version)
 }
 
-// ModuleVersion returns the version of laravel-pack-go that the running
+// ModuleVersion returns the version of laravel-pack that the running
 // binary was built from: the main module under go run or go install, or a
 // dependency under go tool. It is "" for a build from source.
 func ModuleVersion() string {

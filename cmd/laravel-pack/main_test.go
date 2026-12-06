@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mohamed-rekiba/laravel-pack-go/internal/config"
+	"github.com/mohamed-rekiba/laravel-pack/internal/config"
 )
 
 // setVersion makes the CLI report version for one test.
@@ -267,6 +267,8 @@ func TestSchemaWarnings(t *testing.T) {
 		{"the latest release", config.SchemaURL(""), "v0.2.0", false},
 		{"a build from source", config.SchemaURL("v0.1.0"), "", false},
 		{"another URL", "https://example.com/schema.json", "v0.2.0", false},
+		{"the old repository", "https://github.com/mohamed-rekiba/laravel-pack-go/releases/download/v0.2.0/laravel-pack.schema.json", "v0.3.0", true},
+		{"the old repository, from source", "https://github.com/mohamed-rekiba/laravel-pack-go/releases/latest/download/laravel-pack.schema.json", "", true},
 	} {
 		if got := len(schemaWarnings(tt.schema, tt.cli)) > 0; got != tt.warns {
 			t.Errorf("%s: warns = %v, want %v", tt.name, got, tt.warns)
@@ -321,5 +323,69 @@ func TestSlugOf(t *testing.T) {
 		if got := slugOf(folder); got != want {
 			t.Errorf("slugOf(%q) = %q, want %q", folder, got, want)
 		}
+	}
+}
+
+// oldMainSource is the main.go of an app that uses laravel-pack before 0.3.0,
+// when the module path was github.com/mohamed-rekiba/laravel-pack-go.
+const oldMainSource = `package main
+
+import (
+	pack "github.com/mohamed-rekiba/laravel-pack-go"
+
+	"app/bootstrap"
+)
+
+func main() {
+	pack.Run(bootstrap.Options())
+}
+`
+
+func TestInitMovesMainToTheNewModulePath(t *testing.T) {
+	dir := newApp(t, "notes", 512, 512)
+	if err := os.WriteFile(filepath.Join(dir, "main.go"), []byte(oldMainSource), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	code, stdout, stderr := runCLI(t, dir, "init")
+	if code != 0 {
+		t.Fatalf("init exit = %d\nstdout: %s\nstderr: %s", code, stdout, stderr)
+	}
+
+	src, err := os.ReadFile(filepath.Join(dir, "main.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(src), `pack "github.com/mohamed-rekiba/laravel-pack"`+"\n") || strings.Contains(string(src), "laravel-pack-go") {
+		t.Errorf("main.go = %s, want the import of github.com/mohamed-rekiba/laravel-pack", src)
+	}
+	if !strings.Contains(stdout, "change  main.go: it imports github.com/mohamed-rekiba/laravel-pack") {
+		t.Errorf("stdout = %s, want the change of main.go named", stdout)
+	}
+}
+
+func TestInitMovesMainOffBothTheOldPathAndLaravelRun(t *testing.T) {
+	dir := newApp(t, "notes", 512, 512)
+	src := strings.Replace(mainSource, "\t\"app/bootstrap\"\n", "\t\"app/bootstrap\"\n\t_ \"github.com/mohamed-rekiba/laravel-pack-go/desktop\"\n", 1)
+	if err := os.WriteFile(filepath.Join(dir, "main.go"), []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	code, stdout, stderr := runCLI(t, dir, "init")
+	if code != 0 {
+		t.Fatalf("init exit = %d\nstdout: %s\nstderr: %s", code, stdout, stderr)
+	}
+
+	got, err := os.ReadFile(filepath.Join(dir, "main.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`"github.com/mohamed-rekiba/laravel-pack/desktop"`, `pack "github.com/mohamed-rekiba/laravel-pack"`, "pack.Run(bootstrap.Options())"} {
+		if !strings.Contains(string(got), want) {
+			t.Errorf("main.go = %s, want %s", got, want)
+		}
+	}
+	if !strings.Contains(stdout, "change  main.go: it imports github.com/mohamed-rekiba/laravel-pack, and it calls pack.Run in place of laravel.Run") {
+		t.Errorf("stdout = %s, want both changes of main.go named", stdout)
 	}
 }

@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mohamed-rekiba/laravel-pack-go/internal/generate"
+	"github.com/mohamed-rekiba/laravel-pack/internal/generate"
 )
 
 // fakeCommands replaces runCommand for one test. go build writes its -o file,
@@ -78,7 +78,7 @@ func buildApp(t *testing.T, fields string) string {
 	if err := os.WriteFile(filepath.Join(dir, "main.go"), src, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	config := `{"$schema": "https://github.com/mohamed-rekiba/laravel-pack-go/releases/latest/download/laravel-pack.schema.json",
+	config := `{"$schema": "https://github.com/mohamed-rekiba/laravel-pack/releases/latest/download/laravel-pack.schema.json",
 		"name": "Notes", "slug": "notes", "version": "1.2.0", "identifier": "com.example.notes",
 		"icon": "resources/images/app-icon.png"` + fields + `}`
 	if err := os.WriteFile(filepath.Join(dir, "laravel-pack.json"), []byte(config), 0o644); err != nil {
@@ -300,5 +300,23 @@ func TestBuildStopsBeforeItBuildsAnything(t *testing.T) {
 				t.Errorf("%d commands ran, want none", len(*ran))
 			}
 		})
+	}
+}
+
+func TestBuildSendsAnAppOnTheOldModulePathToInit(t *testing.T) {
+	ran := fakeCommands(t)
+	setHost(t, "linux", "amd64")
+	dir := buildApp(t, "")
+	if err := os.WriteFile(filepath.Join(dir, "main.go"), []byte(oldMainSource), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	code, _, stderr := runCLI(t, dir, "build")
+	want := "main.go imports github.com/mohamed-rekiba/laravel-pack-go, the module path before 0.3.0: run go tool laravel-pack init"
+	if code != 1 || !strings.Contains(stderr, want) {
+		t.Errorf("build = %d, stderr = %q, want 1 and %q", code, stderr, want)
+	}
+	if len(*ran) > 0 {
+		t.Errorf("%d commands ran, want none", len(*ran))
 	}
 }

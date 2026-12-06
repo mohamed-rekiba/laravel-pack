@@ -5,7 +5,7 @@ import (
 	"io/fs"
 	"path/filepath"
 
-	"github.com/mohamed-rekiba/laravel-pack-go/internal/files"
+	"github.com/mohamed-rekiba/laravel-pack/internal/files"
 )
 
 const manifest = "build/manifest.json"

@@ -13,7 +13,7 @@ import (
 
 	"go.laravel.com/config"
 
-	"github.com/mohamed-rekiba/laravel-pack-go/internal/files"
+	"github.com/mohamed-rekiba/laravel-pack/internal/files"
 )
 
 // FreePort returns a TCP port on 127.0.0.1 that no program listens on.

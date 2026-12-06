@@ -9,11 +9,19 @@ import (
 	"go/token"
 	"slices"
 	"strconv"
+	"strings"
 
-	"github.com/mohamed-rekiba/laravel-pack-go/internal/config"
+	"github.com/mohamed-rekiba/laravel-pack/internal/config"
 )
 
 const laravelModule = "go.laravel.com"
+
+// oldModule is the module path before 0.3.0. Its repository URL is the same
+// path, so a $schema URL of a release before 0.3.0 starts with it too.
+const (
+	oldModule      = "github.com/mohamed-rekiba/laravel-pack-go"
+	oldModuleUntil = "0.3.0"
+)
 
 // errRunsPack means that main.go already calls pack.Run.
 var errRunsPack = errors.New("main.go already calls pack.Run")
@@ -78,6 +86,32 @@ func useRuntime(src []byte) ([]byte, error) {
 		out = slices.Concat(out[:e.start], []byte(e.text), out[e.end:])
 	}
 	return format.Source(out)
+}
+
+// replaceOldModule changes each import of oldModule, and of its packages, to
+// config.Module. It reports whether it changed one.
+func replaceOldModule(src []byte) ([]byte, bool, error) {
+	files := token.NewFileSet()
+	file, err := parser.ParseFile(files, "main.go", src, parser.ImportsOnly|parser.ParseComments)
+	if err != nil {
+		return nil, false, err
+	}
+	out := slices.Clone(src)
+	moved := false
+	for _, spec := range slices.Backward(file.Imports) {
+		path, err := strconv.Unquote(spec.Path.Value)
+		if err != nil {
+			return nil, false, err
+		}
+		rest, ok := strings.CutPrefix(path, oldModule)
+		if !ok || (rest != "" && !strings.HasPrefix(rest, "/")) {
+			continue
+		}
+		start, end := files.Position(spec.Path.Pos()).Offset, files.Position(spec.Path.End()).Offset
+		out = slices.Concat(out[:start], []byte(strconv.Quote(config.Module+rest)), out[end:])
+		moved = true
+	}
+	return out, moved, nil
 }
 
 // importOf returns the import of path and the name the file uses for it, or

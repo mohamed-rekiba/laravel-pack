@@ -19,7 +19,7 @@ import (
 
 	laravel "go.laravel.com"
 
-	"github.com/mohamed-rekiba/laravel-pack-go/internal/config"
+	"github.com/mohamed-rekiba/laravel-pack/internal/config"
 )
 
 // App is what the window of desktop mode needs to run the app.

@@ -16,8 +16,8 @@ import (
 	laravel "go.laravel.com"
 	"go.laravel.com/console"
 
-	pack "github.com/mohamed-rekiba/laravel-pack-go"
-	"github.com/mohamed-rekiba/laravel-pack-go/internal/native"
+	pack "github.com/mohamed-rekiba/laravel-pack"
+	"github.com/mohamed-rekiba/laravel-pack/internal/native"
 )
 
 // Enable makes pack.Run open a window when the app starts with no arguments.

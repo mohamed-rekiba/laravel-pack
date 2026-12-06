@@ -1,4 +1,4 @@
-module github.com/mohamed-rekiba/laravel-pack-go
+module github.com/mohamed-rekiba/laravel-pack
 
 go 1.27
 

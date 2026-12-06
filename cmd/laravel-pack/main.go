@@ -1,8 +1,8 @@
-// Command laravel-pack builds a Laravel for Go app with laravel-pack-go.
+// Command laravel-pack builds a Laravel for Go app with laravel-pack.
 //
 // Install it as a tool of the app, and run it from the root of the app:
 //
-//	go get -tool github.com/mohamed-rekiba/laravel-pack-go/cmd/laravel-pack
+//	go get -tool github.com/mohamed-rekiba/laravel-pack/cmd/laravel-pack
 //	go tool laravel-pack init
 package main
 
@@ -11,7 +11,7 @@ import (
 	"io"
 	"os"
 
-	"github.com/mohamed-rekiba/laravel-pack-go/internal/config"
+	"github.com/mohamed-rekiba/laravel-pack/internal/config"
 )
 
 // moduleVersion is a variable so that tests can set the version of the CLI.

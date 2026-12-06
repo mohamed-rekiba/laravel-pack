@@ -24,18 +24,18 @@ It runs gofmt, `go vet` for Linux, Windows, and macOS, golangci-lint, and the te
 
 ## Try a change in an app
 
-Point the app at your copy of laravel-pack-go with a `replace` line, then run the CLI from the root of the app:
+Point the app at your copy of laravel-pack with a `replace` line, then run the CLI from the root of the app:
 
 ```sh
-go get -tool github.com/mohamed-rekiba/laravel-pack-go/cmd/laravel-pack
-go mod edit -replace=github.com/mohamed-rekiba/laravel-pack-go=../laravel-pack-go
+go get -tool github.com/mohamed-rekiba/laravel-pack/cmd/laravel-pack
+go mod edit -replace=github.com/mohamed-rekiba/laravel-pack=../laravel-pack
 go tool laravel-pack build
 ```
 
 The path is the folder of your copy, relative to the app. Do not commit the `replace` line: the build fails on any computer that does not have that folder. Remove it with:
 
 ```sh
-go mod edit -dropreplace=github.com/mohamed-rekiba/laravel-pack-go
+go mod edit -dropreplace=github.com/mohamed-rekiba/laravel-pack
 ```
 
 ## Change the config

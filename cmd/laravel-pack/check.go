@@ -8,8 +8,9 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 
-	"github.com/mohamed-rekiba/laravel-pack-go/internal/config"
+	"github.com/mohamed-rekiba/laravel-pack/internal/config"
 )
 
 // minIconSize is the smallest width of the app icon, in pixels.
@@ -76,6 +77,9 @@ func schemaWarnings(schema, cliVersion string) []string {
 	want := config.SchemaURL(cliVersion)
 	if schema == "" {
 		return []string{fmt.Sprintf("$schema is not set: set it to %s", want)}
+	}
+	if strings.HasPrefix(schema, "https://"+oldModule+"/") {
+		return []string{fmt.Sprintf("$schema points at %s, the module path before %s: set it to %s", oldModule, oldModuleUntil, want)}
 	}
 	pinned := config.SchemaVersion(schema)
 	if pinned == "" || !config.IsRelease(cliVersion) || pinned == cliVersion {

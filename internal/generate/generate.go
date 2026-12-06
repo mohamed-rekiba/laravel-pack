@@ -9,7 +9,7 @@ import (
 	"strings"
 	"text/template"
 
-	"github.com/mohamed-rekiba/laravel-pack-go/internal/config"
+	"github.com/mohamed-rekiba/laravel-pack/internal/config"
 )
 
 // File is the name of the generated file, in the root of the app.
@@ -24,9 +24,9 @@ package main
 import (
 	"embed"
 
-	pack "github.com/mohamed-rekiba/laravel-pack-go"
+	pack "github.com/mohamed-rekiba/laravel-pack"
 {{- if .Desktop}}
-	"github.com/mohamed-rekiba/laravel-pack-go/desktop"
+	"github.com/mohamed-rekiba/laravel-pack/desktop"
 {{- end}}
 )
 
