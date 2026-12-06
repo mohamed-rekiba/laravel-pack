@@ -58,3 +58,46 @@ func TestParseRejectsAnUnknownField(t *testing.T) {
 		t.Errorf("err = %v, want one that names colour", err)
 	}
 }
+
+func TestParseRefusesSecretsInEnvDefaults(t *testing.T) {
+	for _, env := range []string{
+		`{"APP_KEY": "base64:abc"}`,
+		`{"MAIL_PASSWORD": "x"}`,
+		`{"STRIPE_SECRET": "x"}`,
+		`{"GITHUB_TOKEN": "x"}`,
+		`{"DATABASE_URL": "postgres://app:secret@db/app"}`,
+		`{"lower_case": "x"}`,
+	} {
+		_, err := Parse([]byte(`{"name": "Notes", "slug": "notes", "version": "1.0.0",
+			"identifier": "com.example.notes", "icon": "icon.png", "env": ` + env + `}`))
+		if err == nil || !strings.Contains(err.Error(), "env.") {
+			t.Errorf("env %s: err = %v, want an env error", env, err)
+		}
+	}
+}
+
+func TestParseAcceptsEnvDefaultsThatAreNotSecret(t *testing.T) {
+	c, err := Parse([]byte(`{"name": "Notes", "slug": "notes", "version": "1.0.0",
+		"identifier": "com.example.notes", "icon": "icon.png",
+		"env": {"APP_ENV": "production", "DATABASE_URL": "sqlite://storage/app.db", "REDIS_URL": "redis://app@cache:6379"}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Env["APP_ENV"] != "production" {
+		t.Errorf("Env = %v, want APP_ENV=production", c.Env)
+	}
+}
+
+func TestParseChecksSignCommands(t *testing.T) {
+	for _, platform := range []string{
+		`"windows": {"sign": []}`,
+		`"windows": {"sign": ["", "{file}"]}`,
+		`"macos": {"sign": ["scripts/sign.sh"]}`,
+	} {
+		_, err := Parse([]byte(`{"name": "Notes", "slug": "notes", "version": "1.0.0",
+			"identifier": "com.example.notes", "icon": "icon.png", ` + platform + `}`))
+		if err == nil || !strings.Contains(err.Error(), ".sign") {
+			t.Errorf("%s: err = %v, want a sign error", platform, err)
+		}
+	}
+}

@@ -5,7 +5,13 @@
   "description": "The config of laravel-pack: what to build from a Laravel for Go app, and for which platforms.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["name", "slug", "version", "identifier", "icon"],
+  "required": [
+    "name",
+    "slug",
+    "version",
+    "identifier",
+    "icon"
+  ],
   "properties": {
     "$schema": {
       "type": "string",
@@ -54,7 +60,10 @@
       "description": "The path of the app icon: a square PNG, at least 512 by 512 pixels."
     },
     "mode": {
-      "enum": ["embed", "desktop"],
+      "enum": [
+        "embed",
+        "desktop"
+      ],
       "default": "embed",
       "description": "embed: one server binary with public/ inside. desktop: the same, plus a window."
     },
@@ -64,8 +73,14 @@
       "properties": {
         "command": {
           "type": "array",
-          "items": { "type": "string" },
-          "default": ["npm", "run", "build"],
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "npm",
+            "run",
+            "build"
+          ],
           "description": "The command that builds the frontend, before go build. Set [] to skip it."
         },
         "dir": {
@@ -80,6 +95,29 @@
       "default": "dist",
       "description": "The output folder."
     },
+    "env": {
+      "type": "object",
+      "description": "Env defaults: settings that are not secret. The binary embeds them, so anyone can read them. The process environment and .env in the data directory win over them.",
+      "propertyNames": {
+        "pattern": "^[A-Z_][A-Z0-9_]*$",
+        "not": {
+          "anyOf": [
+            {
+              "const": "APP_KEY"
+            },
+            {
+              "pattern": "(_KEY|_SECRET|_PASSWORD|_PASS|_TOKEN)$"
+            }
+          ]
+        }
+      },
+      "additionalProperties": {
+        "type": "string",
+        "not": {
+          "pattern": "^[A-Za-z][A-Za-z0-9+.-]*://[^/@:]*:[^/@]*@"
+        }
+      }
+    },
     "window": {
       "type": "object",
       "additionalProperties": false,
@@ -89,11 +127,32 @@
           "type": "string",
           "description": "The title of the window. The default is name."
         },
-        "width": { "type": "integer", "minimum": 0, "default": 1280 },
-        "height": { "type": "integer", "minimum": 0, "default": 800 },
-        "minWidth": { "type": "integer", "minimum": 0, "default": 0, "description": "0 means no limit." },
-        "minHeight": { "type": "integer", "minimum": 0, "default": 0, "description": "0 means no limit." },
-        "resizable": { "type": "boolean", "default": true }
+        "width": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 1280
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 800
+        },
+        "minWidth": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 0,
+          "description": "0 means no limit."
+        },
+        "minHeight": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 0,
+          "description": "0 means no limit."
+        },
+        "resizable": {
+          "type": "boolean",
+          "default": true
+        }
       }
     },
     "linux": {
@@ -103,14 +162,32 @@
         "targets": {
           "type": "array",
           "uniqueItems": true,
-          "items": { "enum": ["binary", "tar.gz", "deb", "rpm"] },
-          "default": ["binary"]
+          "items": {
+            "enum": [
+              "binary",
+              "tar.gz",
+              "deb",
+              "rpm"
+            ]
+          },
+          "default": [
+            "binary"
+          ]
         },
-        "arch": { "$ref": "#/$defs/arch", "default": ["amd64"] },
+        "arch": {
+          "$ref": "#/$defs/arch",
+          "default": [
+            "amd64"
+          ]
+        },
         "categories": {
           "type": "array",
-          "items": { "type": "string" },
-          "default": ["Utility"],
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "Utility"
+          ],
           "description": "The menu categories of the desktop entry, from the freedesktop.org list."
         },
         "depends": {
@@ -118,8 +195,18 @@
           "additionalProperties": false,
           "description": "Extra packages the OS packages depend on.",
           "properties": {
-            "deb": { "type": "array", "items": { "type": "string" } },
-            "rpm": { "type": "array", "items": { "type": "string" } }
+            "deb": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "rpm": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
           }
         }
       }
@@ -131,10 +218,26 @@
         "targets": {
           "type": "array",
           "uniqueItems": true,
-          "items": { "enum": ["exe", "zip"] },
-          "default": ["exe"]
+          "items": {
+            "enum": [
+              "exe",
+              "zip"
+            ]
+          },
+          "default": [
+            "exe"
+          ]
         },
-        "arch": { "$ref": "#/$defs/arch", "default": ["amd64"] }
+        "arch": {
+          "$ref": "#/$defs/arch",
+          "default": [
+            "amd64"
+          ]
+        },
+        "sign": {
+          "$ref": "#/$defs/sign",
+          "description": "The sign command for each .exe. {file} is the path of the file."
+        }
       }
     },
     "macos": {
@@ -144,15 +247,30 @@
         "targets": {
           "type": "array",
           "uniqueItems": true,
-          "items": { "enum": ["binary", "app", "zip"] },
+          "items": {
+            "enum": [
+              "binary",
+              "app",
+              "zip"
+            ]
+          },
           "description": "app needs desktop mode. The default is [\"app\"] in desktop mode and [\"binary\"] in embed mode."
         },
-        "arch": { "$ref": "#/$defs/arch", "default": ["arm64"] },
+        "arch": {
+          "$ref": "#/$defs/arch",
+          "default": [
+            "arm64"
+          ]
+        },
         "minimumSystemVersion": {
           "type": "string",
           "pattern": "^\\d+(\\.\\d+){0,2}$",
           "default": "11.0",
           "description": "The oldest macOS that runs the app."
+        },
+        "sign": {
+          "$ref": "#/$defs/sign",
+          "description": "The sign command for each app bundle. {file} is the path of the bundle."
         }
       }
     }
@@ -160,34 +278,92 @@
   "allOf": [
     {
       "if": {
-        "required": ["linux"],
+        "required": [
+          "linux"
+        ],
         "properties": {
           "linux": {
-            "required": ["targets"],
-            "properties": { "targets": { "contains": { "enum": ["deb", "rpm"] } } }
+            "required": [
+              "targets"
+            ],
+            "properties": {
+              "targets": {
+                "contains": {
+                  "enum": [
+                    "deb",
+                    "rpm"
+                  ]
+                }
+              }
+            }
           }
         }
       },
-      "then": { "required": ["publisher"] }
+      "then": {
+        "required": [
+          "publisher"
+        ]
+      }
     },
     {
       "if": {
-        "required": ["macos"],
+        "required": [
+          "macos"
+        ],
         "properties": {
           "macos": {
-            "required": ["targets"],
-            "properties": { "targets": { "contains": { "const": "app" } } }
+            "required": [
+              "targets"
+            ],
+            "properties": {
+              "targets": {
+                "contains": {
+                  "const": "app"
+                }
+              }
+            }
           }
         }
       },
-      "then": { "required": ["mode"], "properties": { "mode": { "const": "desktop" } } }
+      "then": {
+        "required": [
+          "mode"
+        ],
+        "properties": {
+          "mode": {
+            "const": "desktop"
+          }
+        }
+      }
     }
   ],
   "$defs": {
     "arch": {
       "type": "array",
       "uniqueItems": true,
-      "items": { "enum": ["amd64", "arm64"] }
+      "items": {
+        "enum": [
+          "amd64",
+          "arm64"
+        ]
+      }
+    },
+    "sign": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      },
+      "prefixItems": [
+        {
+          "type": "string",
+          "minLength": 1
+        }
+      ],
+      "contains": {
+        "type": "string",
+        "pattern": "\\{file\\}"
+      }
     }
   }
 }

@@ -15,6 +15,10 @@
     "dir": "public"
   },
   "output": "dist",
+  "env": {
+    "APP_ENV": "production",
+    "LOG_LEVEL": "info"
+  },
   "window": {
     "title": "Notes",
     "width": 1280,
@@ -30,11 +34,13 @@
   },
   "windows": {
     "targets": ["exe", "zip"],
-    "arch": ["amd64"]
+    "arch": ["amd64"],
+    "sign": ["scripts/sign-windows.sh", "{file}"]
   },
   "macos": {
     "targets": ["app", "zip"],
     "arch": ["arm64", "amd64"],
-    "minimumSystemVersion": "11.0"
+    "minimumSystemVersion": "11.0",
+    "sign": ["scripts/sign-macos.sh", "{file}"]
   }
 }
