@@ -3,16 +3,16 @@
 One word for each thing. Use the term in bold. Do not use the words after
 _Avoid_ for the same thing.
 
-**laravel-pack-go**
+**laravel-pack**
 The project: the runtime library and the CLI together.
 _Avoid_: the packager, the toolkit
 
 **App**
-The Laravel for Go application that laravel-pack-go builds.
+The Laravel for Go application that laravel-pack builds.
 _Avoid_: webapp, website
 
 **Developer**
-The person who builds the app with laravel-pack-go.
+The person who builds the app with laravel-pack.
 _Avoid_: author
 
 **End user**
@@ -58,7 +58,7 @@ The web engine of the operating system that draws the app inside the window: Web
 _Avoid_: browser engine
 
 **Platform**
-An operating system that laravel-pack-go builds for: Linux, Windows, or macOS.
+An operating system that laravel-pack builds for: Linux, Windows, or macOS.
 _Avoid_: target OS
 
 **Target**

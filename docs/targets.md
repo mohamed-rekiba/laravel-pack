@@ -61,4 +61,4 @@ See [decision 0007](adr/0007-harden-and-sign-each-build.md).
 
 ## Not supported
 
-laravel-pack-go does not build these targets: a Windows installer (`.msi`, or one made with NSIS), a macOS disk image (`.dmg`), an AppImage, a Flatpak, a Snap, an Android app, or an iOS app. It signs a target only as [Securing an app](securing-an-app.md#signing) says.
+laravel-pack does not build these targets: a Windows installer (`.msi`, or one made with NSIS), a macOS disk image (`.dmg`), an AppImage, a Flatpak, a Snap, an Android app, or an iOS app. It signs a target only as [Securing an app](securing-an-app.md#signing) says.

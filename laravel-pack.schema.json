@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "laravel-pack.json",
-  "description": "The config of laravel-pack-go: what to build from a Laravel for Go app, and for which platforms.",
+  "description": "The config of laravel-pack: what to build from a Laravel for Go app, and for which platforms.",
   "type": "object",
   "additionalProperties": false,
   "required": [

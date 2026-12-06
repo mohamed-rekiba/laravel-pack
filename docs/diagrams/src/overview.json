@@ -1,17 +1,17 @@
 {
  "type": "c4",
  "level": "container",
- "title": "laravel-pack-go",
+ "title": "laravel-pack",
  "desc": "The developer writes the config in the app and runs the CLI. The CLI reads the config, writes the generated file into the app, compiles the app with the runtime library, and writes each target to the output folder. The end user installs a target.",
  "packets": true,
  "names": {
   "you": "Person",
-  "server": "laravel-pack-go"
+  "server": "laravel-pack"
  },
  "boundaries": [
   {
    "id": "pack",
-   "name": "laravel-pack-go",
+   "name": "laravel-pack",
    "type": "Software System"
   }
  ],

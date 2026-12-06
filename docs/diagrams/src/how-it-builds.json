@@ -1,6 +1,6 @@
 {
  "type": "scene",
- "title": "How laravel-pack-go builds your app",
+ "title": "How laravel-pack builds your app",
  "desc": "An isometric scene. On the developer's computer, the developer runs laravel-pack build. The CLI reads the config, writes the generated file into the app, and runs go build. A compile error sends the build back to the developer; a build that compiles goes on. The CLI builds the targets of each platform: Linux, Windows, and macOS, and writes them to the output folder. The end user installs a target on their computer. A dot shows one build travelling: go build fails once, then the build passes.",
  "size": [
   1300,
@@ -13,7 +13,7 @@
  "scale": 0.66,
  "grid": 560,
  "caption": [
-  "How laravel-pack-go builds your app",
+  "How laravel-pack builds your app",
   "one config in, a native app for each platform out"
  ],
  "packets": true,

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mohamed-rekiba/laravel-pack-go/internal/config"
+	"github.com/mohamed-rekiba/laravel-pack/internal/config"
 )
 
 func parse(t *testing.T, raw string) config.Config {
@@ -46,7 +46,7 @@ func TestSourceInDesktopModeEnablesTheWindow(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for _, want := range []string{`"github.com/mohamed-rekiba/laravel-pack-go/desktop"`, "desktop.Enable()", `//go:embed all:web laravel-pack.json "art/my icon.png"`} {
+	for _, want := range []string{`"github.com/mohamed-rekiba/laravel-pack/desktop"`, "desktop.Enable()", `//go:embed all:web laravel-pack.json "art/my icon.png"`} {
 		if !strings.Contains(string(src), want) {
 			t.Errorf("source = %s, want %s", src, want)
 		}

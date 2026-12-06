@@ -1,10 +1,10 @@
 # Architecture
 
-laravel-pack-go has two parts: the CLI, which runs on the developer's computer, and the runtime library, which runs inside the built app. The CLI joins them through the generated file.
+laravel-pack has two parts: the CLI, which runs on the developer's computer, and the runtime library, which runs inside the built app. The CLI joins them through the generated file.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="diagrams/overview-dark.svg">
-  <img alt="Container diagram for laravel-pack-go" src="diagrams/overview.svg">
+  <img alt="Container diagram for laravel-pack" src="diagrams/overview.svg">
 </picture>
 
 ## The parts
@@ -15,7 +15,7 @@ laravel-pack-go has two parts: the CLI, which runs on the developer's computer, 
 | Runtime library | End user's computer, inside the app | Writes the embedded assets to the data directory, starts the app's server, and in desktop mode opens the window. |
 | Generated file | Compiled into the app | Embeds `public/`, the app icon, and the config, and hands them to the runtime library. |
 
-The module is `github.com/mohamed-rekiba/laravel-pack-go`. It holds these Go packages:
+The module is `github.com/mohamed-rekiba/laravel-pack`. It holds these Go packages:
 
 | Package | Holds |
 |---|---|
@@ -26,7 +26,7 @@ The module is `github.com/mohamed-rekiba/laravel-pack-go`. It holds these Go pac
 
 ## The generated file
 
-The CLI writes `laravelpack_gen.go` into the root of the app before each build, and builds with the tag `laravelpack`. Without that tag, `go build` and `go test` skip the file, so the app builds and runs from source as it does without laravel-pack-go.
+The CLI writes `laravelpack_gen.go` into the root of the app before each build, and builds with the tag `laravelpack`. Without that tag, `go build` and `go test` skip the file, so the app builds and runs from source as it does without laravel-pack.
 
 In embed mode, the generated file looks like this:
 
@@ -38,7 +38,7 @@ package main
 import (
 	"embed"
 
-	pack "github.com/mohamed-rekiba/laravel-pack-go"
+	pack "github.com/mohamed-rekiba/laravel-pack"
 )
 
 //go:embed all:public laravel-pack.json resources/images/app-icon.png
@@ -111,8 +111,8 @@ On Linux, the Wayland compositor takes the icon of a window from the desktop ent
 
 | Command | What it does |
 |---|---|
-| `laravel-pack init` | Sets up the app: it writes the config with `$schema` pinned to the CLI's version, a placeholder app icon when there is none, and the generated file. It changes the one `laravel.Run` call in `main.go` to `pack.Run`, adds the output folder to `.gitignore`, and runs `go mod tidy`. It does not replace a file that is there. `--mode desktop` sets desktop mode, and `--dry-run` prints the changes and makes none. |
-| `laravel-pack check` | Checks the config and the app icon, with the rules of [Configuration](configuration.md#rules-the-cli-checks). It warns when `$schema` pins another release. |
+| `laravel-pack init` | Sets up the app: it writes the config with `$schema` pinned to the CLI's version, a placeholder app icon when there is none, and the generated file. It changes the one `laravel.Run` call in `main.go` to `pack.Run`, and an import of `github.com/mohamed-rekiba/laravel-pack-go`, the module path before 0.3.0, to the current one. It adds the output folder to `.gitignore`, and runs `go mod tidy`. It does not replace a file that is there. `--mode desktop` sets desktop mode, and `--dry-run` prints the changes and makes none. |
+| `laravel-pack check` | Checks the config and the app icon, with the rules of [Configuration](configuration.md#rules-the-cli-checks). It warns when `$schema` pins another release, or points at `github.com/mohamed-rekiba/laravel-pack-go`, the module path before 0.3.0. |
 | `laravel-pack build` | Checks as `check` does, then builds each target. |
 | `laravel-pack version` | Prints the version of the CLI. |
 

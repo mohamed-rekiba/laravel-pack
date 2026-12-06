@@ -69,7 +69,7 @@ steps:
   - uses: actions/setup-go@v7
     with:
       go-version-file: go.mod
-  - run: go run github.com/mohamed-rekiba/laravel-pack-go/cmd/laravel-pack@latest build
+  - run: go run github.com/mohamed-rekiba/laravel-pack/cmd/laravel-pack@latest build
   - uses: actions/attest@v4
     with:
       subject-checksums: dist/SHA256SUMS

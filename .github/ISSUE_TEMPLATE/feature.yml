@@ -13,4 +13,4 @@ body:
     id: idea
     attributes:
       label: What you suggest
-      description: How laravel-pack-go could solve it. A config example helps.
+      description: How laravel-pack could solve it. A config example helps.

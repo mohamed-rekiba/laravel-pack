@@ -14,9 +14,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/mohamed-rekiba/laravel-pack-go/internal/config"
-	"github.com/mohamed-rekiba/laravel-pack-go/internal/files"
-	"github.com/mohamed-rekiba/laravel-pack-go/internal/generate"
+	"github.com/mohamed-rekiba/laravel-pack/internal/config"
+	"github.com/mohamed-rekiba/laravel-pack/internal/files"
+	"github.com/mohamed-rekiba/laravel-pack/internal/generate"
 )
 
 // The computer that runs the CLI. They are variables so that tests can act as
@@ -215,12 +215,18 @@ func checkCgo(mode config.Mode, p platform) error {
 	return nil
 }
 
-// checkMain stops a build of an app whose main.go does not call pack.Run,
-// because then the binary would not serve the embedded frontend.
+// checkMain stops a build of an app whose main.go imports oldModule, or does
+// not call pack.Run, because then the binary would not serve the embedded
+// frontend.
 func checkMain(dir string) error {
 	src, err := os.ReadFile(filepath.Join(dir, "main.go"))
 	if err != nil {
 		return err
+	}
+	if _, old, err := replaceOldModule(src); err != nil {
+		return err
+	} else if old {
+		return fmt.Errorf("main.go imports %s, the module path before %s: run go tool laravel-pack init", oldModule, oldModuleUntil)
 	}
 	if _, err := useRuntime(src); !errors.Is(err, errRunsPack) {
 		return errors.New("main.go does not call pack.Run: run go tool laravel-pack init")

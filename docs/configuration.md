@@ -2,10 +2,10 @@
 
 The config is `laravel-pack.json`, in the root of the app. The CLI reads it on each build. The runtime library reads the copy that the generated file embeds.
 
-Set `$schema` to the schema of laravel-pack-go, and your editor completes and checks each field. Each release holds the schema as the file `laravel-pack.schema.json`:
+Set `$schema` to the schema of laravel-pack, and your editor completes and checks each field. Each release holds the schema as the file `laravel-pack.schema.json`:
 
-- The latest release: `https://github.com/mohamed-rekiba/laravel-pack-go/releases/latest/download/laravel-pack.schema.json`
-- One release: `https://github.com/mohamed-rekiba/laravel-pack-go/releases/download/v0.2.0/laravel-pack.schema.json` <!-- x-release-please-version -->
+- The latest release: `https://github.com/mohamed-rekiba/laravel-pack/releases/latest/download/laravel-pack.schema.json`
+- One release: `https://github.com/mohamed-rekiba/laravel-pack/releases/download/v0.2.0/laravel-pack.schema.json` <!-- x-release-please-version -->
 
 Use the URL of the version that the `go.mod` of your app requires. Then your editor checks the fields that this version knows, and no field that a later version adds.
 
@@ -15,7 +15,7 @@ Use the URL of the version that the `go.mod` of your app requires. Then your edi
 
 ```json
 {
-  "$schema": "https://github.com/mohamed-rekiba/laravel-pack-go/releases/latest/download/laravel-pack.schema.json",
+  "$schema": "https://github.com/mohamed-rekiba/laravel-pack/releases/latest/download/laravel-pack.schema.json",
   "name": "Notes",
   "slug": "notes",
   "version": "1.2.0",
@@ -157,7 +157,9 @@ The CLI stops with an error, and names the field, when:
 - a target or an architecture is not one that its platform lists, or is there twice;
 - desktop mode builds for Linux on a computer that is not Linux, because that build needs CGO and the WebKitGTK headers;
 - desktop mode builds for Linux on another architecture and `CC` does not name a C compiler for it;
-- `main.go` does not call `pack.Run`;
+- `main.go` does not call `pack.Run`, or imports `github.com/mohamed-rekiba/laravel-pack-go`, the module path before 0.3.0;
 - `public/hot` is there, because the Vite dev server runs.
 
-The CLI warns, and goes on, when `$schema` is not set, or pins a release other than the CLI's own.
+The last four rules are about the computer and the files of the app, not the config, so only `build` applies them. `check` applies the others.
+
+The CLI warns, and goes on, when `$schema` is not set, pins a release other than the CLI's own, or points at `github.com/mohamed-rekiba/laravel-pack-go`, the module path before 0.3.0.

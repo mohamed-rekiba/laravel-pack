@@ -18,9 +18,9 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/mohamed-rekiba/laravel-pack-go/internal/config"
-	"github.com/mohamed-rekiba/laravel-pack-go/internal/files"
-	"github.com/mohamed-rekiba/laravel-pack-go/internal/generate"
+	"github.com/mohamed-rekiba/laravel-pack/internal/config"
+	"github.com/mohamed-rekiba/laravel-pack/internal/files"
+	"github.com/mohamed-rekiba/laravel-pack/internal/generate"
 )
 
 // starter is the config that init writes: the required fields, and the mode.
@@ -204,21 +204,34 @@ func planConfig(dir string, mode config.Mode, modeSet bool) (config.Config, step
 	}}, nil
 }
 
-// planMain changes main.go to call pack.Run.
+// planMain changes main.go to import config.Module in place of oldModule,
+// and to call pack.Run in place of laravel.Run.
 func planMain(dir string) (step, error) {
 	path := filepath.Join(dir, "main.go")
 	src, err := os.ReadFile(path)
 	if err != nil {
 		return step{}, err
 	}
-	changed, err := useRuntime(src)
-	if errors.Is(err, errRunsPack) {
-		return step{"keep", "main.go", "it calls pack.Run", nil}, nil
-	}
+	changed, moved, err := replaceOldModule(src)
 	if err != nil {
 		return step{}, err
 	}
-	return step{"change", "main.go", "it calls pack.Run in place of laravel.Run", func() error {
+	var notes []string
+	if moved {
+		notes = append(notes, "it imports "+config.Module)
+	}
+	rewritten, err := useRuntime(changed)
+	if err != nil && !errors.Is(err, errRunsPack) {
+		return step{}, err
+	}
+	if err == nil {
+		changed = rewritten
+		notes = append(notes, "it calls pack.Run in place of laravel.Run")
+	}
+	if len(notes) == 0 {
+		return step{"keep", "main.go", "it calls pack.Run", nil}, nil
+	}
+	return step{"change", "main.go", strings.Join(notes, ", and "), func() error {
 		info, err := os.Stat(path)
 		if err != nil {
 			return err

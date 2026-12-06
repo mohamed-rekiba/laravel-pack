@@ -15,7 +15,7 @@ func TestUseRuntime(t *testing.T) {
 		{
 			name:     "the new app",
 			src:      mainSource,
-			want:     []string{`pack "github.com/mohamed-rekiba/laravel-pack-go"`, "pack.Run(bootstrap.Options())"},
+			want:     []string{`pack "github.com/mohamed-rekiba/laravel-pack"`, "pack.Run(bootstrap.Options())"},
 			dontWant: []string{"go.laravel.com", "laravel.Run"},
 		},
 		{
@@ -30,7 +30,7 @@ func main() {
 	laravel.Run(options) // run it
 }
 `,
-			want:     []string{`laravel "go.laravel.com"`, `pack "github.com/mohamed-rekiba/laravel-pack-go"`, "pack.Run(options) // run it", "// main starts the app."},
+			want:     []string{`laravel "go.laravel.com"`, `pack "github.com/mohamed-rekiba/laravel-pack"`, "pack.Run(options) // run it", "// main starts the app."},
 			dontWant: []string{"laravel.Run"},
 		},
 		{
@@ -84,6 +84,39 @@ func TestUseRuntimeRefusesWhatItCannotChange(t *testing.T) {
 	} {
 		if _, err := useRuntime([]byte(src)); err == nil || errors.Is(err, errRunsPack) {
 			t.Errorf("%s: err = %v, want an error", name, err)
+		}
+	}
+}
+
+func TestReplaceOldModule(t *testing.T) {
+	for _, tt := range []struct {
+		name, src, want string
+		replaced        bool
+	}{
+		{
+			name:     "the runtime library",
+			src:      "package main\n\nimport pack \"github.com/mohamed-rekiba/laravel-pack-go\"\n",
+			want:     "package main\n\nimport pack \"github.com/mohamed-rekiba/laravel-pack\"\n",
+			replaced: true,
+		},
+		{
+			name:     "a package of the old module",
+			src:      "package main\n\nimport (\n\t\"fmt\"\n\t\"github.com/mohamed-rekiba/laravel-pack-go/desktop\"\n)\n",
+			want:     "package main\n\nimport (\n\t\"fmt\"\n\t\"github.com/mohamed-rekiba/laravel-pack/desktop\"\n)\n",
+			replaced: true,
+		},
+		{
+			name: "a module whose path only starts the same",
+			src:  "package main\n\nimport \"github.com/mohamed-rekiba/laravel-pack-gox\"\n",
+			want: "package main\n\nimport \"github.com/mohamed-rekiba/laravel-pack-gox\"\n",
+		},
+	} {
+		got, replaced, err := replaceOldModule([]byte(tt.src))
+		if err != nil {
+			t.Fatalf("%s: %v", tt.name, err)
+		}
+		if string(got) != tt.want || replaced != tt.replaced {
+			t.Errorf("%s: got %q, %v, want %q, %v", tt.name, got, replaced, tt.want, tt.replaced)
 		}
 	}
 }
