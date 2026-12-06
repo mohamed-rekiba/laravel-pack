@@ -27,6 +27,7 @@ Usage:
 Commands:
   init      Set up the app: the config, main.go, and the generated file
   check     Check laravel-pack.json and the app icon
+  doctor    Check the app and this computer for a build, and build nothing
   build     Build the frontend and each binary target into the output folder
   version   Print the version of laravel-pack
 `
@@ -47,6 +48,8 @@ func run(args []string, dir string, stdout, stderr io.Writer) int {
 		return initCommand(args[1:], dir, stdout, stderr)
 	case "check":
 		return checkCommand(args[1:], dir, stdout, stderr)
+	case "doctor":
+		return doctorCommand(args[1:], dir, stdout, stderr)
 	case "build":
 		return buildCommand(args[1:], dir, stdout, stderr)
 	case "version":
