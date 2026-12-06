@@ -12,8 +12,8 @@ A Rust app depends on the crate `laravel-pack` as an optional dependency. `src/m
 
 - **A plain `cargo build` still works.** The generated file lists each file of the frontend build, so it exists only after `laravel-pack build`. Without the feature, `main` neither names the file nor the crate, so `cargo build`, `cargo run`, and `cargo test` work on a fresh clone, with no generated file and no GTK headers.
 - **The generated file changes with each frontend build.** Vite puts a hash in each file name. A committed file would change in each commit that touches the frontend. The Go generated file names only folders, so it stays the same and is committed, as [decision 0001](0001-a-generated-file-joins-the-app.md) says.
-- **The views are read at run time.** laravel-rust reads the Blade views from `resources/views` in the data directory, so the binary must embed them with the assets.
-- **We weighed** a `build.rs` that writes the file, as the Rust way to generate code. It would run in each `cargo build` of the app, read `laravel-pack.json`, and need the frontend build first. The CLI already holds the config code and runs the frontend build, so it writes the file.
+- **The views are read at run time.** laravel-rust reads the views from `resources/views` in the data directory, so the binary must embed them with the assets.
+- **The CLI writes the file.** It already reads the config and runs the frontend build, as it does for a Go app.
 
 ## Cost
 

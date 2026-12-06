@@ -67,10 +67,10 @@ func newRustApp(t *testing.T, main string) string {
 		t.Fatal(err)
 	}
 	for path, data := range map[string]string{
-		"Cargo.toml":                    "[package]\nname = \"notes\"\n",
-		"src/main.rs":                   main,
-		"resources/views/app.blade.php": "<html></html>",
-		"public/favicon.ico":            "icon",
+		"Cargo.toml":               "[package]\nname = \"notes\"\n",
+		"src/main.rs":              main,
+		"resources/views/app.html": "<html></html>",
+		"public/favicon.ico":       "icon",
 	} {
 		full := filepath.Join(dir, filepath.FromSlash(path))
 		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
@@ -102,6 +102,16 @@ func rustBuildApp(t *testing.T, fields string) string {
 		t.Fatal(err)
 	}
 	return dir
+}
+
+// unsetEnv unsets name for one test.
+func unsetEnv(t *testing.T, name string) {
+	t.Helper()
+	// t.Setenv puts the old value back after the test.
+	t.Setenv(name, "")
+	if err := os.Unsetenv(name); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func cargoBuilds(ran []*exec.Cmd) []*exec.Cmd {
@@ -192,11 +202,8 @@ func TestInitListsTheRustChangesItCannotMake(t *testing.T) {
 func TestBuildBuildsARustApp(t *testing.T) {
 	ran := fakeCommands(t)
 	setHost(t, "linux", "amd64")
-	// t.Setenv puts the old value back after the test.
-	t.Setenv("RUSTFLAGS", "")
-	if err := os.Unsetenv("RUSTFLAGS"); err != nil {
-		t.Fatal(err)
-	}
+	unsetEnv(t, "RUSTFLAGS")
+	unsetEnv(t, "CARGO_ENCODED_RUSTFLAGS")
 	fakeCargo(t, &cargoDependency{Name: "laravel-pack", Req: "^0.3.0", Optional: true}, "x86_64-unknown-linux-gnu")
 	dir := rustBuildApp(t, `, "mode": "desktop", "publisher": "Example <dev@example.com>", "linux": {"targets": ["binary", "rpm"]}`)
 
@@ -233,17 +240,18 @@ func TestBuildBuildsARustApp(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{`("public/build/manifest.json", include_bytes!(`, `("public/favicon.ico", include_bytes!(`, `("resources/views/app.blade.php", include_bytes!(`} {
+	for _, want := range []string{`("public/build/manifest.json", include_bytes!(`, `("public/favicon.ico", include_bytes!(`, `("resources/views/app.html", include_bytes!(`} {
 		if !strings.Contains(string(gen), want) {
 			t.Errorf("generated file = %s\nwant %s", gen, want)
 		}
 	}
 }
 
-func TestBuildAddsTheRemapToRUSTFLAGSWhenItIsSet(t *testing.T) {
+func TestBuildAddsTheRemapToTheRustflagsOfTheEnvironment(t *testing.T) {
 	ran := fakeCommands(t)
 	setHost(t, "linux", "amd64")
 	t.Setenv("RUSTFLAGS", "-Ctarget-cpu=native")
+	unsetEnv(t, "CARGO_ENCODED_RUSTFLAGS")
 	fakeCargo(t, &cargoDependency{Name: "laravel-pack", Req: "^0.3.0", Optional: true}, "x86_64-unknown-linux-gnu")
 	dir := rustBuildApp(t, "")
 
@@ -252,8 +260,8 @@ func TestBuildAddsTheRemapToRUSTFLAGSWhenItIsSet(t *testing.T) {
 	}
 
 	cmd := cargoBuilds(*ran)[0]
-	if flags := envOf(cmd, "RUSTFLAGS"); !strings.HasPrefix(flags, "-Ctarget-cpu=native --remap-path-prefix=") {
-		t.Errorf("RUSTFLAGS = %q, want the developer's flags and then the remap", flags)
+	if flags := envOf(cmd, "CARGO_ENCODED_RUSTFLAGS"); !strings.HasPrefix(flags, "-Ctarget-cpu=native\x1f--remap-path-prefix=") {
+		t.Errorf("CARGO_ENCODED_RUSTFLAGS = %q, want the developer's flags and then the remap", flags)
 	}
 	if strings.Contains(strings.Join(cmd.Args, " "), ".rustflags=") {
 		t.Errorf("cargo args = %q, want no rustflags in the config, which cargo would not read", cmd.Args)

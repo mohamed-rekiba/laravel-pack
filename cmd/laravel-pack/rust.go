@@ -26,7 +26,7 @@ const rustCrate = "laravel-pack"
 // rustMain is the main file of a Rust app.
 const rustMain = "src/main.rs"
 
-// rustViews is the folder of the Blade views. A Laravel for Rust app reads it
+// rustViews is the folder of the views. A Laravel for Rust app reads it
 // at run time, so the binary embeds it with the assets folder.
 const rustViews = "resources/views"
 
@@ -274,7 +274,7 @@ func planRustRuntime(dir string, dep *cargoDependency) (step, string) {
 }
 
 // rustFiles lists the files that the binary of a Rust app embeds: the assets
-// folder and the Blade views, as paths with slashes from the root of the app.
+// folder and the views, as paths with slashes from the root of the app.
 func rustFiles(dir string, cfg config.Config) ([]string, error) {
 	var list []string
 	for _, root := range []string{cfg.Assets.Dir, rustViews} {
@@ -377,9 +377,10 @@ func cargoBuild(dir string, cfg config.Config, app rustApp, p platform, arch str
 	args := []string{"build", "--release", "--target", triple, "--bin", app.bin, "--features", features,
 		"--config", `profile.release.strip="symbols"`}
 	env := os.Environ()
-	if rustflags, ok := os.LookupEnv("RUSTFLAGS"); ok {
-		// Cargo reads no rustflags from its config when RUSTFLAGS is set.
-		env = append(env, "RUSTFLAGS="+strings.TrimSpace(rustflags+" "+strings.Join(flags, " ")))
+	if developer, ok := developerRustflags(); ok {
+		// Cargo reads no rustflags from its config when the environment sets
+		// them. The encoded form keeps a path with a space in one flag.
+		env = append(env, "CARGO_ENCODED_RUSTFLAGS="+strings.Join(append(developer, flags...), "\x1f"))
 	} else {
 		quoted := make([]string, len(flags))
 		for i, flag := range flags {
@@ -391,6 +392,21 @@ func cargoBuild(dir string, cfg config.Config, app rustApp, p platform, arch str
 	cmd.Dir = dir
 	cmd.Env = env
 	return cmd
+}
+
+// developerRustflags returns the rustflags that the environment sets, in
+// CARGO_ENCODED_RUSTFLAGS or else in RUSTFLAGS, as Cargo reads them.
+func developerRustflags() ([]string, bool) {
+	if encoded, ok := os.LookupEnv("CARGO_ENCODED_RUSTFLAGS"); ok {
+		if encoded == "" {
+			return nil, true
+		}
+		return strings.Split(encoded, "\x1f"), true
+	}
+	if rustflags, ok := os.LookupEnv("RUSTFLAGS"); ok {
+		return strings.Fields(rustflags), true
+	}
+	return nil, false
 }
 
 // remapFlags map each local folder in the paths that rustc writes into the

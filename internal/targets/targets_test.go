@@ -129,7 +129,7 @@ func TestTheRPMOfARustDesktopAppNeedsGTK3(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"libgtk-3.so.0()(64bit)", "libwebkit2gtk-4.1.so.0()(64bit)"} {
+	for _, want := range []string{"libgtk-3.so.0()(64bit)", "libwebkit2gtk-4.1.so.0()(64bit)", "libdbus-1.so.3()(64bit)"} {
 		if !bytes.Contains(data, []byte(want)) {
 			t.Errorf("the rpm does not need %s", want)
 		}

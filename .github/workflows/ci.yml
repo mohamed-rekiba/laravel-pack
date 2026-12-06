@@ -30,7 +30,7 @@ jobs:
       # The desktop .deb depends on these packages, by these names: the Go
       # ones, then the Rust ones. See desktopDebDepends and
       # rustDesktopDebDepends in internal/targets/linux.go.
-      - run: apt-cache show libgtk-4-1 libwebkitgtk-6.0-4 libgtk-3-0 libwebkit2gtk-4.1-0 > /dev/null
+      - run: apt-cache show libgtk-4-1 libwebkitgtk-6.0-4 libgtk-3-0 libwebkit2gtk-4.1-0 libdbus-1-3 > /dev/null
       - run: pip install pre-commit
       # The hooks run gofmt, vet, and golangci-lint through the Makefile.
       - run: pre-commit run --all-files --show-diff-on-failure

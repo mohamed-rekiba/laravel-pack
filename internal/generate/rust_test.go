@@ -10,7 +10,7 @@ func TestRustSourceEmbedsEachFileAndTheConfig(t *testing.T) {
 		"identifier": "com.example.notes", "icon": "resources/images/app-icon.png", "mode": "desktop",
 		"env": {"DB_CONNECTION": "sqlite", "APP_ENV": "production"},
 		"window": {"minWidth": 640, "resizable": false}}`)
-	src, err := RustSource(cfg, []string{"public/build/manifest.json", "resources/views/app.blade.php"})
+	src, err := RustSource(cfg, []string{"public/build/manifest.json", "resources/views/app.html"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -25,7 +25,7 @@ func TestRustSourceEmbedsEachFileAndTheConfig(t *testing.T) {
 		`categories: &["Utility"],`,
 		`icon: include_bytes!("../resources/images/app-icon.png"),`,
 		`("public/build/manifest.json", include_bytes!("../public/build/manifest.json")),`,
-		`("resources/views/app.blade.php", include_bytes!("../resources/views/app.blade.php")),`,
+		`("resources/views/app.html", include_bytes!("../resources/views/app.html")),`,
 	} {
 		if !strings.Contains(string(src), want) {
 			t.Errorf("source = %s\nwant %s", src, want)

@@ -110,26 +110,28 @@ Before it builds, the CLI checks:
 - each platform is the OS of this computer. Each OS needs its own linker and SDK, and the CLI does not set up a cross-build;
 - in desktop mode on Linux, each architecture is the one of this computer, because the binary links GTK and WebKitGTK.
 
-In desktop mode on Linux, the build needs the GTK3 and WebKitGTK 4.1 headers: `gtk3-devel` and `webkit2gtk4.1-devel` on Fedora, `libgtk-3-dev` and `libwebkit2gtk-4.1-dev` on Debian and Ubuntu. The `.deb` and `.rpm` of a Rust desktop app depend on GTK3 and WebKitGTK 4.1.
+In desktop mode on Linux, the build needs the GTK3 and WebKitGTK 4.1 headers: `gtk3-devel` and `webkit2gtk4.1-devel` on Fedora, `libgtk-3-dev` and `libwebkit2gtk-4.1-dev` on Debian and Ubuntu. The `.deb` and `.rpm` of a Rust desktop app depend on GTK3, WebKitGTK 4.1, and libdbus. See [Targets](targets.md#linux).
 
 ### Local paths in the binary
 
-rustc writes the path of each source file into the binary, for panic messages. Those paths hold the developer's home folder. The CLI maps them to fixed names with `--remap-path-prefix`, and strips the symbols. Two builds of the same source give the same bytes.
+rustc writes the path of each source file into the binary, for panic messages. Those paths hold the developer's home folder. The CLI maps them to fixed names with `--remap-path-prefix`, and strips the symbols. Two builds of the same source on the same computer gave the same bytes. Builds on two computers are not compared, and they differ at least in the two paths of laravel-rust that this section names below.
 
 The CLI passes the flags as `target.<triple>.rustflags` in `--config`, and Cargo joins them with the developer's own target rustflags. Cargo has two other rules here:
 
-- When `RUSTFLAGS` is set, Cargo reads no rustflags from its config. Then the CLI adds its flags to `RUSTFLAGS`.
+- When `CARGO_ENCODED_RUSTFLAGS` or `RUSTFLAGS` is set, Cargo reads no rustflags from its config. Then the CLI adds its flags to those, and passes them all in `CARGO_ENCODED_RUSTFLAGS`, which keeps a path with a space in one flag.
 - When target rustflags are set, Cargo does not read `build.rustflags`. The CLI warns when a cargo config file sets `build.rustflags`. Move those flags to `[target.<triple>]`.
 
-laravel-rust 0.2 writes its own folder into the binary with `env!("CARGO_MANIFEST_DIR")`, for its error pages. A flag cannot map that string, so the binary still holds the path of the cargo registry, with the home folder of the computer that built it.
+laravel-rust 0.2 writes two of its own folders into the binary: one with `env!("CARGO_MANIFEST_DIR")`, to sort the frames of a stack trace on its error page, and one with `embed!`, for its own views. A flag cannot map those strings, so the binary still holds two paths of the cargo registry, with the home folder of the computer that built it. laravel-rust does not read either path at run time.
 
 ### Windows
 
-A Rust `.exe` has no icon and no version information, because the CLI links the Windows resources only into a Go binary. In desktop mode, the CLI links the `.exe` as a GUI program, so it starts with no console window.
+A Rust `.exe` has no icon and no version information, because the CLI links the Windows resources only into a Go binary. In desktop mode, the CLI links the `.exe` as a GUI program with `/SUBSYSTEM:WINDOWS`, so it starts with no console window.
+
+The Windows and macOS builds of a Rust app are not tested yet: the CLI was run on Linux only.
 
 ### Linux on Wayland
 
-On one test computer, KDE Plasma on Fedora, the webview of wry 0.58 drew nothing on native Wayland: the window opened, the webview loaded the page, and the window stayed empty. wry's own example did the same. Under XWayland, with `GDK_BACKEND=x11`, the window showed the app. Other Wayland desktops are not tested.
+On one test computer, KDE Plasma on Fedora, screenshots of the window on native Wayland showed it empty, for the app and for wry's own example. The webview did load the page. Under XWayland, with `GDK_BACKEND=x11`, the screenshots showed the app. The screenshot tool may not capture a native Wayland webview, so this is not confirmed. Other Wayland desktops are not tested.
 
 ## Versions
 
