@@ -65,10 +65,9 @@ def main():
         z = sz1 - 22 - i * 11
         x = sx0 + 12 + indent
         b.append(f'<polyline class="code c{i % 2}" style="--n: {i}" pathLength="1" points="{pts((x, MY, z), (x + length, MY, z))}"/>')
-    # The slot on the face that looks along +x, and the name over it.
+    # The slot on the face that looks along +x.
     y0, y1, z0, z1 = BELT[2] - 6, BELT[3] + 6, BZ, BZ + 52
     b.append(f'<polygon class="slot" points="{pts((MX, y0, z1), (MX, y1, z1), (MX, y1, z0), (MX, y0, z0))}"/>')
-    b.append(face_text("laravel-pack", MX, MY - 14, MZ - 30, "plate", "x"))
     # The belt: frame, legs, and stripes that move.
     x0, x1, by0, by1, bz0, bz1 = BELT
     for lx in (x0 + 24, x1 - 20):
@@ -78,7 +77,7 @@ def main():
     b.append(f'<clipPath id="belt-top"><polygon points="{top}"/></clipPath>')
     stripes = "".join(f'<polyline points="{pts((sx, by0, bz1), (sx, by1, bz1))}"/>' for sx in range(x0 - 20, x1 + 20, 20))
     b.append(f'<g clip-path="url(#belt-top)"><g class="stripes">{stripes}</g></g>')
-    # dist/: a pallet with boxes, after the end of the belt.
+    # A pallet with boxes, after the end of the belt.
     px = x1 + 26
     b.append(f'<polygon class="shade" points="{pts((px - 4, 42, 0), (px + 100, 42, 0), (px + 100, 108, 0), (px - 4, 108, 0))}"/>')
     b.append(block(px, px + 96, 46, 102, 0, 10, "pallet"))
@@ -87,8 +86,6 @@ def main():
     b.append(box(px + 6, 54, 10, "rpm", "pile"))
     b.append(box(px + 6, 54, 44, "deb", "pile"))
     b.append(box(px + 50, 54, 10, "zip", "pile"))
-    a, c = scr(px + 46, 104, 0)
-    b.append(f'<text class="cap" x="{a:.1f}" y="{c + 26:.1f}" text-anchor="middle">dist/</text>')
     # The boxes on the belt. Each starts inside the machine; the clip hides
     # the part that is still behind the face of the machine.
     bx = MX - BOX

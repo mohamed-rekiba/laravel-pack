@@ -1,119 +1,6 @@
-/* The site of laravel-pack. Dark by default; light when the system asks for
-   it, or when the visitor picks it with the theme button.
-
-   Design system. The tokens below are the only colors of the site. They are
-   the colors of the diagrams in docs/diagrams (GitHub's Primer palette), so
-   the page, the hero, and the diagrams read as one picture. Each hue has one
-   role, as in the diagrams:
-   - blue: you, the developer, and what you act on: buttons, links, focus;
-   - purple: the CLI;
-   - green: what the build makes;
-   - red: the brand mark and errors only.
-   An isometric object takes one hue: its outline is the hue, and its faces
-   mix the hue into the background at --mix-top, --mix-left, and
-   --mix-right. A flat-shaded drawing, such as the packing machine, mixes
-   the text color into the background at --flat-* for its gray parts, and
-   a hue at --tint-* for its colored parts. Type: Ubuntu for text, Ubuntu Mono for code and file names.
-   Radius: 6 px for small controls, 10 px for fields, 12 px for blocks. */
-
-:root {
-	--ui: "Ubuntu", "Noto Kufi Arabic", system-ui, sans-serif;
-	--text: "Ubuntu", "Noto Naskh Arabic", system-ui, sans-serif;
-	--mono: "Ubuntu Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
-
-	--bg: #0d1117;
-	--panel: #151b23;
-	--line: #3d444d;
-	--fg: #f0f6fc;
-	--muted: #9198a1;
-
-	--blue: #4493f8;
-	--green: #3fb950;
-	--purple: #ab7df8;
-	--yellow: #d29922;
-	--orange: #f0883e;
-	--red: #f85149;
-
-	--mix-top: 25%;
-	--mix-left: 10%;
-	--mix-right: 4%;
-
-	--flat-t: 26%;
-	--flat-l: 17%;
-	--flat-r: 10%;
-	--tint-t: 72%;
-	--tint-l: 52%;
-	--tint-r: 34%;
-	--screen: 0%;
-	--shadow: rgb(0 0 0 / 0.3);
-	--on-tint: var(--fg);
-
-	color-scheme: dark;
-}
-
-:root[data-theme="light"] {
-	--bg: #ffffff;
-	--panel: #f6f8fa;
-	--line: #d1d9e0;
-	--fg: #1f2328;
-	--muted: #59636e;
-
-	--blue: #0969da;
-	--green: #1a7f37;
-	--purple: #8250df;
-	--yellow: #9a6700;
-	--orange: #bc4c00;
-	--red: #cf222e;
-
-	--mix-top: 20%;
-	--mix-left: 4%;
-	--mix-right: 33%;
-
-	--flat-t: 5%;
-	--flat-l: 14%;
-	--flat-r: 26%;
-	--tint-t: 30%;
-	--tint-l: 55%;
-	--tint-r: 78%;
-	--screen: 88%;
-	--shadow: rgb(31 35 40 / 0.08);
-	--on-tint: var(--bg);
-
-	color-scheme: light;
-}
-
-@media (prefers-color-scheme: light) {
-	:root:not([data-theme="dark"]) {
-		--bg: #ffffff;
-		--panel: #f6f8fa;
-		--line: #d1d9e0;
-		--fg: #1f2328;
-		--muted: #59636e;
-
-		--blue: #0969da;
-		--green: #1a7f37;
-		--purple: #8250df;
-		--yellow: #9a6700;
-		--orange: #bc4c00;
-		--red: #cf222e;
-
-		--mix-top: 20%;
-		--mix-left: 4%;
-		--mix-right: 33%;
-
-		--flat-t: 5%;
-		--flat-l: 14%;
-		--flat-r: 26%;
-		--tint-t: 30%;
-		--tint-l: 55%;
-		--tint-r: 78%;
-		--screen: 88%;
-		--shadow: rgb(31 35 40 / 0.08);
-		--on-tint: var(--bg);
-
-		color-scheme: light;
-	}
-}
+/* The site of laravel-pack. The colors, fonts, and sizes come from
+   tokens.css; docs/design.md says what each one is for. No rule here names
+   a color of its own. */
 
 * {
 	box-sizing: border-box;
@@ -131,6 +18,16 @@ html {
 	html {
 		scroll-behavior: auto;
 	}
+}
+
+/* The specks of app.js: behind the page, and never in the way of a click. */
+.specks {
+	position: fixed;
+	inset: 0;
+	z-index: -1;
+	width: 100%;
+	height: 100%;
+	pointer-events: none;
 }
 
 body {
@@ -163,9 +60,9 @@ a:hover {
 }
 
 :focus-visible {
-	outline: 2px solid var(--blue);
+	outline: 2px solid var(--dev);
 	outline-offset: 3px;
-	border-radius: 4px;
+	border-radius: var(--radius-s);
 }
 
 code,
@@ -177,7 +74,7 @@ code {
 	white-space: nowrap;
 	font-size: 0.95em;
 	padding: 0.05em 0.35em;
-	border-radius: 4px;
+	border-radius: var(--radius-s);
 	background: var(--panel);
 }
 
@@ -207,7 +104,7 @@ p {
 }
 
 .logo {
-	color: var(--red);
+	color: var(--tool);
 }
 
 .top nav {
@@ -238,7 +135,7 @@ p {
 	height: 34px;
 	padding: 0 12px;
 	border: 1px solid var(--line);
-	border-radius: 8px;
+	border-radius: var(--radius-m);
 	background: none;
 	color: var(--fg);
 	font-size: 14px;
@@ -289,15 +186,15 @@ h1 {
 .button {
 	display: inline-block;
 	padding: 12px 22px;
-	border-radius: 8px;
-	background: var(--blue);
-	color: var(--bg);
+	border-radius: var(--radius-m);
+	background: var(--tool);
+	color: var(--on-tool);
 	font-weight: 500;
 	text-decoration: none;
 }
 
 .button:hover {
-	background: color-mix(in srgb, var(--blue) 85%, var(--fg));
+	background: color-mix(in srgb, var(--tool) 85%, var(--fg));
 }
 
 .link {
@@ -307,7 +204,7 @@ h1 {
 .artifact {
 	margin: 0;
 	border: 1px solid var(--line);
-	border-radius: 12px;
+	border-radius: var(--radius-l);
 	background: var(--panel);
 	font-family: var(--mono);
 	font-size: 15px;
@@ -345,7 +242,7 @@ h1 {
 }
 
 .prompt {
-	color: var(--purple);
+	color: var(--dev);
 }
 
 .files {
@@ -397,7 +294,7 @@ h1 {
 .machine .r { fill: color-mix(in srgb, var(--hue) var(--m-r), var(--bg)); }
 
 .machine .pkg {
-	--hue: var(--green);
+	--hue: var(--out);
 	--m-t: var(--tint-t);
 	--m-l: var(--tint-l);
 	--m-r: var(--tint-r);
@@ -427,14 +324,8 @@ h1 {
 	stroke-dasharray: 1;
 }
 
-.machine .code.c0 { stroke: var(--purple); }
+.machine .code.c0 { stroke: var(--tool); }
 .machine .code.c1 { stroke: var(--muted); }
-
-.machine .plate {
-	fill: var(--muted);
-	font-size: 12px;
-	font-weight: 700;
-}
 
 .machine .tape {
 	fill: none;
@@ -452,11 +343,6 @@ h1 {
 .machine .stripes polyline {
 	stroke: var(--line);
 	stroke-width: 2;
-}
-
-.machine .cap {
-	fill: var(--muted);
-	font-size: 13px;
 }
 
 .machine .ride {
@@ -603,7 +489,7 @@ h3 {
 .diagram a {
 	display: block;
 	border: 1px solid var(--line);
-	border-radius: 12px;
+	border-radius: var(--radius-l);
 	overflow: hidden;
 	cursor: zoom-in;
 }
@@ -625,13 +511,13 @@ figcaption {
 	gap: 4px;
 	padding: 4px;
 	border: 1px solid var(--line);
-	border-radius: 10px;
+	border-radius: var(--radius-l);
 }
 
 .tabs button {
 	padding: 6px 14px;
 	border: 0;
-	border-radius: 7px;
+	border-radius: var(--radius-m);
 	background: none;
 	color: var(--muted);
 	font-size: 15px;
@@ -692,7 +578,7 @@ figcaption {
 	gap: 12px;
 	padding: 8px 8px 8px 16px;
 	border: 1px solid var(--line);
-	border-radius: 10px;
+	border-radius: var(--radius-l);
 	background: var(--panel);
 }
 
@@ -710,7 +596,7 @@ figcaption {
 	flex: none;
 	padding: 6px 12px;
 	border: 1px solid var(--line);
-	border-radius: 7px;
+	border-radius: var(--radius-m);
 	background: var(--bg);
 	color: var(--fg);
 	font-size: 14px;

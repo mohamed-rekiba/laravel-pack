@@ -47,7 +47,7 @@ make site-check
 python3 -m http.server -d dist/site 8000
 ```
 
-The packing machine in the hero is written into both pages by `scripts/site_machine.py`. After a change to the drawing, run `python3 scripts/site_machine.py`. Its colors come from the tokens in `site/style.css`.
+The packing machine in the hero is written into both pages by `scripts/site_machine.py`. After a change to the drawing, run `python3 scripts/site_machine.py`. Its colors come from the tokens in `site/tokens.css`. See [Design system of the site](docs/design.md) for the colors and the other tokens.
 
 `make site-check` fails when a page links to a local file that is not there. CI also runs `shellcheck` on `install.sh` and PSScriptAnalyzer on `install.ps1`. The Pages workflow deploys the site from `main`.
 
