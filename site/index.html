@@ -3,150 +3,101 @@
 <head>
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
-	<title>laravel-pack: ship a Laravel for Go app as one binary or a desktop app</title>
-	<meta name="description" content="laravel-pack builds a Laravel for Go app into one binary with its frontend inside, or into a desktop app with a native window, for Linux, Windows, and macOS.">
+	<title>laravel pack: build, pack, and ship a Laravel for Go or Rust app</title>
+	<meta name="description" content="laravel pack builds a Laravel for Go or Laravel for Rust app into one binary with its frontend inside, or into a desktop app with a native window, for Linux, Windows, and macOS.">
 	<link rel="alternate" hreflang="ar" href="ar/">
 	<link rel="icon" href="favicon.svg" type="image/svg+xml">
-	<link rel="preconnect" href="https://fonts.googleapis.com">
-	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Kufi+Arabic:wght@100..900&amp;family=Noto+Naskh+Arabic:wght@400..700&amp;family=Ubuntu:ital,wght@0,300;0,400;0,500;0,700;1,300;1,400;1,500;1,700&amp;family=Ubuntu+Mono:wght@400;700&amp;display=swap">
+	<link rel="stylesheet" href="fonts/fonts.css">
 	<link rel="stylesheet" href="style.css">
 	<script src="app.js" defer></script>
 </head>
 <body>
 	<header class="wrap top">
-		<a class="brand" href="./">
-			<img src="favicon.svg" alt="" width="28" height="28">
-			laravel-pack
-		</a>
+		<a class="brand" href="./"><span class="logo" aria-hidden="true">◈</span> laravel pack</a>
 		<nav aria-label="Sections">
 			<a href="#why">Why</a>
 			<a href="#start">Start</a>
 			<a href="#how">How it works</a>
-			<a href="https://github.com/mohamed-rekiba/laravel-pack">GitHub</a>
+			<a href="https://github.com/mohamed-rekiba/laravel-pack">GitHub ↗</a>
 		</nav>
 		<div class="tools">
 			<a class="chip" href="ar/" hreflang="ar" lang="ar">العربية</a>
-			<button class="chip" type="button" data-theme-toggle aria-label="Switch between light and dark">◐</button>
+			<button class="chip theme" type="button" data-theme-toggle aria-label="Switch between light and dark">☾</button>
 		</div>
 	</header>
 
-	<main>
-		<div class="wrap hero">
+	<main class="wrap">
+		<section class="hero">
 			<div>
-				<p class="eyebrow">For Laravel for Go apps</p>
-				<h1>Ship your app as <em>one file</em>.</h1>
-				<p class="lead">laravel-pack builds a Laravel for Go app into one binary with its frontend inside, or into a desktop app with a native window. One config file covers Linux, Windows, and macOS.</p>
-
-				<div class="install">
-					<div class="tabs" role="tablist" aria-label="Your computer" data-install-tabs>
-						<button type="button" role="tab" data-tab="unix" aria-controls="install-unix" aria-selected="true">Linux and macOS</button>
-						<button type="button" role="tab" data-tab="windows" aria-controls="install-windows" aria-selected="false">Windows</button>
-					</div>
-					<div class="command" id="install-unix" role="tabpanel">
-						<code id="cmd-unix">curl -fsSL https://mohamed-rekiba.github.io/laravel-pack/install.sh | sh</code>
-						<button class="chip copy" type="button" data-copy="cmd-unix" data-copied="Copied" data-failed="Select and copy">Copy</button>
-					</div>
-					<div class="command" id="install-windows" role="tabpanel" hidden>
-						<code id="cmd-windows">powershell -ExecutionPolicy Bypass -c "irm https://mohamed-rekiba.github.io/laravel-pack/install.ps1 | iex"</code>
-						<button class="chip copy" type="button" data-copy="cmd-windows" data-copied="Copied" data-failed="Select and copy">Copy</button>
-					</div>
+				<span class="pill">♡ Open source</span>
+				<h1>Build. <em>Pack.</em> Ship.</h1>
+				<p class="lead">Ship your Laravel for Go or Laravel for Rust app as one binary, or as a desktop app with a native window.</p>
+				<div class="actions">
+					<a class="primary" href="#start">Get started →</a>
+					<a class="secondary" href="https://github.com/mohamed-rekiba/laravel-pack">GitHub ↗</a>
 				</div>
-				<p class="note">The script checks the download against the release's <code>SHA256SUMS</code>, and installs nothing when they do not match. Read it first: <a href="install.sh">install.sh</a>, <a href="install.ps1">install.ps1</a>.</p>
+				<div class="platforms">Builds for <span>Linux</span><span>Windows</span><span>macOS</span></div>
 			</div>
-
-			<div class="terminal" aria-label="An example session">
-				<div class="terminal-bar" aria-hidden="true"><span></span><span></span><span></span></div>
-<pre data-terminal>$ curl -fsSL https://mohamed-rekiba.github.io/laravel-pack/install.sh | sh
-Installed laravel-pack v0.3.0 to ~/.local/bin/laravel-pack
-$ laravel-pack init --mode desktop
-create  laravel-pack.json
-change  main.go: it calls pack.Run in place of laravel.Run
-write   laravelpack_gen.go: commit it with the app
-change  .gitignore: it ignores /dist
-$ laravel-pack build
-run     npm run build
-build   linux/amd64
-write   dist/notes-1.0.0-linux-amd64
-write   dist/notes_1.0.0_amd64.deb
-write   dist/SHA256SUMS
-</pre>
-			</div>
-		</div>
-
-		<section id="why">
-			<div class="wrap">
-				<h2>Why it exists</h2>
-				<p class="section-lead">A Laravel for Go app reads <code>public/</code> from disk and needs a server to run. To ship it to people, you copy the frontend next to the binary, write build flags for each platform, and build each package by hand. laravel-pack does that from one file, <code>laravel-pack.json</code>.</p>
-				<ul class="cards">
-					<li>
-						<span class="icon" aria-hidden="true">1</span>
-						<h3>One binary</h3>
-						<p>In embed mode, the app carries <code>public/</code> inside it. Copy one file to a server and run it.</p>
-					</li>
-					<li>
-						<span class="icon" aria-hidden="true">▢</span>
-						<h3>A desktop app</h3>
-						<p>In desktop mode, the app opens a native window. The end user needs no browser and no terminal.</p>
-					</li>
-					<li>
-						<span class="icon" aria-hidden="true">3×</span>
-						<h3>Every platform</h3>
-						<p>One config builds for Linux, Windows, and macOS, each file with its checksum.</p>
-					</li>
-					<li>
-						<span class="icon" aria-hidden="true">{}</span>
-						<h3>No app code to write</h3>
-						<p>The app's <code>main.go</code> holds one call. The runtime library holds the rest.</p>
-					</li>
-				</ul>
-			</div>
+			<svg class="art" dir="ltr" viewBox="0 0 600 510" role="img" aria-label="The Laravel, Go, and code layers above a package"><defs><linearGradient id="red" x2="1" y2="1"><stop stop-color="#ff766b"/><stop offset="1" stop-color="#a71959"/></linearGradient><linearGradient id="blue" x2="1" y2="1"><stop stop-color="#31d8ff"/><stop offset="1" stop-color="#3539a8"/></linearGradient><linearGradient id="purple" x2="1" y2="1"><stop stop-color="#a88aff"/><stop offset="1" stop-color="#354d9c"/></linearGradient><filter id="glow"><feGaussianBlur stdDeviation="13"/></filter></defs><ellipse cx="310" cy="410" rx="190" ry="45" fill="#c82b85" opacity=".35" filter="url(#glow)"/><ellipse cx="310" cy="245" rx="265" ry="70" transform="rotate(-25 310 245)" fill="none" stroke="#7655ff" stroke-width="2"/><g stroke-linejoin="round"><path d="M150 325 310 390 310 490 150 420Z" fill="url(#red)" stroke="#ff827a"/><path d="M310 390 470 325 470 420 310 490Z" fill="#37205d" stroke="#c16cff"/><path d="M150 325 310 260 470 325 310 390Z" fill="#fa719c" stroke="#ffb0b8"/><path d="M150 325 80 290 240 225 310 260Z M470 325 540 290 380 225 310 260Z" fill="url(#red)" stroke="#ff9caa"/><text x="175" y="392" fill="white" font-size="22" font-weight="bold" transform="skewY(22) translate(0 -75)">Laravel Pack</text><text x="360" y="420" fill="#e28aff" font-size="38">&gt;_</text></g><g class="float"><g><path d="M165 235 310 175 455 235 310 295Z" fill="url(#purple)" stroke="#b5c5ff" stroke-width="2"/><text x="310" y="247" text-anchor="middle" fill="#b6f8ff" font-size="40" font-weight="bold">&lt;/&gt;</text></g><g><path d="M165 150 310 90 455 150 310 210Z" fill="url(#blue)" stroke="#75edff" stroke-width="2"/><text x="310" y="163" text-anchor="middle" fill="#9cffff" font-size="48" font-weight="bold" font-style="italic">GO</text></g><g><path d="M165 65 310 5 455 65 310 125Z" fill="url(#red)" stroke="#ffb5a8" stroke-width="2"/><text x="310" y="77" text-anchor="middle" fill="white" font-size="32" font-weight="bold">Laravel</text></g></g></svg>
 		</section>
 
-		<section id="start">
-			<div class="wrap">
-				<h2>Start</h2>
-				<p class="section-lead">Pick the language of your app.</p>
-				<div class="lang" role="tablist" aria-label="Language of your app">
-					<button type="button" role="tab" data-tab="go" data-lang="go" aria-controls="start-go" aria-selected="true">Go</button>
-					<button type="button" role="tab" data-tab="rust" data-lang="rust" aria-controls="start-rust" aria-selected="false">Rust</button>
-				</div>
-
-				<div id="start-go" role="tabpanel">
-					<ol class="steps">
-						<li>
-							<p>Add the CLI to your app. This pins its version in <code>go.mod</code>, and adds the runtime library.</p>
-							<pre><code>go get -tool github.com/mohamed-rekiba/laravel-pack/cmd/laravel-pack</code></pre>
-						</li>
-						<li>
-							<p>Set up the app. <code>init</code> prints each change, and does not replace a file that is there.</p>
-							<pre><code>go tool laravel-pack init --mode desktop</code></pre>
-						</li>
-						<li>
-							<p>Set the name, the identifier, and the icon in <code>laravel-pack.json</code>. Then check the config and build.</p>
-							<pre><code>go tool laravel-pack check
-go tool laravel-pack build</code></pre>
-						</li>
-					</ol>
-				</div>
-
-				<div id="start-rust" role="tabpanel" hidden>
-					<div class="soon">
-						<p>The Rust crate is planned, for Laravel for Rust apps. It will use the same CLI and the same <code>laravel-pack.json</code>. It is not released yet. Follow the work on <a href="https://github.com/mohamed-rekiba/laravel-pack">GitHub</a>.</p>
-					</div>
-				</div>
+		<section id="why">
+			<h2>Why <em>laravel pack?</em></h2>
+			<p class="intro">A Laravel for Go app reads <code>public/</code> from disk and needs a server to run. To ship it, you copy the frontend next to the binary, write build flags for each platform, and build each package by hand. laravel pack does that from one file.</p>
+			<div class="cards">
+					<article>
+						<i aria-hidden="true">ϟ</i>
+						<h3>One binary</h3>
+						<p>In embed mode, the app carries <code>public/</code> inside it. Copy one file to a server and run it.</p>
+					</article>
+					<article>
+						<i aria-hidden="true">▣</i>
+						<h3>Native desktop</h3>
+						<p>In desktop mode, the app opens a native window. The end user needs no browser and no terminal.</p>
+					</article>
+					<article>
+						<i aria-hidden="true">⚙</i>
+						<h3>One config</h3>
+						<p><code>laravel-pack.json</code> builds for Linux, Windows, and macOS, each file with its checksum.</p>
+					</article>
+					<article>
+						<i aria-hidden="true">◇</i>
+						<h3>No app code to write</h3>
+						<p>The app's <code>main</code> holds one call. The runtime library holds the rest.</p>
+					</article>
 			</div>
 		</section>
 
 		<section id="how">
-			<div class="wrap">
-				<h2>How it works</h2>
-				<p class="section-lead">The CLI builds the frontend, then builds the app with the frontend inside. At run time, the app serves the frontend from memory and, in desktop mode, opens a window on it.</p>
-				<div class="diagrams">
+			<h2>How it works</h2>
+			<p class="intro">The CLI builds the frontend, then builds the app with the frontend inside. At run time, the app serves the frontend from memory and, in desktop mode, opens a window on it.</p>
+			<div class="cards pipeline">
+					<article>
+						<i aria-hidden="true">◇</i>
+						<h3>Source</h3>
+						<p>Your app and its <code>laravel-pack.json</code></p>
+					</article>
+					<article>
+						<i aria-hidden="true">⚒</i>
+						<h3>Build</h3>
+						<p><code>npm run build</code>, then <code>go build</code> or <code>cargo build</code></p>
+					</article>
+					<article>
+						<i aria-hidden="true">▱</i>
+						<h3>Pack</h3>
+						<p>The binary, the archives, the app bundle, the <code>.deb</code> and the <code>.rpm</code></p>
+					</article>
+					<article>
+						<i aria-hidden="true">↗</i>
+						<h3>Ship</h3>
+						<p>Each file in <code>dist/</code>, with <code>SHA256SUMS</code></p>
+					</article>
+			</div>
+			<div class="diagrams">
 					<figure>
 						<picture data-diagram data-light="diagrams/how-it-builds.svg" data-dark="diagrams/how-it-builds-dark.svg">
 							<source media="(prefers-color-scheme: dark)" srcset="diagrams/how-it-builds-dark.svg">
-							<img src="diagrams/how-it-builds.svg" alt="How laravel-pack builds an app" loading="lazy">
+							<img src="diagrams/how-it-builds.svg" alt="How laravel pack builds an app" loading="lazy">
 						</picture>
 						<figcaption>How it builds.</figcaption>
 					</figure>
@@ -157,15 +108,68 @@ go tool laravel-pack build</code></pre>
 						</picture>
 						<figcaption>How it runs.</figcaption>
 					</figure>
+			</div>
+		</section>
+
+		<section id="start" class="quick">
+			<div>
+				<h2>Quick <em>start</em></h2>
+				<p>Install the CLI, then set up and build your app.</p>
+				<ol>
+						<li>Install the CLI</li>
+						<li>Set up the app with <code>init</code></li>
+						<li>Set the name, the identifier, and the icon in <code>laravel-pack.json</code></li>
+						<li>Check and build</li>
+				</ol>
+			</div>
+			<div class="quick-panel">
+				<div class="tabs" role="tablist" aria-label="Your computer" data-install-tabs>
+					<button type="button" role="tab" data-tab="unix" aria-controls="install-unix" aria-selected="true">Linux and macOS</button>
+					<button type="button" role="tab" data-tab="windows" aria-controls="install-windows" aria-selected="false">Windows</button>
 				</div>
+				<div class="command" id="install-unix" role="tabpanel">
+					<code id="cmd-unix" dir="ltr">curl -fsSL https://mohamed-rekiba.github.io/laravel-pack/install.sh | sh</code>
+					<button class="copy" type="button" data-copy="cmd-unix" data-copied="Copied" data-failed="Select and copy">Copy</button>
+				</div>
+				<div class="command" id="install-windows" role="tabpanel" hidden>
+					<code id="cmd-windows" dir="ltr">powershell -ExecutionPolicy Bypass -c "irm https://mohamed-rekiba.github.io/laravel-pack/install.ps1 | iex"</code>
+					<button class="copy" type="button" data-copy="cmd-windows" data-copied="Copied" data-failed="Select and copy">Copy</button>
+				</div>
+				<p class="note">The script checks the download against the release's <code>SHA256SUMS</code>, and installs nothing when they do not match. Read it first: <a href="install.sh">install.sh</a>, <a href="install.ps1">install.ps1</a>.</p>
+
+				<div class="terminal" role="group" aria-label="Commands">
+					<div class="terminal-bar"><span class="dots" aria-hidden="true"><span></span><span></span><span></span></span><button class="copy" type="button" data-copy="cmd-start" data-copied="Copied" data-failed="Select and copy">Copy</button></div>
+<pre id="cmd-start" dir="ltr"><span class="comment"># Set up the app. init prints each change.</span>
+laravel-pack init --mode desktop
+
+<span class="comment"># Set the name, the identifier, and the icon. Then:</span>
+laravel-pack check
+laravel-pack build</pre>
+				</div>
+				<p class="note">In a Go app, <code>init</code> adds the runtime library to <code>go.mod</code>, and changes <code>laravel.Run</code> in <code>main.go</code> to <code>pack.Run</code>.</p>
+				<p class="note">In a Rust app, <code>init</code> adds the crate <code>laravel-pack</code> as an optional dependency, and puts <code>laravel_pack::run</code> in <code>src/main.rs</code> behind its feature. A plain <code>cargo build</code> works as before.</p>
+				<a class="docs" href="https://github.com/mohamed-rekiba/laravel-pack#readme">Read the documentation ↗</a>
 			</div>
 		</section>
 	</main>
 
-	<footer>
-		<div class="wrap">
-			<p>laravel-pack is open source. <a href="https://github.com/mohamed-rekiba/laravel-pack">Source on GitHub</a>.</p>
-			<p>Set in Ubuntu, Noto Kufi Arabic, and Noto Naskh Arabic, from Google Fonts.</p>
+	<footer class="wrap">
+		<div>
+			<a class="brand" href="./"><span class="logo" aria-hidden="true">◈</span> laravel pack</a>
+			<p>laravel pack is open source. It builds, packs, and ships Laravel for Go and Laravel for Rust apps.</p>
+			<p class="fonts">Set in Ubuntu, Noto Kufi Arabic, and Noto Naskh Arabic, served from this site.</p>
+		</div>
+		<div>
+			<strong>Product</strong>
+			<a href="#why">Why</a>
+			<a href="#how">How it works</a>
+			<a href="#start">Quick start</a>
+		</div>
+		<div>
+			<strong>Resources</strong>
+			<a href="https://github.com/mohamed-rekiba/laravel-pack">GitHub ↗</a>
+			<a href="https://github.com/mohamed-rekiba/laravel-pack#readme">Documentation ↗</a>
+			<a href="https://github.com/mohamed-rekiba/laravel-pack/issues">Issues ↗</a>
 		</div>
 	</footer>
 </body>
