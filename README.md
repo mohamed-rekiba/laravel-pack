@@ -61,10 +61,10 @@ What you get:
    }
    ```
 
-4. Check the config, then build:
+4. Check the app and this computer, then build:
 
    ```sh
-   go tool laravel-pack check
+   go tool laravel-pack doctor
    go tool laravel-pack build
    ```
 
