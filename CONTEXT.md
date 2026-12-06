@@ -94,3 +94,19 @@ _Avoid_: app folder
 **Desktop entry**
 The `.desktop` file that lists the app in the Linux app menu and gives the window its icon.
 _Avoid_: launcher file
+
+**Env defaults**
+The settings that are not secret, in the `env` object of the config. The generated file embeds them.
+_Avoid_: embedded env, baked env
+
+**Keychain**
+The store of secrets of the operating system: Keychain on macOS, Credential Manager on Windows, and the Secret Service on Linux.
+_Avoid_: keyring, vault
+
+**Launch secret**
+The random value that the runtime library makes on each start in desktop mode. Only the window knows it.
+_Avoid_: session token, window token
+
+**Sign command**
+The command in the config that the CLI runs to sign each `.exe` or app bundle.
+_Avoid_: signing hook
