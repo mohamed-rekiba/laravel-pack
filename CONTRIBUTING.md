@@ -71,6 +71,9 @@ Release Please reads these messages. It opens a release pull request with the ne
 
 Merge pull requests with a squash merge, and give the pull request a title in the same form. The title becomes the commit message on `main`.
 
-When you merge the release pull request, the release workflow uploads the CLI binaries and the schema to the GitHub release, and publishes the crate `laravel-pack` to crates.io at the same version. `laravel-pack init` adds the crate at the CLI's version to a Rust app, so a release whose crate is not on crates.io breaks `init` for Rust apps.
+When you merge the release pull request, the release workflow uploads the CLI binaries and the schema to the GitHub release. Then it starts `publish-crate.yml`, which publishes the crate `laravel-pack` to crates.io at the same version. `laravel-pack init` adds the crate at the CLI's version to a Rust app, so a release whose crate is not on crates.io breaks `init` for Rust apps. To publish a release again, run `gh workflow run publish-crate.yml -f tag=<tag>`. A version that is already on crates.io is not published again.
 
-The workflow publishes with crates.io trusted publishing, so the repository keeps no crates.io token. Trusted publishing works only for a crate that is already on crates.io, with a trusted publisher set on the crate's settings page: the owner `mohamed-rekiba`, the repository `laravel-pack`, and the workflow `release-please.yml`.
+`publish-crate.yml` gets its crates.io token in one of two ways:
+
+- Trusted publishing, when the crate's settings on crates.io name a trusted publisher: GitHub, the owner `mohamed-rekiba`, the repository `laravel-pack`, and the workflow `publish-crate.yml`. The run trades its GitHub identity for a token that lasts 30 minutes, so the repository keeps no token.
+- The `CARGO_REGISTRY_TOKEN` secret, an API token from crates.io with the scopes `publish-new` and `publish-update` for the crate `laravel-pack`. crates.io allows trusted publishing only for a crate that exists, so the first release of the crate needs this secret. After it, set the trusted publisher, and delete the secret.
