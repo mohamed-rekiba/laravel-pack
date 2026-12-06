@@ -121,13 +121,14 @@ What it costs:
   [the generated file](docs/adr/0001-a-generated-file-joins-the-app.md),
   [Wails for the window](docs/adr/0002-wails-for-the-window.md),
   [the embedded assets on disk](docs/adr/0003-write-embedded-assets-to-disk.md),
-  [every target in Go](docs/adr/0004-build-every-target-in-go.md),
+  [every target in Go](docs/adr/0004-build-every-target-in-go.md) (superseded by 0011),
   [a local server for the window](docs/adr/0005-a-local-server-for-the-window.md),
   [settings and secrets](docs/adr/0006-settings-and-secrets.md),
   [hardening and signing each build](docs/adr/0007-harden-and-sign-each-build.md),
   [a launch secret for the window](docs/adr/0008-a-launch-secret-for-the-window.md),
-  [GTK4 on Linux](docs/adr/0009-gtk4-on-linux.md), and
-  [no direct connection for the window](docs/adr/0010-no-direct-connection-for-the-window.md), and
+  [GTK4 on Linux](docs/adr/0009-gtk4-on-linux.md),
+  [no direct connection for the window](docs/adr/0010-no-direct-connection-for-the-window.md),
+  [build and sign every target in Go](docs/adr/0011-build-and-sign-every-target-in-go.md), and
   [a Rust runtime library](docs/adr/0012-a-rust-runtime-library.md).
 - [Word list](CONTEXT.md): the terms these documents use.
 - [Schema](laravel-pack.schema.json): the JSON Schema of `laravel-pack.json`, for your editor.
