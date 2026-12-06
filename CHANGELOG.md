@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/mohamed-rekiba/laravel-pack-go/compare/v0.1.0...v0.2.0) (2026-12-06)
+
+
+### Features
+
+* **cli:** add the build command for binary targets ([7b1f802](https://github.com/mohamed-rekiba/laravel-pack-go/commit/7b1f802f58bf1c7aed7c48cad97967d4378db730))
+
 ## 0.1.0 (2026-12-06)
 
 
