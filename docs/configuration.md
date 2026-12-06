@@ -2,13 +2,18 @@
 
 The config is `laravel-pack.json`, in the root of the app. The CLI reads it on each build. The runtime library reads the copy that the generated file embeds.
 
-Set `$schema` to the schema file of laravel-pack-go, `laravel-pack.schema.json`, and your editor completes and checks each field.
+Set `$schema` to the schema of laravel-pack-go, and your editor completes and checks each field. Each release holds the schema as the file `laravel-pack.schema.json`:
+
+- The latest release: `https://github.com/mohamed-rekiba/laravel-pack-go/releases/latest/download/laravel-pack.schema.json`
+- One release: `https://github.com/mohamed-rekiba/laravel-pack-go/releases/download/v0.1.0/laravel-pack.schema.json` <!-- x-release-please-version -->
+
+Use the URL of the version that the `go.mod` of your app requires. Then your editor checks the fields that this version knows, and no field that a later version adds.
 
 ## A full example
 
 ```json
 {
-  "$schema": "https://raw.githubusercontent.com/mohamed-rekiba/laravel-pack-go/main/laravel-pack.schema.json",
+  "$schema": "https://github.com/mohamed-rekiba/laravel-pack-go/releases/latest/download/laravel-pack.schema.json",
   "name": "Notes",
   "slug": "notes",
   "version": "1.2.0",
