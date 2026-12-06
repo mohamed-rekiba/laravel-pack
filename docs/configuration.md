@@ -9,6 +9,8 @@ Set `$schema` to the schema of laravel-pack, and your editor completes and check
 
 Use the URL of the version that the `go.mod` of your app requires. Then your editor checks the fields that this version knows, and no field that a later version adds.
 
+`go tool laravel-pack init` writes the URL of the CLI's own version. `check` and `build` warn when `$schema` is not set, or pins another release. A CLI built from source uses the URL of the latest release.
+
 ## A full example
 
 ```json
@@ -152,4 +154,7 @@ The CLI stops with an error, and names the field, when:
 - the app icon is not a square PNG of at least 512 by 512 pixels;
 - `deb` or `rpm` is a target and `publisher` is missing;
 - `macos.targets` names `app` in embed mode;
+- a target or an architecture is not one that its platform lists, or is there twice;
 - desktop mode builds for Linux on a computer that is not Linux, because that build needs CGO and the WebKitGTK headers.
+
+The CLI warns, and goes on, when `$schema` is not set, or pins a release other than the CLI's own.

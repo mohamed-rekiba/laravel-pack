@@ -101,3 +101,19 @@ func TestParseChecksSignCommands(t *testing.T) {
 		}
 	}
 }
+
+func TestParseChecksTheRulesBetweenFields(t *testing.T) {
+	for _, tt := range []struct{ extra, field string }{
+		{`"linux": {"targets": ["deb"]}`, "publisher"},
+		{`"macos": {"targets": ["app"]}`, "macos.targets"},
+		{`"linux": {"targets": ["snap"]}`, "linux.targets"},
+		{`"windows": {"arch": ["386"]}`, "windows.arch"},
+		{`"macos": {"arch": ["arm64", "arm64"]}`, "macos.arch"},
+	} {
+		_, err := Parse([]byte(`{"name": "Notes", "slug": "notes", "version": "1.0.0",
+			"identifier": "com.example.notes", "icon": "icon.png", ` + tt.extra + `}`))
+		if err == nil || !strings.Contains(err.Error(), tt.field+":") {
+			t.Errorf("%s: err = %v, want an error on %s", tt.extra, err, tt.field)
+		}
+	}
+}

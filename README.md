@@ -20,28 +20,29 @@ What you get:
 
 ## Start
 
-1. Add the runtime library and the CLI to your app:
+1. Add the CLI to your app. This also adds the runtime library:
 
    ```sh
-   go get github.com/mohamed-rekiba/laravel-pack
    go get -tool github.com/mohamed-rekiba/laravel-pack/cmd/laravel-pack
    ```
 
-2. Change `main.go` to call the runtime library:
+2. Set up the app:
 
-   ```go
-   package main
-
-   import (
-       pack "github.com/mohamed-rekiba/laravel-pack"
-
-       "app/bootstrap"
-   )
-
-   func main() { pack.Run(bootstrap.Options()) }
+   ```sh
+   go tool laravel-pack init --mode desktop
    ```
 
-3. Write `laravel-pack.json` in the root of your app:
+   `init` makes every change the app needs, and prints each one:
+
+   - It writes `laravel-pack.json`, with `$schema` pinned to the CLI's own version.
+   - It writes a placeholder app icon, when the icon is not there.
+   - It changes `main.go` to call `pack.Run` in place of `laravel.Run`.
+   - It writes the generated file, `laravelpack_gen.go`. Commit it with the app.
+   - It adds the output folder to `.gitignore`, and runs `go mod tidy`.
+
+   It does not replace a file that is there, so you can run it again. `--dry-run` prints the changes and makes none. Leave out `--mode` for embed mode.
+
+3. In `laravel-pack.json`, set the name, the identifier, and the app icon, and add the platforms:
 
    ```json
    {
@@ -58,9 +59,10 @@ What you get:
    }
    ```
 
-4. Build:
+4. Check the config, then build:
 
    ```sh
+   go tool laravel-pack check
    go tool laravel-pack build
    ```
 
