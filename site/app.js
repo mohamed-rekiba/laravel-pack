@@ -187,3 +187,9 @@ for (const link of document.querySelectorAll(".diagram a")) {
 		link.href = link.querySelector("img").currentSrc;
 	});
 }
+
+// The year of the copyright line is the year now. The HTML holds one for a
+// visitor without JavaScript.
+for (const year of document.querySelectorAll("[data-year]")) {
+	year.textContent = String(new Date().getFullYear());
+}

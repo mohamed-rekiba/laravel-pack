@@ -622,11 +622,6 @@ figcaption {
 	font-size: 15px;
 }
 
-.foot .brand {
-	color: var(--fg);
-	font-size: 16px;
-}
-
 .foot nav {
 	display: flex;
 	gap: 24px;
