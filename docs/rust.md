@@ -39,7 +39,7 @@ The CLI finds the language from the root of the app: `go.mod` for Go, and else `
 3. Check and build:
 
    ```sh
-   laravel-pack check
+   laravel-pack doctor
    laravel-pack build
    ```
 
@@ -104,7 +104,7 @@ It makes the same targets from the binary as for Go. See [Targets](targets.md).
 | Windows | `x86_64-pc-windows-msvc` | `aarch64-pc-windows-msvc` |
 | macOS | `x86_64-apple-darwin` | `aarch64-apple-darwin` |
 
-Before it builds, the CLI checks:
+Before it builds, the CLI checks these items. `laravel-pack doctor` checks them too, and builds nothing:
 
 - `Cargo.toml` depends on `laravel-pack`, as an optional dependency, by that name;
 - `src/main.rs` calls `laravel_pack::run`;
