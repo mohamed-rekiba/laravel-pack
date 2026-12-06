@@ -26,6 +26,19 @@ func fakeCommands(t *testing.T) *[]*exec.Cmd {
 			out := cmd.Args[slices.Index(cmd.Args, "-o")+1]
 			return os.WriteFile(out, []byte("binary for "+envOf(cmd, "GOOS")+"/"+envOf(cmd, "GOARCH")), 0o755)
 		}
+		if cmd.Args[0] == "cargo" {
+			// fakeCargo puts the target folder in the app.
+			triple := cmd.Args[slices.Index(cmd.Args, "--target")+1]
+			bin := cmd.Args[slices.Index(cmd.Args, "--bin")+1]
+			if strings.Contains(triple, "windows") {
+				bin += ".exe"
+			}
+			out := filepath.Join(cmd.Dir, "target", triple, "release", bin)
+			if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+				return err
+			}
+			return os.WriteFile(out, []byte("binary for "+triple), 0o755)
+		}
 		manifest := filepath.Join(cmd.Dir, "public", "build", "manifest.json")
 		if err := os.MkdirAll(filepath.Dir(manifest), 0o755); err != nil {
 			return err
@@ -235,6 +248,31 @@ func TestBuildMakesTheSameBytesTwice(t *testing.T) {
 	}
 	if !bytes.Equal(sums[0], sums[1]) {
 		t.Errorf("two builds differ:\n%s\n%s", sums[0], sums[1])
+	}
+}
+
+func TestBuildStopsWhenAGoBinaryHoldsTheHomeFolder(t *testing.T) {
+	fakeCommands(t)
+	setHost(t, "linux", "amd64")
+	home := filepath.Join(t.TempDir(), "home", "someone")
+	t.Setenv("HOME", home)
+	dir := buildApp(t, "")
+	old := runCommand
+	runCommand = func(cmd *exec.Cmd) error {
+		if err := old(cmd); err != nil || cmd.Args[0] != "go" {
+			return err
+		}
+		out := cmd.Args[slices.Index(cmd.Args, "-o")+1]
+		return os.WriteFile(out, []byte("dep\t=> "+home+"/src/runtime\n"), 0o755)
+	}
+	t.Cleanup(func() { runCommand = old })
+
+	code, _, stderr := runCLI(t, dir, "build")
+	if code != 1 || !strings.Contains(stderr, home+"/src/runtime") {
+		t.Errorf("build = %d, %s\nwant 1 and the path that the binary holds", code, stderr)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "dist", "notes-1.2.0-linux-amd64")); err == nil {
+		t.Error("build wrote the binary target that holds the home folder")
 	}
 }
 

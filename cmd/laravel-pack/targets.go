@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"fmt"
 	"image"
 	"io"
@@ -31,8 +32,10 @@ type packer struct {
 	icon        image.Image
 	mtime       time.Time
 	// staging holds each compiled binary before it becomes the targets.
-	staging        string
-	gpgKey         string
+	staging string
+	gpgKey  string
+	// rust is the Rust app, or nil for a Go app.
+	rust           *rustApp
 	stdout, stderr io.Writer
 	// made lists the files for SHA256SUMS.
 	made []string
@@ -87,6 +90,9 @@ func checkGPGKey() (string, error) {
 func (pk *packer) compile(p platform, arch string) (string, error) {
 	name := binaryName(pk.cfg, p, arch)
 	out := filepath.Join(pk.staging, name)
+	if pk.rust != nil {
+		return out, pk.compileRust(p, arch, out)
+	}
 	if p.goos == "windows" {
 		syso := filepath.Join(pk.dir, "laravelpack_windows_"+arch+".syso")
 		if err := pk.writeResources(syso, arch, name); err != nil {
@@ -102,7 +108,41 @@ func (pk *packer) compile(p platform, arch string) (string, error) {
 	if err := runCommand(cmd); err != nil {
 		return "", fmt.Errorf("go build for %s/%s: %w", p.name, arch, err)
 	}
+	data, err := os.ReadFile(out)
+	if err != nil {
+		return "", err
+	}
+	if err := checkLocalPaths(data); err != nil {
+		return "", fmt.Errorf("%s/%s: %w", p.name, arch, err)
+	}
 	return out, nil
+}
+
+// compileRust builds the binary of a Rust app with cargo, and copies it to
+// out. The binary has no Windows resources: no icon and no version.
+func (pk *packer) compileRust(p platform, arch, out string) error {
+	link, err := cargoHomeLink()
+	if err != nil {
+		return err
+	}
+	say(pk.stdout, "build   %s/%s\n", p.name, arch)
+	cmd := cargoBuild(pk.dir, pk.cfg, *pk.rust, p, arch, link)
+	cmd.Stdout, cmd.Stderr = pk.stdout, pk.stderr
+	if err := runCommand(cmd); err != nil {
+		return fmt.Errorf("cargo build for %s/%s: %w", p.name, arch, err)
+	}
+	bin := pk.rust.bin
+	if p.goos == "windows" {
+		bin += ".exe"
+	}
+	data, err := os.ReadFile(filepath.Join(pk.rust.targetDir, rustTriples[p.goos+"/"+arch], "release", bin))
+	if err != nil {
+		return err
+	}
+	if err := checkLocalPaths(data); err != nil {
+		return fmt.Errorf("%s/%s: %w", p.name, arch, err)
+	}
+	return os.WriteFile(out, data, 0o755)
 }
 
 func (pk *packer) writeResources(path, arch, fileName string) error {
@@ -188,7 +228,7 @@ func (pk *packer) linux(p platform, arch, binPath, name string) error {
 			continue
 		}
 		pkg := targets.Package{
-			Format: format, Arch: arch, Binary: binary, MTime: pk.mtime,
+			Format: format, Arch: arch, Binary: binary, MTime: pk.mtime, Rust: pk.rust != nil,
 			Key: pk.gpgKey, Passphrase: os.Getenv(gpgPassphraseEnv),
 		}
 		if pk.cfg.Mode == config.Desktop {
@@ -325,4 +365,32 @@ func (pk *packer) macos(p platform, arch, binPath, name string) error {
 		return err
 	}
 	return pk.write(name+".zip", archive, 0o644)
+}
+
+// checkLocalPaths returns an error when a binary holds the home folder of
+// the builder. Build checks the binary of a Go app and of a Rust app.
+func checkLocalPaths(binary []byte) error {
+	// Without a home folder, no path can show it.
+	home, _ := os.UserHomeDir()
+	if len(home) < 2 {
+		return nil
+	}
+	forms := []string{home}
+	if slashed := filepath.ToSlash(home); slashed != home {
+		forms = append(forms, slashed)
+	}
+	for _, form := range forms {
+		at := bytes.Index(binary, []byte(form))
+		if at < 0 {
+			continue
+		}
+		end := at + len(form)
+		for end < len(binary) && end-at < 200 && binary[end] >= 0x20 && binary[end] < 0x7f {
+			end++
+		}
+		return fmt.Errorf("the binary holds the path %s, which shows the home folder of this computer. "+
+			"A dependency in the home folder writes its folder into the binary: a Go module of a replace "+
+			"directive, or a crate that reads CARGO_MANIFEST_DIR. Move it out of the home folder", binary[at:end])
+	}
+	return nil
 }

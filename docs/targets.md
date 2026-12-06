@@ -19,12 +19,12 @@ The OS packages install these files:
 | The desktop entry | `/usr/share/applications/com.example.notes.desktop` | Desktop |
 | The app icon, in each size | `/usr/share/icons/hicolor/<size>/apps/com.example.notes.png` | Desktop |
 
-In desktop mode, the OS packages depend on GTK4 and WebKitGTK 6.0, so the package manager installs them with the app:
+In desktop mode, the OS packages depend on the webview libraries, so the package manager installs them with the app. A Go app loads GTK4 and WebKitGTK 6.0. A [Rust app](rust.md) loads GTK3, WebKitGTK 4.1, and libdbus for the keychain.
 
-| Package | Depends on |
-|---|---|
-| `.deb` | `libgtk-4-1` and `libwebkitgtk-6.0-4`, the Debian and Ubuntu packages |
-| `.rpm` | `libgtk-4.so.1()(64bit)` and `libwebkitgtk-6.0.so.4()(64bit)`, the library names that each rpm distribution provides |
+| Package | A Go app depends on | A Rust app depends on |
+|---|---|---|
+| `.deb`: the Debian and Ubuntu packages | `libgtk-4-1` and `libwebkitgtk-6.0-4` | `libgtk-3-0`, `libwebkit2gtk-4.1-0`, and `libdbus-1-3` |
+| `.rpm`: the library names that each rpm distribution provides | `libgtk-4.so.1()(64bit)` and `libwebkitgtk-6.0.so.4()(64bit)` | `libgtk-3.so.0()(64bit)`, `libwebkit2gtk-4.1.so.0()(64bit)`, and `libdbus-1.so.3()(64bit)` |
 
 `linux.depends` adds more. When the app finds its desktop entry installed, it does not write one to `~/.local/share`.
 
@@ -32,7 +32,7 @@ In desktop mode, the OS packages depend on GTK4 and WebKitGTK 6.0, so the packag
 
 | Target | What the CLI writes | What it holds |
 |---|---|---|
-| `exe` | `notes-1.2.0-windows-amd64.exe` | The app, with the app icon, the version, and a manifest for screens with high DPI inside it. In desktop mode it starts with no console window. |
+| `exe` | `notes-1.2.0-windows-amd64.exe` | The app, with the app icon, the version, and a manifest for screens with high DPI inside it. A [Rust app](rust.md#windows) has none of the three. In desktop mode it starts with no console window. |
 | `zip` | `notes-1.2.0-windows-amd64.zip` | The `.exe`, as `notes-1.2.0-windows-amd64/notes.exe`. |
 
 The end user needs the WebView2 runtime in desktop mode. Windows 10 and 11 include it.
@@ -54,6 +54,7 @@ macOS blocks an app bundle that is not notarized when the end user downloads it.
 | `-trimpath` and `-ldflags="-s -w -buildid= -B none"` | The binary holds no paths of your computer, no symbol table, no debug data, and no build ID of Go or of the C linker. |
 | The same bytes from the same source | Anyone can build a release again and compare it. Archive and package entries are in a fixed order, with the time from `SOURCE_DATE_EPOCH`, or else from the last commit. With neither, the CLI warns and uses the time of the build. A signed target differs each time, because the signature holds its own time. |
 | `SHA256SUMS` in the output folder | One line for each target file, so an end user can check a download. The app bundle is a folder, so it has no line: ship the `.zip`. |
+| A check of each binary for the home folder | The CLI stops when a binary holds the path of your home folder, and names the path. It shows your user name. |
 | A signature, when you set it up | See [Securing an app: signing](securing-an-app.md#signing). |
 
 See [decision 0007](adr/0007-harden-and-sign-each-build.md) and [decision 0004](adr/0004-build-and-sign-every-target-in-go.md).

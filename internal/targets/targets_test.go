@@ -121,6 +121,24 @@ func TestLinuxPackageInEmbedModeHoldsOnlyTheApp(t *testing.T) {
 	}
 }
 
+func TestTheRPMOfARustDesktopAppNeedsGTK3(t *testing.T) {
+	_, data, err := LinuxPackage(testConfig(t, config.Desktop), Package{
+		Format: "rpm", Arch: "amd64", Binary: []byte("binary"), Entry: []byte("[Desktop Entry]\n"),
+		Rust: true, MTime: mtime,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"libgtk-3.so.0()(64bit)", "libwebkit2gtk-4.1.so.0()(64bit)", "libdbus-1.so.3()(64bit)"} {
+		if !bytes.Contains(data, []byte(want)) {
+			t.Errorf("the rpm does not need %s", want)
+		}
+	}
+	if bytes.Contains(data, []byte("libwebkitgtk-6.0")) {
+		t.Error("the rpm needs the WebKitGTK of the Go runtime library")
+	}
+}
+
 func TestLinuxPackagesAreSignedWithTheKey(t *testing.T) {
 	key := throwawayKey(t)
 	_, plain := linuxPackage(t, "deb", config.Desktop, "")
