@@ -70,3 +70,7 @@ Release Please reads these messages. It opens a release pull request with the ne
 - `!` after the type, or a `BREAKING CHANGE:` footer, raises the major version. Before 1.0.0 it raises the minor version.
 
 Merge pull requests with a squash merge, and give the pull request a title in the same form. The title becomes the commit message on `main`.
+
+When you merge the release pull request, the release workflow uploads the CLI binaries and the schema to the GitHub release, and publishes the crate `laravel-pack` to crates.io at the same version. `laravel-pack init` adds the crate at the CLI's version to a Rust app, so a release whose crate is not on crates.io breaks `init` for Rust apps.
+
+The workflow publishes with crates.io trusted publishing, so the repository keeps no crates.io token. Trusted publishing works only for a crate that is already on crates.io, with a trusted publisher set on the crate's settings page: the owner `mohamed-rekiba`, the repository `laravel-pack`, and the workflow `release-please.yml`.

@@ -8,6 +8,8 @@ permissions:
   contents: write
   issues: write
   pull-requests: write
+  # For crates.io trusted publishing.
+  id-token: write
 
 jobs:
   release-please:
@@ -69,3 +71,21 @@ jobs:
         env:
           TAG: ${{ steps.release.outputs.tag_name }}
         run: curl -fsS "https://proxy.golang.org/github.com/mohamed-rekiba/laravel-pack/@v/$TAG.info"
+
+      # init adds the crate at the CLI's version to a Rust app, so each
+      # release publishes the crate. crates.io trusted publishing trades the
+      # workflow's GitHub identity for a publish token that lasts 30 minutes.
+      # It works only after the crate exists on crates.io and has a trusted
+      # publisher set for this repository and this workflow file.
+      - if: ${{ steps.release.outputs.release_created }}
+        run: |
+          sudo apt-get update && sudo apt-get install -y libdbus-1-dev pkg-config
+          rustup toolchain install 1.99 --profile minimal && rustup default 1.99
+      - if: ${{ steps.release.outputs.release_created }}
+        id: crates-io
+        uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+      - if: ${{ steps.release.outputs.release_created }}
+        working-directory: rust
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.crates-io.outputs.token }}
+        run: cargo publish --locked
