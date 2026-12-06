@@ -101,11 +101,11 @@ The window uses Wails v3. See [decision 0002](adr/0002-wails-for-the-window.md).
 
 | Platform | Webview | App icon in the window and the taskbar | Logs |
 |---|---|---|---|
-| Linux | WebKitGTK 4.1 | From the desktop entry. On the first start of a raw binary, the runtime library writes a desktop entry and the icon to `~/.local/share`. An OS package installs them for every user. | `stderr` |
+| Linux | WebKitGTK 6.0, with GTK4 | From the desktop entry. On the first start of a raw binary, the runtime library writes a desktop entry and the icon to `~/.local/share`. An OS package installs them for every user. | `stderr` |
 | Windows | WebView2 | From the icon inside the `.exe`. | Daily files in `storage/logs`, because a GUI program has no console. `LOG_CHANNEL` in `.env` wins. |
 | macOS | WKWebView | From the app bundle. | `stderr` |
 
-On Linux, the Wayland compositor takes the icon of a window from the desktop entry whose name matches the window's app ID. GTK3 cannot send the icon itself. The runtime library sets the app ID to the identifier, so the desktop entry is `<identifier>.desktop`.
+On Linux, the Wayland compositor takes the icon of a window from the desktop entry whose name matches the window's app ID. GTK cannot send the icon itself. The runtime library sets the app ID to the identifier, so the desktop entry is `<identifier>.desktop`.
 
 ## What the CLI does
 
@@ -124,7 +124,7 @@ The CLI reads its own version from the Go build information. So it knows the ver
 2. It runs the frontend build command of the config, `npm run build` by default, unless `--skip-assets` is set.
 3. It writes the generated file.
 4. It makes the icons of the platform from the app icon: PNG files in each size for Linux, an `.ico` for Windows, and an `.icns` for macOS.
-5. It runs `go build` with the tags of the mode and the platform, for each architecture in the config, with `-trimpath` and `-ldflags="-s -w -buildid="`.
+5. It runs `go build` with the tags of the mode and the platform, for each architecture in the config, with `-trimpath` and `-ldflags="-s -w -buildid="`. For desktop mode on Linux, it sets `CGO_CFLAGS=-Wno-deprecated-declarations`: the C code of Wails calls X11 functions that GTK4 marks deprecated, and the warnings are not about the app.
 6. It runs the sign command of the platform on each `.exe` or app bundle, when the config sets one.
 7. It makes each target from the binary, and writes it to the output folder. It signs the `.deb` and `.rpm` when `LARAVEL_PACK_GPG_KEY` is set.
 8. It writes `SHA256SUMS` to the output folder.
@@ -134,8 +134,10 @@ The CLI makes the icons, the app bundle, the Windows resources, and the OS packa
 | Mode and platform | Go build tags | CGO | Builds on |
 |---|---|---|---|
 | Embed mode, any platform | `laravelpack` | Off | Any platform |
-| Desktop mode, Linux | `laravelpack gtk3` | On | Linux only |
+| Desktop mode, Linux | `laravelpack` | On | Linux only |
 | Desktop mode, Windows | `laravelpack` | Off | Any platform |
 | Desktop mode, macOS | `laravelpack purego` | Off | Any platform |
+
+Desktop mode on Linux uses GTK4 and WebKitGTK 6.0. See [decision 0009](adr/0009-gtk4-on-linux.md).
 
 [Targets](targets.md) lists each target.

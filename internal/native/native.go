@@ -64,7 +64,7 @@ func DefaultEnv(dir, name, value string) error {
 }
 
 // Entry is a Linux desktop entry. Wayland compositors take a window's icon
-// from the entry whose file name matches the window's app ID; GTK3 cannot
+// from the entry whose file name matches the window's app ID; GTK cannot
 // send the icon itself.
 type Entry struct {
 	// ID is the app ID and the file name, without .desktop.
