@@ -81,6 +81,10 @@ An end user checks a file with:
 gh attestation verify notes-1.2.0-linux-amd64 --repo example/notes
 ```
 
+## Installing the CLI
+
+The install scripts on the site, `install.sh` and `install.ps1`, download the CLI binary and `SHA256SUMS` from the GitHub release, over HTTPS. They compare the SHA-256 of the binary with its line in `SHA256SUMS`, and stop before they install when the two differ. Both files come from the same release, so this check finds a broken or changed download, not a changed release. To check where the binary came from, read the script first, then compare the sums with the release page on GitHub.
+
 ## The running app
 
 In desktop mode, the app's server listens on `127.0.0.1` and answers only the window. On each start, the runtime library makes a launch secret that only the window knows, and the server answers 403 to every request without it. See [decision 0008](adr/0008-a-launch-secret-for-the-window.md).

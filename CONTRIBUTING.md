@@ -38,6 +38,19 @@ The path is the folder of your copy, relative to the app. Do not commit the `rep
 go mod edit -dropreplace=github.com/mohamed-rekiba/laravel-pack
 ```
 
+## Change the site
+
+The site is in `site/`: the English page, the Arabic page in `site/ar/`, the CSS, the script, and the install scripts. `make site` copies it, with the diagrams, to `dist/site`. To preview it, serve that folder:
+
+```sh
+make site-check
+python3 -m http.server -d dist/site 8000
+```
+
+`make site-check` fails when a page links to a local file that is not there. CI also runs `shellcheck` on `install.sh` and PSScriptAnalyzer on `install.ps1`. The Pages workflow deploys the site from `main`.
+
+The pages load their fonts from Google Fonts: Ubuntu and Ubuntu Mono for Latin text and code, Noto Kufi Arabic for the Arabic interface, and Noto Naskh Arabic for Arabic paragraphs.
+
 ## Change the config
 
 When you change a field of `laravel-pack.json`, change these together. A test fails when they differ:

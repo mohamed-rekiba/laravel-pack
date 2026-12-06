@@ -3,7 +3,7 @@
 GOLANGCI_LINT ?= go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
 
 .DEFAULT_GOAL := help
-.PHONY: help hooks fmt fmt-check vet lint test check dist-cli
+.PHONY: help hooks fmt fmt-check vet lint test check dist-cli site site-check
 
 help: ## Show the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
@@ -47,3 +47,13 @@ dist-cli: ## Build the CLI for each platform into dist/cli, with SHA256SUMS
 		names="$$names $$name"; \
 	done; \
 	cd dist/cli && sha256sum $$names > SHA256SUMS
+
+# The site is served from GitHub Pages. It holds the install scripts, so the
+# install commands do not depend on a branch of the repository.
+site: ## Build the site into dist/site, with the diagrams
+	@mkdir -p dist/site/diagrams
+	cp -R site/. dist/site/
+	cp docs/diagrams/*.svg dist/site/diagrams/
+
+site-check: site ## Check the local links of the site
+	python3 scripts/check_site.py
