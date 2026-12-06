@@ -1,0 +1,27 @@
+version: "2"
+
+run:
+  # purego and gtk3 let the desktop package load without CGO or WebKit headers.
+  build-tags:
+    - gtk3
+    - purego
+
+linters:
+  default: standard
+  enable:
+    - bodyclose
+    - errorlint
+    - gocritic
+    - misspell
+    - nilerr
+    - unconvert
+    - usestdlibvars
+
+formatters:
+  enable:
+    - gofmt
+    - goimports
+  settings:
+    goimports:
+      local-prefixes:
+        - github.com/mohamed-rekiba/laravel-pack
