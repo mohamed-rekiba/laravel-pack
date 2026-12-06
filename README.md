@@ -107,7 +107,7 @@ What it costs:
   [GTK4 on Linux](docs/adr/0009-gtk4-on-linux.md).
 - [Word list](CONTEXT.md): the terms these documents use.
 - [Schema](laravel-pack.schema.json): the JSON Schema of `laravel-pack.json`, for your editor.
-- [Contributing](CONTRIBUTING.md): how to set up, check a change, and write a commit message.
+- [Contributing](CONTRIBUTING.md): how to set up, check a change, try it in an app, and write a commit message.
 - [Security](SECURITY.md): how to report a security problem.
 
 ## License
