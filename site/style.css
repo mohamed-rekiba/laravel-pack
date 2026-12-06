@@ -555,10 +555,6 @@ footer p {
 	max-width: 380px;
 }
 
-footer .fonts {
-	font-size: 13px;
-}
-
 footer div > a:not(.brand) {
 	display: block;
 	color: var(--muted);
