@@ -6,11 +6,9 @@
 ### ⚠ BREAKING CHANGES
 
 * the module path is now github.com/mohamed-rekiba/laravel-pack. Drop the old tool, add the new one, and run go tool laravel-pack init. See docs/upgrading.md.
-* the module path is now github.com/mohamed-rekiba/laravel-pack. Drop the old tool, add the new one, and run go tool laravel-pack init. See docs/upgrading.md.
 
 ### Features
 
-* add env defaults, APP_KEY in the keychain, and the launch secret ([ba84868](https://github.com/mohamed-rekiba/laravel-pack/commit/ba8486815436e90dd1d5a85afc2e205c6a61e508))
 * add env defaults, APP_KEY in the keychain, and the launch secret ([523f9fc](https://github.com/mohamed-rekiba/laravel-pack/commit/523f9fc54816ec1f70aa564e18cf9b6043489a18))
 * **cli:** build the archives, the app bundle, and the OS packages ([#13](https://github.com/mohamed-rekiba/laravel-pack/issues/13)) ([74ad3a3](https://github.com/mohamed-rekiba/laravel-pack/commit/74ad3a3c23d6f03c9a520e6cc9fa3477e7f7b511))
 * **rust:** add the Rust runtime library and build Rust apps ([#15](https://github.com/mohamed-rekiba/laravel-pack/issues/15)) ([6613a4d](https://github.com/mohamed-rekiba/laravel-pack/commit/6613a4dd603f5fa83ce431cdf21bdae9e306ceaa))
@@ -27,7 +25,6 @@
 ### Code Refactoring
 
 * move the module to github.com/mohamed-rekiba/laravel-pack ([be3473f](https://github.com/mohamed-rekiba/laravel-pack/commit/be3473f56f46e9c2426c8aad666a6b76a968c8e0))
-* move the module to github.com/mohamed-rekiba/laravel-pack ([378c05b](https://github.com/mohamed-rekiba/laravel-pack/commit/378c05bae14c886b9e73c84abd3eef74f0f72915))
 
 ## [0.2.0](https://github.com/mohamed-rekiba/laravel-pack-go/compare/v0.1.0...v0.2.0) (2026-12-06)
 
