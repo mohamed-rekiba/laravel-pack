@@ -1,0 +1,110 @@
+/* The design tokens of the site: its only colors, fonts, and sizes.
+   docs/design.md says what each token is for. scripts/site_diagrams.py reads
+   the colors from this file to recolor the diagrams, so keep each color a
+   six-digit hex value.
+
+   The palette is a risograph print: each ink is one layer, and the layers
+   make one sheet, as laravel-pack makes one file. There is no black: text
+   is navy ink. Light is ink on paper; dark is the paper colors on a navy
+   sheet. Blue is laravel-pack and what it makes, and cyan is the
+   developer. */
+
+:root {
+	--ui: "Ubuntu", "Noto Kufi Arabic", system-ui, sans-serif;
+	--text: "Ubuntu", "Noto Naskh Arabic", system-ui, sans-serif;
+	--mono: "Ubuntu Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+
+	--radius-s: 4px;
+	--radius-m: 8px;
+	--radius-l: 12px;
+
+	--bg: #0a0e26;
+	--panel: #121838;
+	--line: #28305c;
+	--fg: #f2f3f8;
+	--muted: #a3aad0;
+
+	--dev: #26c6da;
+	--tool: #2196f3;
+	--out: #2196f3;
+	--out-ink: #7986cb;
+	--on-tool: #0a0e26;
+
+	--mix-top: 25%;
+	--mix-left: 10%;
+	--mix-right: 4%;
+
+	--flat-t: 26%;
+	--flat-l: 17%;
+	--flat-r: 10%;
+	--tint-t: 100%;
+	--tint-l: 84%;
+	--tint-r: 66%;
+	--screen: 0%;
+	--shadow: rgb(0 0 0 / 0.3);
+	--on-tint: var(--bg);
+
+	color-scheme: dark;
+}
+
+:root[data-theme="light"] {
+	--bg: #f6f7fb;
+	--panel: #eceef6;
+	--line: #c7cce2;
+	--fg: #0f1433;
+	--muted: #4a5280;
+
+	--dev: #00727d;
+	--tool: #1565c0;
+	--out: #2196f3;
+	--out-ink: #3f51b5;
+	--on-tool: #ffffff;
+
+	--mix-top: 20%;
+	--mix-left: 4%;
+	--mix-right: 33%;
+
+	--flat-t: 5%;
+	--flat-l: 14%;
+	--flat-r: 26%;
+	--tint-t: 30%;
+	--tint-l: 55%;
+	--tint-r: 78%;
+	--screen: 88%;
+	--shadow: rgb(15 20 51 / 0.08);
+	--on-tint: var(--fg);
+
+	color-scheme: light;
+}
+
+@media (prefers-color-scheme: light) {
+	:root:not([data-theme="dark"]) {
+		--bg: #f6f7fb;
+		--panel: #eceef6;
+		--line: #c7cce2;
+		--fg: #0f1433;
+		--muted: #4a5280;
+
+		--dev: #00727d;
+		--tool: #1565c0;
+		--out: #2196f3;
+		--out-ink: #3f51b5;
+		--on-tool: #ffffff;
+
+		--mix-top: 20%;
+		--mix-left: 4%;
+		--mix-right: 33%;
+
+		--flat-t: 5%;
+		--flat-l: 14%;
+		--flat-r: 26%;
+		--tint-t: 30%;
+		--tint-l: 55%;
+		--tint-r: 78%;
+		--screen: 88%;
+		--shadow: rgb(15 20 51 / 0.08);
+		--on-tint: var(--fg);
+
+		color-scheme: light;
+	}
+}
