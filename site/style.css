@@ -587,8 +587,9 @@ figcaption {
 	padding: 0;
 	background: none;
 	font-size: 15px;
-	overflow-x: auto;
-	white-space: nowrap;
+	/* A long command wraps: no scroll bar, and Copy takes it whole. */
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
 	text-align: left;
 }
 
