@@ -1,9 +1,17 @@
 // The pages work without this script. It adds the theme switch, the install
-// tabs, the copy button, the Go and Rust switch, and the typed terminal.
+// tabs, the Go and Rust tabs, and the copy buttons.
 
 const root = document.documentElement;
 
 // Theme
+
+const toggle = document.querySelector("[data-theme-toggle]");
+
+// The page is dark unless the system or the visitor picks light.
+function isDark() {
+	if (root.dataset.theme) return root.dataset.theme === "dark";
+	return !matchMedia("(prefers-color-scheme: light)").matches;
+}
 
 function setTheme(theme) {
 	root.dataset.theme = theme;
@@ -13,16 +21,19 @@ function setTheme(theme) {
 		if (source) source.remove();
 		img.src = theme === "dark" ? picture.dataset.dark : picture.dataset.light;
 	}
+	showTheme();
+}
+
+function showTheme() {
+	if (toggle) toggle.textContent = isDark() ? "☾" : "☀";
 }
 
 const savedTheme = localStorage.getItem("theme");
 if (savedTheme) setTheme(savedTheme);
+showTheme();
 
-document.querySelector("[data-theme-toggle]")?.addEventListener("click", () => {
-	const dark =
-		root.dataset.theme === "dark" ||
-		(!root.dataset.theme && matchMedia("(prefers-color-scheme: dark)").matches);
-	const theme = dark ? "light" : "dark";
+toggle?.addEventListener("click", () => {
+	const theme = isDark() ? "light" : "dark";
 	localStorage.setItem("theme", theme);
 	setTheme(theme);
 });
@@ -63,61 +74,4 @@ for (const button of document.querySelectorAll("[data-copy]")) {
 			button.textContent = label;
 		}, 1600);
 	});
-}
-
-// Terminal: replays the transcript in the page. A line that starts with "$ "
-// is typed; the other lines appear at once.
-
-const terminal = document.querySelector("[data-terminal]");
-const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-function line(text) {
-	const span = document.createElement("span");
-	if (text.startsWith("$ ")) {
-		const prompt = document.createElement("span");
-		prompt.className = "prompt";
-		prompt.textContent = "$ ";
-		span.append(prompt, text.slice(2));
-	} else {
-		span.className = /^(build|write)\s/.test(text) ? "ok" : "dim";
-		span.textContent = text;
-	}
-	return span;
-}
-
-const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
-async function replay(pre, lines) {
-	const cursor = document.createElement("span");
-	cursor.className = "cursor";
-	for (;;) {
-		pre.replaceChildren(cursor);
-		for (const text of lines) {
-			if (text.startsWith("$ ")) {
-				const prompt = line("$ ");
-				pre.insertBefore(prompt, cursor);
-				const typed = document.createTextNode("");
-				prompt.append(typed);
-				for (const char of text.slice(2)) {
-					typed.data += char;
-					await pause(28 + Math.random() * 40);
-				}
-				await pause(350);
-			} else {
-				pre.insertBefore(line(text), cursor);
-				await pause(110);
-			}
-			pre.insertBefore(document.createTextNode("\n"), cursor);
-		}
-		await pause(5000);
-	}
-}
-
-if (terminal) {
-	const lines = terminal.textContent.replace(/\n+$/, "").split("\n");
-	if (still) {
-		terminal.replaceChildren(...lines.flatMap((text) => [line(text), "\n"]));
-	} else {
-		replay(terminal, lines);
-	}
 }
