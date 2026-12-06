@@ -116,7 +116,7 @@ What it costs:
 - [Targets](docs/targets.md): each target, and what it needs.
 - [Securing an app](docs/securing-an-app.md): what the binary shows, where secrets go, and how to sign a release.
 - [Upgrading](docs/upgrading.md): the changes an app needs for each release that breaks it.
-- [Rust apps](docs/rust.md): the design of the runtime library for Laravel for Rust apps. It is not built yet.
+- [Rust apps](docs/rust.md): how to build a Laravel for Rust app, and what the runtime library for Rust does.
 - Decisions, one record each:
   [the generated file](docs/adr/0001-a-generated-file-joins-the-app.md),
   [Wails for the window](docs/adr/0002-wails-for-the-window.md),
@@ -128,8 +128,9 @@ What it costs:
   [a launch secret for the window](docs/adr/0008-a-launch-secret-for-the-window.md),
   [GTK4 on Linux](docs/adr/0009-gtk4-on-linux.md),
   [no direct connection for the window](docs/adr/0010-no-direct-connection-for-the-window.md),
-  [build and sign every target in Go](docs/adr/0011-build-and-sign-every-target-in-go.md), and
-  [a Rust runtime library](docs/adr/0012-a-rust-runtime-library.md).
+  [build and sign every target in Go](docs/adr/0011-build-and-sign-every-target-in-go.md),
+  [a Rust runtime library](docs/adr/0012-a-rust-runtime-library.md), and
+  [the Rust runtime library behind a feature](docs/adr/0013-the-rust-runtime-library-behind-a-feature.md).
 - [Word list](CONTEXT.md): the terms these documents use.
 - [Schema](laravel-pack.schema.json): the JSON Schema of `laravel-pack.json`, for your editor.
 - [Contributing](CONTRIBUTING.md): how to set up, check a change, try it in an app, change the site, and write a commit message.

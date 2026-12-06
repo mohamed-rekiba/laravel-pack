@@ -106,7 +106,7 @@ func initCommand(args []string, dir string, stdout, stderr io.Writer) int {
 		}
 		return 1
 	}
-	say(stdout, "\nNext: set the name, the identifier, and the app icon in %s, then run go tool laravel-pack check\n", config.File)
+	say(stdout, "\nNext: set the name, the identifier, and the app icon in %s, then run %s check\n", config.File, cliCommand(dir))
 	return 0
 }
 
@@ -129,6 +129,31 @@ func plan(dir string, mode config.Mode, modeSet bool) ([]step, []string, error) 
 		}})
 	}
 
+	ignore := []string{cfg.Output}
+	if isRust(dir) {
+		app, err := readRustApp(dir)
+		if err != nil {
+			return nil, nil, err
+		}
+		runtimeStep, left := planRustRuntime(dir, app.runtime)
+		if left != "" {
+			todo = append(todo, left)
+		} else {
+			steps = append(steps, runtimeStep)
+		}
+		mainStep, err := planRustMain(dir)
+		if err != nil {
+			todo = append(todo, fmt.Sprintf("%s: %v. Add `#[cfg(feature = \"laravel-pack\")] mod laravelpack_gen;`, and with that feature call laravel_pack::run(app::configure, laravelpack_gen::ASSETS) in place of app::configure().run()", rustMain, err))
+		} else {
+			steps = append(steps, mainStep)
+		}
+		// Build writes the file again each time, because it lists each
+		// file of the frontend build.
+		ignore = append(ignore, generate.RustFile)
+		steps = append(steps, planGitignore(dir, ignore...))
+		return steps, todo, nil
+	}
+
 	mainStep, err := planMain(dir)
 	if err != nil {
 		todo = append(todo, fmt.Sprintf("main.go: %v. Call pack.Run(options) from %s in place of laravel.Run(options)", err, config.Module))
@@ -149,7 +174,7 @@ func plan(dir string, mode config.Mode, modeSet bool) ([]step, []string, error) 
 		}})
 	}
 
-	steps = append(steps, planGitignore(dir, cfg.Output))
+	steps = append(steps, planGitignore(dir, ignore...))
 	return steps, todo, nil
 }
 
@@ -240,23 +265,32 @@ func planMain(dir string) (step, error) {
 	}}, nil
 }
 
-// planGitignore adds the output folder to .gitignore.
-func planGitignore(dir, output string) step {
+// planGitignore adds each path of paths to .gitignore, such as the output
+// folder.
+func planGitignore(dir string, paths ...string) step {
 	path := filepath.Join(dir, ".gitignore")
 	raw, err := os.ReadFile(path)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return step{"keep", ".gitignore", err.Error(), nil}
 	}
-	for line := range strings.Lines(string(raw)) {
-		if strings.Trim(strings.TrimSpace(line), "/") == output {
-			return step{"keep", ".gitignore", "it ignores " + output, nil}
+	var missing []string
+	for _, p := range paths {
+		found := false
+		for line := range strings.Lines(string(raw)) {
+			found = found || strings.Trim(strings.TrimSpace(line), "/") == p
+		}
+		if !found {
+			missing = append(missing, "/"+p)
 		}
 	}
-	return step{"change", ".gitignore", "it ignores /" + output, func() error {
+	if len(missing) == 0 {
+		return step{"keep", ".gitignore", "it ignores " + strings.Join(paths, " and "), nil}
+	}
+	return step{"change", ".gitignore", "it ignores " + strings.Join(missing, " and "), func() error {
 		if len(raw) > 0 && !bytes.HasSuffix(raw, []byte("\n")) {
 			raw = append(raw, '\n')
 		}
-		return files.WriteIfChanged(path, append(raw, "/"+output+"\n"...), 0o644)
+		return files.WriteIfChanged(path, append(raw, strings.Join(missing, "\n")+"\n"...), 0o644)
 	}}
 }
 

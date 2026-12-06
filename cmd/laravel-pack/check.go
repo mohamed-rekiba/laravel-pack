@@ -38,7 +38,7 @@ func checkCommand(args []string, dir string, stdout, stderr io.Writer) int {
 func checkApp(dir string) (config.Config, []string, error) {
 	raw, err := os.ReadFile(filepath.Join(dir, config.File))
 	if errors.Is(err, os.ErrNotExist) {
-		return config.Config{}, nil, fmt.Errorf("%s is not there: run go tool laravel-pack init", config.File)
+		return config.Config{}, nil, fmt.Errorf("%s is not there: run %s init", config.File, cliCommand(dir))
 	}
 	if err != nil {
 		return config.Config{}, nil, err
@@ -51,6 +51,13 @@ func checkApp(dir string) (config.Config, []string, error) {
 		return config.Config{}, nil, fmt.Errorf("%s: icon: %w", config.File, err)
 	}
 	warnings := schemaWarnings(cfg.Schema, moduleVersion())
+	if isRust(dir) {
+		app, err := readRustApp(dir)
+		if err != nil {
+			return config.Config{}, nil, err
+		}
+		return cfg, append(warnings, rustRuntimeWarnings(app.runtime, moduleVersion())...), nil
+	}
 	goMod, err := os.ReadFile(filepath.Join(dir, "go.mod"))
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return config.Config{}, nil, err

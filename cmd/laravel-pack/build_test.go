@@ -26,6 +26,19 @@ func fakeCommands(t *testing.T) *[]*exec.Cmd {
 			out := cmd.Args[slices.Index(cmd.Args, "-o")+1]
 			return os.WriteFile(out, []byte("binary for "+envOf(cmd, "GOOS")+"/"+envOf(cmd, "GOARCH")), 0o755)
 		}
+		if cmd.Args[0] == "cargo" {
+			// fakeCargo puts the target folder in the app.
+			triple := cmd.Args[slices.Index(cmd.Args, "--target")+1]
+			bin := cmd.Args[slices.Index(cmd.Args, "--bin")+1]
+			if strings.Contains(triple, "windows") {
+				bin += ".exe"
+			}
+			out := filepath.Join(cmd.Dir, "target", triple, "release", bin)
+			if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+				return err
+			}
+			return os.WriteFile(out, []byte("binary for "+triple), 0o755)
+		}
 		manifest := filepath.Join(cmd.Dir, "public", "build", "manifest.json")
 		if err := os.MkdirAll(filepath.Dir(manifest), 0o755); err != nil {
 			return err

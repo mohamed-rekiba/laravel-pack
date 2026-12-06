@@ -31,8 +31,10 @@ type packer struct {
 	icon        image.Image
 	mtime       time.Time
 	// staging holds each compiled binary before it becomes the targets.
-	staging        string
-	gpgKey         string
+	staging string
+	gpgKey  string
+	// rust is the Rust app, or nil for a Go app.
+	rust           *rustApp
 	stdout, stderr io.Writer
 	// made lists the files for SHA256SUMS.
 	made []string
@@ -87,6 +89,9 @@ func checkGPGKey() (string, error) {
 func (pk *packer) compile(p platform, arch string) (string, error) {
 	name := binaryName(pk.cfg, p, arch)
 	out := filepath.Join(pk.staging, name)
+	if pk.rust != nil {
+		return out, pk.compileRust(p, arch, out)
+	}
 	if p.goos == "windows" {
 		syso := filepath.Join(pk.dir, "laravelpack_windows_"+arch+".syso")
 		if err := pk.writeResources(syso, arch, name); err != nil {
@@ -103,6 +108,26 @@ func (pk *packer) compile(p platform, arch string) (string, error) {
 		return "", fmt.Errorf("go build for %s/%s: %w", p.name, arch, err)
 	}
 	return out, nil
+}
+
+// compileRust builds the binary of a Rust app with cargo, and copies it to
+// out. The binary has no Windows resources: no icon and no version.
+func (pk *packer) compileRust(p platform, arch, out string) error {
+	say(pk.stdout, "build   %s/%s\n", p.name, arch)
+	cmd := cargoBuild(pk.dir, pk.cfg, *pk.rust, p, arch)
+	cmd.Stdout, cmd.Stderr = pk.stdout, pk.stderr
+	if err := runCommand(cmd); err != nil {
+		return fmt.Errorf("cargo build for %s/%s: %w", p.name, arch, err)
+	}
+	bin := pk.rust.bin
+	if p.goos == "windows" {
+		bin += ".exe"
+	}
+	data, err := os.ReadFile(filepath.Join(pk.rust.targetDir, rustTriples[p.goos+"/"+arch], "release", bin))
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(out, data, 0o755)
 }
 
 func (pk *packer) writeResources(path, arch, fileName string) error {
@@ -188,7 +213,7 @@ func (pk *packer) linux(p platform, arch, binPath, name string) error {
 			continue
 		}
 		pkg := targets.Package{
-			Format: format, Arch: arch, Binary: binary, MTime: pk.mtime,
+			Format: format, Arch: arch, Binary: binary, MTime: pk.mtime, Rust: pk.rust != nil,
 			Key: pk.gpgKey, Passphrase: os.Getenv(gpgPassphraseEnv),
 		}
 		if pk.cfg.Mode == config.Desktop {
