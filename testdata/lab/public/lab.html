@@ -1,0 +1,285 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>No-port lab</title>
+<style>body{font:15px system-ui;margin:24px}li.pass{color:#0a7d32}li.fail{color:#b00020}code{font-size:13px}</style>
+</head>
+<body>
+<h1>No-port lab</h1>
+<p id="where"></p>
+<ul id="out"></ul>
+<form id="form" method="post" action="/lab/form"><input type="hidden" name="x" value="1"></form>
+<script>
+const out = document.getElementById("out");
+document.getElementById("where").textContent = "origin " + location.origin + ", path " + location.pathname + location.search + ", history " + history.length;
+// Results stay in sessionStorage, so the last page shows every check.
+const fresh = !new URLSearchParams(location.search).get("after") && !sessionStorage.getItem("lab-done");
+if (fresh) sessionStorage.removeItem("lab-results");
+const results = JSON.parse(sessionStorage.getItem("lab-results") || "[]");
+function show({ name, pass, detail }) {
+	const li = document.createElement("li");
+	li.className = pass ? "pass" : "fail";
+	li.textContent = (pass ? "PASS " : "FAIL ") + name + ": " + detail;
+	out.appendChild(li);
+}
+results.forEach(show);
+async function report(name, pass, detail) {
+	results.push({ name, pass, detail });
+	sessionStorage.setItem("lab-results", JSON.stringify(results));
+	show({ name, pass, detail });
+	try { await fetch("/lab/report", { method: "POST", body: JSON.stringify({ name, pass, detail }) }); } catch (e) {}
+}
+async function check(name, fn) {
+	try { const [pass, detail] = await fn(); await report(name, pass, detail); }
+	catch (e) { await report(name, false, "error " + e); }
+}
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const sent = async (path = "/lab/cookie") => (await fetch(path)).text();
+const stats = async () => (await fetch("/lab/ws/stats")).json();
+
+async function fetchChecks() {
+	const stamp = String(Date.now());
+	await check("remember across starts", async () => {
+		const res = await (await fetch("/lab/remember?v=" + stamp)).json();
+		return [true, "first start " + res.first + (res.first === stamp ? " (this start)" : " (an earlier start)")];
+	});
+	await check("cookie and session", async () => {
+		await fetch("/lab/session/set?v=" + stamp);
+		const res = await (await fetch("/lab/session/get")).json();
+		return [res.value === stamp, "session value " + res.value];
+	});
+	await check("fetch POST passes CSRF", async () => {
+		const res = await fetch("/lab/post", { method: "POST", headers: { "Content-Type": "application/json" }, body: '{"a":1}' });
+		return [res.status === 200, "status " + res.status + " " + (await res.text())];
+	});
+	await check("fetch follows a redirect", async () => {
+		const res = await fetch("/lab/redirect");
+		return [res.status === 200 && (await res.text()) === "target", "status " + res.status];
+	});
+	await check("XHR POST then redirect", async () => {
+		const res = await fetch("/lab/redirect", { method: "POST", headers: { "X-Requested-With": "XMLHttpRequest" } });
+		return [res.status === 200 && (await res.text()) === "target", "status " + res.status];
+	});
+	await check("307 sends the body again", async () => {
+		const res = await fetch("/lab/r307", { method: "POST", body: "hello-307" });
+		const text = await res.text();
+		return [res.status === 200 && text === "9 hello-307", "status " + res.status + " " + text];
+	});
+	await check("streamed response", async () => {
+		const res = await fetch("/lab/stream");
+		const reader = res.body.getReader();
+		const times = []; const start = performance.now(); let text = "";
+		for (;;) { const { value, done } = await reader.read(); if (done) break; times.push(Math.round(performance.now() - start)); text += new TextDecoder().decode(value); }
+		return [text.split("\n").length === 4 && times.length >= 2 && times[times.length - 1] - times[0] > 300, "chunks at " + times.join(",") + " ms"];
+	});
+	await check("EventSource", () => new Promise((resolve) => {
+		const got = []; const es = new EventSource("/lab/events");
+		es.addEventListener("update", (e) => { got.push(e.data); if (got.length === 3) { es.close(); resolve([true, "events " + got.join(",")]); } });
+		es.onerror = () => { es.close(); resolve([got.length === 3, "error after " + got.length + " events"]); };
+		setTimeout(() => { es.close(); resolve([false, "timeout after " + got.length + " events"]); }, 4000);
+	}));
+	await check("file upload (FormData)", async () => {
+		const data = new FormData();
+		data.append("file", new Blob([new Uint8Array(200000)]), "zero.bin");
+		const res = await fetch("/lab/upload", { method: "POST", body: data });
+		const text = await res.text();
+		return [res.status === 200 && text === "200000", "status " + res.status + " bytes " + text];
+	});
+	// The framework caps a raw body at 2 MiB and an upload at 16 MiB, so a
+	// large body goes as an upload. It is larger than the bridge's 1 MiB
+	// replay buffer.
+	await check("3 MB file upload", async () => {
+		const data = new FormData();
+		data.append("file", new Blob([new Uint8Array(3000000)]), "big.bin");
+		const res = await fetch("/lab/upload", { method: "POST", body: data });
+		const text = await res.text();
+		return [res.status === 200 && text === "3000000", "status " + res.status + " bytes " + text];
+	});
+	await check("WebSocket text and binary echo", () => new Promise((resolve) => {
+		const ws = new WebSocket("ws://" + "localhost" + "/lab/ws");
+		ws.binaryType = "arraybuffer";
+		const got = [];
+		ws.onopen = () => { ws.send("hello"); ws.send(new Uint8Array([1, 2, 3])); };
+		ws.onmessage = (e) => {
+			got.push(typeof e.data === "string" ? e.data : Array.from(new Uint8Array(e.data)).join("."));
+			if (got.length === 2) { ws.close(); resolve([got[0] === "hello" && got[1] === "1.2.3", "got " + got.join(" | ") + ", class " + ws.constructor.name]); }
+		};
+		ws.onerror = () => resolve([false, "error, class " + ws.constructor.name]);
+		setTimeout(() => resolve([false, "timeout, got " + got.join(" | ")]), 4000);
+	}));
+	await check("WebSocket close code from the app", () => new Promise((resolve) => {
+		const ws = new WebSocket("ws://localhost/lab/ws/close");
+		ws.onopen = () => ws.send("bye");
+		ws.onclose = (e) => resolve([e.code === 4001, "code " + e.code + ", clean " + e.wasClean]);
+		setTimeout(() => resolve([false, "timeout"]), 4000);
+	}));
+	await check("WebSocket close code from the page", () => new Promise((resolve) => {
+		const ws = new WebSocket("ws://localhost/lab/ws/close");
+		ws.onopen = () => ws.close(4002, "page");
+		ws.onclose = async () => { await wait(500); const s = await stats(); resolve([s.code === 4002, "the app got code " + s.code]); };
+		setTimeout(() => resolve([false, "timeout"]), 4000);
+	}));
+	await check("a socket closes when its page leaves", () => new Promise((resolve) => {
+		const frame = document.createElement("iframe");
+		frame.src = "/lab-socket.html";
+		frame.style.display = "none";
+		const opened = async (e) => {
+			if (e.data !== "socket-open") return;
+			window.removeEventListener("message", opened);
+			const before = await stats();
+			frame.remove();
+			await wait(1000);
+			const after = await stats();
+			resolve([before.open === 1 && after.open === 0 && after.code === 1001, "open before " + before.open + ", after " + after.open + ", code " + after.code]);
+		};
+		window.addEventListener("message", opened);
+		document.body.appendChild(frame);
+		setTimeout(() => resolve([false, "timeout"]), 5000);
+	}));
+	await check("localStorage", async () => {
+		const n = Number(localStorage.getItem("lab-starts") || 0) + 1;
+		localStorage.setItem("lab-starts", String(n));
+		return [true, "starts counted " + n];
+	});
+	await check("JS reads a response header", async () => {
+		const res = await fetch("/lab/header");
+		return [res.headers.get("X-Lab") === "yes", "X-Lab " + res.headers.get("X-Lab")];
+	});
+	await check("a frame of another origin cannot POST (CSRF)", () => new Promise((resolve) => {
+		// The sandbox gives the frame its own origin, as a page of another
+		// site in the window would have. It has no page secret.
+		const frame = document.createElement("iframe");
+		frame.sandbox = "allow-scripts allow-forms";
+		frame.style.display = "none";
+		frame.srcdoc = `<form id=f method=post action="${location.origin}/lab/post"><input name=attack value=form></form>
+<script>fetch("${location.origin}/lab/post", { method: "POST", body: "attack-fetch" }).catch(() => {}); document.getElementById("f").submit();<\/script>`;
+		document.body.appendChild(frame);
+		setTimeout(async () => {
+			const res = await (await fetch("/lab/attacks")).json();
+			frame.remove();
+			resolve([res.reached === 0, "requests that reached the handler: " + res.reached]);
+		}, 2500);
+	}));
+	await check("a page load that redirects to another origin goes there", () => new Promise((resolve) => {
+		const frame = document.createElement("iframe");
+		frame.src = "/lab/away";
+		frame.style.display = "none";
+		document.body.appendChild(frame);
+		setTimeout(() => {
+			let href;
+			try { href = frame.contentWindow.location.href; } catch (e) { href = "unreadable: " + e; }
+			frame.remove();
+			resolve([href === "about:blank#away", "frame at " + href]);
+		}, 1500);
+	}));
+	await check("document.cookie shows XSRF-TOKEN, hides the HttpOnly session", async () => {
+		const names = document.cookie.split("; ").map((c) => c.split("=")[0]);
+		return [names.includes("XSRF-TOKEN") && !names.some((n) => n.endsWith("session")), "names " + names.join(", ")];
+	});
+	await check("cookie set from JS reaches the app", async () => {
+		document.cookie = "js=1; path=/";
+		const got = await sent();
+		return [got.includes("js=1") && document.cookie.includes("js=1"), "document.cookie has js=1: " + document.cookie.includes("js=1") + ", app got js=1: " + got.includes("js=1")];
+	});
+	await check("cookie deleted from JS leaves the app", async () => {
+		document.cookie = "js=; max-age=0; path=/";
+		const got = await sent();
+		return [!got.includes("js=1") && !document.cookie.includes("js="), "document.cookie has js: " + document.cookie.includes("js=") + ", app got js: " + got.includes("js=")];
+	});
+	await check("JS cannot set HttpOnly", async () => {
+		document.cookie = "sneaky=1; HttpOnly; path=/";
+		return [!(await sent()).includes("sneaky"), "app got sneaky: " + (await sent()).includes("sneaky")];
+	});
+	await check("cookie path: sent only under its path", async () => {
+		await fetch("/lab/cookie/scoped");
+		const root = await sent();
+		const under = await sent("/lab/scoped/echo");
+		const page = document.cookie.includes("scoped");
+		return [!root.includes("scoped") && under.includes("scoped=1") && !page, "at /lab/cookie " + root.includes("scoped") + ", at /lab/scoped/echo " + under.includes("scoped=1") + ", document.cookie " + page];
+	});
+	await check("cookie for another domain is refused", async () => {
+		await fetch("/lab/cookie/foreign");
+		const got = await sent();
+		return [!got.includes("foreign"), "app got foreign: " + got.includes("foreign")];
+	});
+	await check("cookieStore sets, reads and deletes", async () => {
+		await cookieStore.set("cs", "2");
+		const read = await cookieStore.get("cs");
+		const set = (await sent()).includes("cs=2");
+		await cookieStore.delete("cs");
+		const gone = !(await sent()).includes("cs=") && (await cookieStore.get("cs")) === null;
+		return [read?.value === "2" && set && gone, "read " + read?.value + ", app got it " + set + ", deleted " + gone];
+	});
+	await check("a worker POST passes CSRF", () => new Promise((resolve) => {
+		const worker = new Worker("/lab-worker.js");
+		worker.onmessage = (e) => { worker.terminate(); resolve([e.data === "status 200", e.data]); };
+		worker.onerror = (e) => resolve([false, "worker error " + e.message]);
+		worker.postMessage("go");
+		setTimeout(() => resolve([false, "timeout"]), 4000);
+	}));
+	await check("a service worker fails with a clear error", async () => {
+		if (!navigator.serviceWorker) return [true, "no navigator.serviceWorker, so apps that test for it skip it"];
+		try { await navigator.serviceWorker.register("/sw.js"); return [false, "registered"]; }
+		catch (e) { return [e.name === "NotSupportedError", e.name + ": " + e.message]; }
+	});
+	await check("ticks run", async () => {
+		const res = await (await fetch("/lab/ticks")).json();
+		return [res.ticks > 0, "ticks " + res.ticks];
+	});
+}
+
+window.addEventListener("pageshow", (e) => {
+	if (!e.persisted || !sessionStorage.getItem("lab-done")) return;
+	fetch("/lab/report", { method: "POST", body: JSON.stringify({ name: "pageshow from cache", pass: true, detail: location.pathname + location.search }) });
+	out.textContent = "";
+	results.length = 0;
+	results.push(...JSON.parse(sessionStorage.getItem("lab-results") || "[]"));
+	results.forEach(show);
+	if (sessionStorage.getItem("lab-forward") === "1") {
+		sessionStorage.setItem("lab-forward", "2");
+		report("history forward", location.search === "?after=form", "restored from cache at " + location.pathname + location.search).then(() => {
+			sessionStorage.removeItem("lab-inertia");
+			setTimeout(() => { location.href = "/lab/go"; }, 1500);
+		});
+		return;
+	}
+	if (sessionStorage.getItem("lab-forward")) return;
+	report("history back", location.pathname === "/lab.html", "restored from cache at " + location.pathname + location.search).then(() => {
+		sessionStorage.setItem("lab-forward", "1");
+		setTimeout(() => history.forward(), 1500);
+	});
+});
+
+(async () => {
+	const step = new URLSearchParams(location.search).get("after");
+	if (!step) {
+		if (sessionStorage.getItem("lab-done")) { await report("history back", location.pathname === "/lab.html", "back at " + location.pathname + location.search); return; }
+		await fetchChecks();
+		await wait(1500);
+		document.getElementById("form").submit();
+		return;
+	}
+	if (step === "form" && sessionStorage.getItem("lab-forward") === "1") {
+		sessionStorage.setItem("lab-forward", "2");
+		await report("history forward", location.search === "?after=form", "page " + location.pathname + location.search);
+		sessionStorage.removeItem("lab-inertia");
+		await wait(1500);
+		location.href = "/lab/go";
+		return;
+	}
+	if (step === "form" && !sessionStorage.getItem("lab-reloaded")) {
+		await report("form POST then redirect", location.pathname === "/lab.html", "page " + location.pathname + location.search + ", history " + history.length);
+		sessionStorage.setItem("lab-reloaded", "1");
+		await wait(1500);
+		location.reload();
+		return;
+	}
+	await report("reload", true, "page " + location.pathname + location.search);
+	sessionStorage.setItem("lab-done", "1");
+	await wait(1500);
+	history.back();
+})();
+</script>
+</body>
+</html>

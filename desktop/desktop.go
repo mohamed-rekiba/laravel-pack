@@ -33,6 +33,9 @@ func Enable() {
 // Closing the window stops the server, and a server that stops closes the
 // window. It returns the exit code.
 func run(app *pack.App) int {
+	if os.Getenv("LARAVEL_PACK_WINDOW") == "scheme" {
+		return runScheme(app)
+	}
 	port, err := native.FreePort()
 	if err != nil {
 		log.Print(err)
