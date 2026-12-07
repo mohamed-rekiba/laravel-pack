@@ -62,7 +62,6 @@ func checkApp(dir string) (config.Config, []string, error) {
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return config.Config{}, nil, err
 	}
-	warnings = append(warnings, oldModuleWarnings(goMod)...)
 	return cfg, append(warnings, runtimeWarnings(goMod, moduleVersion())...), nil
 }
 
@@ -107,27 +106,6 @@ func runtimeWarnings(goMod []byte, cliVersion string) []string {
 		return nil
 	}
 	return []string{fmt.Sprintf("go.mod requires %s %s, but this CLI is %s: run go get -tool %s/cmd/laravel-pack@%s", config.Module, required, cliVersion, config.Module, cliVersion)}
-}
-
-// oldModule is the module path of laravel-pack before the repository took
-// its name. Go treats it as another module, so an app that still names it in
-// go.mod builds with that old release.
-const oldModule = "github.com/mohamed-rekiba/laravel-pack-go"
-
-// oldModuleWarnings warns when the app's go.mod still names oldModule, as a
-// tool line or a require line.
-func oldModuleWarnings(goMod []byte) []string {
-	for line := range strings.Lines(string(goMod)) {
-		for _, field := range strings.Fields(line) {
-			if strings.HasPrefix(field, "//") {
-				break
-			}
-			if field == oldModule || strings.HasPrefix(field, oldModule+"/") {
-				return []string{fmt.Sprintf("go.mod names %s, the old path of laravel-pack: run go get -tool %s/cmd/laravel-pack@none, then go mod tidy", oldModule, oldModule)}
-			}
-		}
-	}
-	return nil
 }
 
 // checkIcon checks that the app icon is a square PNG of at least 512 pixels.
