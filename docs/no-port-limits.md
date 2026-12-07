@@ -1,0 +1,58 @@
+# Limits of the no-port mode
+
+The no-port mode shows the app in the window with no TCP port. See [decision 0013](adr/0013-a-window-with-no-port.md) and [the protocol of the window](window-protocol.md). This page lists what the mode can't do, and what to do instead. Set `port: true` for an app that needs one of these.
+
+## Nothing outside the computer reaches the app
+
+The app has no port, so no other computer, and no browser, can call it.
+
+- **Webhooks** from a payment service, a Git host, or any other service can't reach the app. Poll the service, or receive the webhook on a server and have the app fetch it.
+- **A link in an email** opens the end user's browser, not the app. Use a deep link: see [Sign-in with OAuth](oauth.md).
+- **A program on the same computer** reaches the app only through the local socket, which `localSocket` turns on.
+
+## Reverb needs a port
+
+Reverb, the WebSocket server of Laravel for Go, listens only on TCP. An app that broadcasts through Reverb keeps a port for Reverb. A WebSocket route of the app's own, served by its handler, works with no port.
+
+## Service workers
+
+A service worker can't run on a custom scheme in WebKit, and laravel-pack blocks it in WebView2. `navigator.serviceWorker.register` fails with `NotSupportedError`. The app keeps its data in the data directory, and shows notifications through its own code.
+
+## OAuth providers that need a loopback address
+
+Google and Microsoft Entra accept, for a desktop app, a redirect to `http://127.0.0.1:<port>` and not to a custom URL scheme. For these, the window opens a loopback address for one sign-in and closes it after the one request. See [Sign-in with OAuth](oauth.md).
+
+## The shim's reach
+
+The bridge puts the shim in each HTML page of the app. These pages get no shim, so they have no cookies of the jar, no page secret, and no WebSocket:
+
+- a frame with `srcdoc`, or a frame or worker from a `blob:` URL;
+- a popup of `about:blank` that a script writes into.
+
+The Rust host runs the shim in every frame, so there only blob workers lack it. Wails exposes no script that runs in every frame.
+
+A script that sets `location` to an absolute URL of `http://localhost` leaves the app. Use a path, such as `location.assign("/notes")`. The Rust host checks each navigation, so there it works.
+
+## Setting `document.cookie` waits
+
+Setting `document.cookie` sends a synchronous request to the bridge, so the next request carries the cookie. The page waits for that request, which takes less than a millisecond. `cookieStore.set` does not wait.
+
+## Errors from the bridge
+
+An error of the bridge itself is plain text, not the app's error page. For example: a body of more than 1 MiB that a `307` or `308` must send again gets `502` with the text "the request body is too large to send again after a redirect".
+
+## Streams on Windows and in Rust
+
+WebView2 and wry give the page a response from a custom scheme only when it is whole.
+
+- A WebSocket and an `EventSource` work, through the message binding.
+- A streamed response to `fetch` arrives whole, when the app ends it.
+- An HTML page arrives whole.
+
+## Upload progress
+
+The webview gives the custom scheme the whole request body at once, so `xhr.upload.onprogress` may go from 0 to 100 in one event.
+
+## The Vite dev server
+
+`npm run dev` serves the frontend from Vite's own port, with hot reload. The no-port mode does not run it. Develop with `go run .` and a browser, and build the window with `laravel-pack build`.

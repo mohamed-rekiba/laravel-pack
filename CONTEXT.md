@@ -58,7 +58,7 @@ The web engine of the operating system that draws the app inside the window: Web
 _Avoid_: browser engine
 
 **Platform**
-An operating system that laravel-pack builds for: Linux, Windows, or macOS.
+An operating system that laravel-pack builds for: Linux, Windows, or macOS. Android and iOS have a place in the config, and no runtime yet.
 _Avoid_: target OS
 
 **Target**
@@ -110,3 +110,43 @@ _Avoid_: session token, window token
 **Sign command**
 The command in the config that the CLI runs to sign each `.exe` or app bundle.
 _Avoid_: signing hook
+
+**Port mode**
+Desktop mode with the app's server on a port of `127.0.0.1`, which the window loads.
+_Avoid_: server mode, TCP mode
+
+**No-port mode**
+Desktop mode with no port: the window hands each request to the app's handler in the same process.
+_Avoid_: scheme mode, portless mode, direct mode
+
+**Bridge**
+The code between the webview and the app's handler in the no-port mode.
+_Avoid_: proxy, adapter
+
+**Shim**
+The script that the bridge puts first in each page of the app.
+_Avoid_: polyfill, injected script
+
+**Page secret**
+The random value that the shim sends with each request, so the bridge knows that a page of the window sent it.
+_Avoid_: CSRF token
+
+**Host**
+The runtime library's code for one webview library: Wails for Go, wry for Rust.
+_Avoid_: backend, driver
+
+**Binding**
+How the bridge sends the messages of a channel to the page: as an HTTP stream, or as calls into the page.
+_Avoid_: transport
+
+**Channel**
+One WebSocket or one event stream of a page, through the bridge.
+_Avoid_: tunnel, pipe
+
+**Local socket**
+A Unix socket, or a named pipe on Windows, where a program on the same computer reaches the app with no port.
+_Avoid_: IPC socket
+
+**Conformance suite**
+The lab app in `testdata/lab` and its checks, which say whether the no-port mode works on a platform.
+_Avoid_: lab tests, e2e
