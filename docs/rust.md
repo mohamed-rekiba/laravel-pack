@@ -68,7 +68,7 @@ When `main` has another form, `init` changes nothing in it, and lists the change
 
 ## The generated file
 
-`src/laravelpack_gen.rs` holds the config, the app icon, and one `include_bytes!` line for each file of the assets folder and of `resources/views`, with its path. laravel-rust reads the views at run time, so the binary must embed them. `laravel-pack build` writes the file again before each build, so it lists the files that the frontend build made. The file changes with each frontend build, so it stays out of git.
+`src/laravelpack_gen.rs` holds the config, the app icon, and one `include_bytes!` line for each file of the assets folder and of `resources/views`, with its path. laravel-rust reads the views at run time, so the binary must embed them. `laravel-pack build` writes the file again before each build, so it lists the files that the frontend build made. The file changes with each frontend build, so it stays out of git. The constant has `#[rustfmt::skip]`, so the app's `cargo fmt --check` passes after a build.
 
 laravel-rust's `embed!` cannot do this job: it gives an app no way to list its files, and the runtime library must write each file to the data directory.
 
