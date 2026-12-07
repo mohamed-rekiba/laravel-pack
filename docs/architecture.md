@@ -57,7 +57,7 @@ Commit `laravelpack_gen.go` with the app. `init` writes it first, and the CLI wr
 
 1. With no generated file, it calls `laravel.Run(options)` and does nothing else.
 2. It finds the data directory, and makes the app's root point at it. See [The data directory](#the-data-directory).
-3. It writes the embedded assets to `public/` in the data directory. It writes only the files that changed, and the Vite manifest last, so a page never asks for a file that is not there yet.
+3. It writes the embedded assets to `public/` in the data directory. It writes only the files that changed, and the Vite manifest last, so a page never asks for a file that is not there yet. It makes `storage/app` and `storage/logs`, because a new data directory has neither, and SQLite does not make the folder of its database file.
 4. It sets each env default of the config that neither the process environment nor `.env` in the data directory sets.
 5. In desktop mode, when neither the process environment nor that `.env` sets `APP_KEY`, it reads `APP_KEY` from the keychain, under the identifier. When the keychain has none, it makes one and stores it there. Without a keychain, it appends a new `APP_KEY` to `.env`, with mode `600`. See [decision 0006](adr/0006-settings-and-secrets.md).
 6. With arguments, such as `migrate`, it runs that console command and exits. With no arguments, it starts the app: the server in embed mode, the server and the window in desktop mode.

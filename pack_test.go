@@ -46,6 +46,18 @@ func TestPrepareInEmbedModeWritesPublicToTheWorkingDirectory(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, ".env")); !os.IsNotExist(err) {
 		t.Errorf("embed mode wrote .env (err = %v)", err)
 	}
+	assertStorage(t, dir)
+}
+
+// assertStorage checks that dir holds the storage folders, because the
+// framework writes into them and does not make them.
+func assertStorage(t *testing.T, dir string) {
+	t.Helper()
+	for _, folder := range []string{"storage/app", "storage/logs"} {
+		if info, err := os.Stat(filepath.Join(dir, folder)); err != nil || !info.IsDir() {
+			t.Errorf("%s is not a folder: %v", folder, err)
+		}
+	}
 }
 
 func TestPrepareInDesktopModeEntersTheDataDirectory(t *testing.T) {
@@ -75,6 +87,7 @@ func TestPrepareInDesktopModeEntersTheDataDirectory(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, "public", "favicon.ico")); err != nil {
 		t.Errorf("public/favicon.ico was not written: %v", err)
 	}
+	assertStorage(t, dir)
 }
 
 func TestPrepareRejectsFilesWithoutAConfig(t *testing.T) {
