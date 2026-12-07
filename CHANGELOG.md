@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.5.1](https://github.com/mohamed-rekiba/laravel-pack/compare/v0.5.0...v0.5.1) (2026-12-07)
+
+
+### Bug Fixes
+
+* **deps:** bump the go group with 2 updates ([259282e](https://github.com/mohamed-rekiba/laravel-pack/commit/259282ef5ffd68eb537e89aab384082d6f3729e5))
+* make storage/app and storage/logs at start ([ae6a08f](https://github.com/mohamed-rekiba/laravel-pack/commit/ae6a08ffc4fa161ea86bae5b2679913eea5a6941))
+* **rust:** keep the generated file out of cargo fmt ([9aa9b66](https://github.com/mohamed-rekiba/laravel-pack/commit/9aa9b66b1fae63d130f7345abf6f8ffcb55c0b0e))
+
 ## [0.5.0](https://github.com/mohamed-rekiba/laravel-pack/compare/v0.4.1...v0.5.0) (2026-12-06)
 
 
