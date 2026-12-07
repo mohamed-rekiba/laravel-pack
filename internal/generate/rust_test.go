@@ -1,6 +1,9 @@
 package generate
 
 import (
+	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -62,5 +65,30 @@ func TestRustStringEscapesWhatARustLiteralCannotHold(t *testing.T) {
 		if got := rustString(in); got != want {
 			t.Errorf("rustString(%q) = %s, want %s", in, got, want)
 		}
+	}
+}
+
+// The app's cargo fmt --check reads the generated file too, so rustfmt must
+// leave it as it is.
+func TestRustSourcePassesRustfmt(t *testing.T) {
+	rustfmt, err := exec.LookPath("rustfmt")
+	if err != nil {
+		t.Skip("rustfmt is not installed")
+	}
+	cfg := parse(t, `{"name": "Notes", "slug": "notes", "version": "1.0.0",
+		"identifier": "com.example.notes", "icon": "resources/images/app-icon.png", "mode": "desktop",
+		"env": {"DB_CONNECTION": "sqlite", "APP_ENV": "production", "DATABASE_URL": "sqlite://storage/app/database.sqlite?mode=rwc"}}`)
+	src, err := RustSource(cfg, []string{"public/build/assets/a-very-long-file-name-of-a-vite-build-chunk.js", "resources/views/app.html"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "laravelpack_gen.rs")
+	if err := os.WriteFile(path, src, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	out, err := exec.Command(rustfmt, "--check", "--edition", "2024", path).CombinedOutput()
+	if err != nil {
+		t.Errorf("rustfmt --check: %v\n%s", err, out)
 	}
 }

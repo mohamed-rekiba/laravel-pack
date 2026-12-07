@@ -363,3 +363,20 @@ func TestCheckWarnsWhenTheRuntimeLibraryIsAnotherRelease(t *testing.T) {
 		t.Errorf("check = %d, stderr = %s, want 0 and %q", code, stderr, want)
 	}
 }
+
+func TestOldModuleWarnings(t *testing.T) {
+	for _, tt := range []struct {
+		name, goMod string
+		warns       bool
+	}{
+		{"the tool line", "module app\n\nrequire github.com/mohamed-rekiba/laravel-pack v0.5.0\n\ntool github.com/mohamed-rekiba/laravel-pack-go/cmd/laravel-pack\n", true},
+		{"a require line", "module app\n\nrequire (\n\tgithub.com/mohamed-rekiba/laravel-pack-go v0.1.0 // indirect\n)\n", true},
+		{"the new path only", "module app\n\nrequire github.com/mohamed-rekiba/laravel-pack v0.5.0\n\ntool github.com/mohamed-rekiba/laravel-pack/cmd/laravel-pack\n", false},
+		{"a comment", "module app\n\n// was github.com/mohamed-rekiba/laravel-pack-go\nrequire go.laravel.com v0.2.0\n", false},
+	} {
+		got := oldModuleWarnings([]byte(tt.goMod))
+		if (len(got) > 0) != tt.warns {
+			t.Errorf("%s: warnings = %q, want a warning: %v", tt.name, got, tt.warns)
+		}
+	}
+}

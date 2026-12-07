@@ -104,6 +104,13 @@ func prepare(options laravel.Options, files fs.FS, desktop bool) (*App, error) {
 	if err := writePublic(assets, filepath.Join(dir, "public")); err != nil {
 		return nil, err
 	}
+	// The framework writes into these folders, such as a SQLite file or a
+	// log, but does not make them, and a new data directory has none.
+	for _, folder := range []string{"app", "logs"} {
+		if err := os.MkdirAll(filepath.Join(dir, "storage", folder), 0o755); err != nil {
+			return nil, err
+		}
+	}
 
 	// The process environment and dir/.env win over the env defaults.
 	for _, name := range slices.Sorted(maps.Keys(cfg.Env)) {
