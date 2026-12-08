@@ -13,7 +13,7 @@ import (
 )
 
 // ErrNoWindow is the error of Loopback in an app that shows no window with
-// no port: in embed mode, in port mode, or in a console command.
+// no port: in a server, in port mode, or in a console command.
 var ErrNoWindow = errors.New("laravel-pack: a loopback sign-in needs the window with no port")
 
 var (

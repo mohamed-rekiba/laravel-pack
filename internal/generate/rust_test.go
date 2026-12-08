@@ -31,6 +31,7 @@ func TestRustSourceEmbedsEachFileAndTheConfig(t *testing.T) {
 		`deep_link: "notes",`,
 		`categories: &["Utility"],`,
 		`icon: include_bytes!("../resources/images/app-icon.png"),`,
+		`assets_dir: "public",`, "embeds_assets: false,",
 		`("public/build/manifest.json", include_bytes!("../public/build/manifest.json")),`,
 		`("resources/views/app.html", include_bytes!("../resources/views/app.html")),`,
 	} {
@@ -40,7 +41,7 @@ func TestRustSourceEmbedsEachFileAndTheConfig(t *testing.T) {
 	}
 }
 
-func TestRustSourceInEmbedModeTakesTheLinuxCategories(t *testing.T) {
+func TestRustSourceOfAServerTakesTheLinuxCategories(t *testing.T) {
 	cfg := parse(t, `{"name": "Notes", "slug": "notes", "version": "1.0.0",
 		"identifier": "com.example.notes", "icon": "icon.png",
 		"linux": {"categories": ["Office", "Utility"]}}`)
@@ -96,5 +97,15 @@ func TestRustSourcePassesRustfmt(t *testing.T) {
 	out, err := exec.Command(rustfmt, "--check", "--edition", "2024", path).CombinedOutput()
 	if err != nil {
 		t.Errorf("rustfmt --check: %v\n%s", err, out)
+	}
+}
+
+func TestRustSourceOfAServerWithNoIconHasAnEmptyIcon(t *testing.T) {
+	src, err := RustSource(parse(t, `{"name": "Notes", "slug": "notes", "version": "1.0.0", "identifier": "com.example.notes"}`), nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(src), "icon: &[],") {
+		t.Errorf("source = %s, want an empty icon", src)
 	}
 }

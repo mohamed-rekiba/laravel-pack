@@ -212,6 +212,8 @@ mod tests {
             deep_link,
             categories: &["Utility"],
             icon: &[],
+            assets_dir: "public",
+            embeds_assets: true,
             files: &[],
         }
     }

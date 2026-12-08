@@ -82,8 +82,8 @@ func opensWindow(cfg config.Config, args []string) bool {
 	return len(args) == 2 && cfg.DeepLink != nil && strings.HasPrefix(strings.ToLower(args[1]), cfg.DeepLink.Scheme+":")
 }
 
-// prepare reads the config, makes the data directory the app's root, writes
-// the embedded assets there, sets the env defaults, and in desktop mode makes
+// prepare reads the config, makes the data directory the app's root, puts
+// the assets in its public folder, sets the env defaults, and in desktop mode makes
 // sure of an APP_KEY.
 func prepare(options laravel.Options, files fs.FS, desktop bool) (*App, error) {
 	raw, err := fs.ReadFile(files, config.File)
@@ -99,6 +99,15 @@ func prepare(options laravel.Options, files fs.FS, desktop bool) (*App, error) {
 		return nil, fmt.Errorf("the generated file embeds no app icon at %s: %w", cfg.Icon, err)
 	}
 
+	// The folder of assets that the binary does not embed, found before a
+	// desktop app enters its data directory.
+	var folder string
+	if !cfg.Assets.Embed {
+		if folder, err = assetsFolder(cfg.Assets.Dir); err != nil {
+			return nil, err
+		}
+	}
+
 	dir, err := dataDir(cfg.Slug, desktop)
 	if err != nil {
 		return nil, err
@@ -109,11 +118,7 @@ func prepare(options laravel.Options, files fs.FS, desktop bool) (*App, error) {
 		}
 	}
 
-	assets, err := fs.Sub(files, cfg.Assets.Dir)
-	if err != nil {
-		return nil, err
-	}
-	if err := writePublic(assets, filepath.Join(dir, "public")); err != nil {
+	if err := usePublic(cfg, files, folder, filepath.Join(dir, "public")); err != nil {
 		return nil, err
 	}
 	// The framework writes into these folders, such as a SQLite file or a
@@ -144,7 +149,7 @@ func prepare(options laravel.Options, files fs.FS, desktop bool) (*App, error) {
 }
 
 // dataDir is APP_BASE_PATH when it is set. Else, in desktop mode, it is the
-// folder for the slug in the user's config folder, and in embed mode the
+// folder for the slug in the user's config folder, and for a server the
 // working directory. A desktop app may start from any folder, such as / when
 // a file manager opens it.
 func dataDir(slug string, desktop bool) (string, error) {

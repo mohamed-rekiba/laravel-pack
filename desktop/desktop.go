@@ -1,6 +1,6 @@
 // Package desktop shows the app in a native window, through Wails. Only the
-// generated file of desktop mode imports it, so an app in embed mode does not
-// link Wails.
+// generated file of desktop mode imports it, so a server does not link
+// Wails.
 package desktop
 
 import (

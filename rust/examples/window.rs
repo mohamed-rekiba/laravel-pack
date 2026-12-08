@@ -229,6 +229,8 @@ const ASSETS: Assets = Assets {
     deep_link: "window-check",
     categories: &["Utility"],
     icon: &[],
+    assets_dir: "public",
+    embeds_assets: true,
     files: &[],
 };
 

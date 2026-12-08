@@ -39,6 +39,8 @@ pub const ASSETS: laravel_pack::Assets = laravel_pack::Assets {
     deep_link: {{str .DeepLink}},
     categories: &[{{range $i, $c := .Categories}}{{if $i}}, {{end}}{{str $c}}{{end}}],
     icon: {{if .Cfg.Icon}}include_bytes!({{str (printf "../%s" .Cfg.Icon)}}){{else}}&[]{{end}},
+    assets_dir: {{str .Cfg.Assets.Dir}},
+    embeds_assets: {{.Cfg.Assets.Embed}},
     files: &[{{range .Files}}
         ({{str .}}, include_bytes!({{str (printf "../%s" .)}})),{{end}}{{if .Files}}
     {{end}}],

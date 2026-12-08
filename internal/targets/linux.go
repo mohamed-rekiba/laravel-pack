@@ -38,7 +38,7 @@ type Package struct {
 	Arch   string
 	Binary []byte
 	// Entry is the desktop entry, and Icons the app icon for each size. Both
-	// are empty in embed mode.
+	// are empty for a server.
 	Entry []byte
 	Icons map[int][]byte
 	// Rust is true for a Rust app, which loads other desktop libraries.

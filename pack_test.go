@@ -17,7 +17,8 @@ const testConfig = `{
   "slug": "notes",
   "version": "1.0.0",
   "identifier": "com.example.notes",
-  "icon": "./resources/images/app-icon.png"
+  "icon": "./resources/images/app-icon.png",
+  "assets": {"embed": true}
 }`
 
 func testFiles() fstest.MapFS {

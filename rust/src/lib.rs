@@ -88,8 +88,13 @@ pub struct Assets {
     pub deep_link: &'static str,
     /// The Linux desktop entry categories.
     pub categories: &'static [&'static str],
-    /// The app icon, a square PNG.
+    /// The app icon, a square PNG, or empty for a server with none.
     pub icon: &'static [u8],
+    /// The assets folder, `assets.dir` of the config, such as `public`.
+    pub assets_dir: &'static str,
+    /// Whether `files` holds the assets folder. Else the folder is next to
+    /// the binary, or where `LARAVEL_PACK_ASSETS` says.
+    pub embeds_assets: bool,
     /// Each embedded file, with its path from the root of the app, such as
     /// `public/build/manifest.json`.
     pub files: &'static [(&'static str, &'static [u8])],
@@ -159,7 +164,7 @@ where
     F: FnOnce() -> ApplicationBuilder + Send + 'static,
 {
     eprintln!(
-        "laravel-pack: the config is in desktop mode, but the app was built without the desktop feature: build it with laravel-pack build"
+        "laravel-pack: the config has a window block, but the app was built without the desktop feature: build it with laravel-pack build"
     );
     ExitCode::FAILURE
 }
@@ -197,14 +202,29 @@ pub(crate) fn deep_link_path(scheme: &str, link: &str) -> Option<String> {
     Some(out)
 }
 
-/// Finds the data directory, writes the embedded files to it, and sets the
+/// Finds the data directory, writes the embedded files and the assets to it,
+/// and sets the
 /// env defaults and, in desktop mode, `APP_KEY`.
 fn prepare(assets: &Assets, desktop: bool) -> std::io::Result<PathBuf> {
+    // The folder of assets that the binary does not embed, found before a
+    // desktop app enters its data directory.
+    let folder = if assets.embeds_assets {
+        None
+    } else {
+        Some(files::assets_folder(
+            assets.assets_dir,
+            std::env::var_os(files::ASSETS_ENV),
+            &std::env::current_exe()?,
+        )?)
+    };
     let dir = data_dir(assets.slug, desktop)?;
     if desktop {
         enter(&dir)?;
     }
     files::write(&dir, assets.files)?;
+    if let Some(folder) = folder {
+        files::use_folder(&folder, &dir.join("public"))?;
+    }
     files::create_storage(&dir)?;
 
     let dotenv = env::read(&dir)?;
@@ -218,7 +238,7 @@ fn prepare(assets: &Assets, desktop: bool) -> std::io::Result<PathBuf> {
 }
 
 /// The data directory: `APP_BASE_PATH` when it is set. Else, in desktop mode,
-/// the folder for the slug in the user's config folder, and in embed mode the
+/// the folder for the slug in the user's config folder, and for a server the
 /// working directory. A desktop app may start from any folder, such as `/`
 /// when a file manager opens it.
 fn data_dir(slug: &str, desktop: bool) -> std::io::Result<PathBuf> {
