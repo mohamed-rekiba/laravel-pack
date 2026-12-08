@@ -2,7 +2,7 @@
 
 The no-port mode shows the app in the window with no TCP port. See [decision 0013](adr/0013-a-window-with-no-port.md) and [the protocol of the window](window-protocol.md). This page lists what the mode can't do, and what to do instead. Set `port: true` for an app that needs one of these.
 
-Only the Go runtime library has the no-port mode today. The lines about the Rust host say what its planned port will do. See [the support of each platform](window-protocol.md#each-platform).
+Both runtime libraries have the no-port mode. The Rust runtime library has a few more limits, in [The Rust runtime library](#the-rust-runtime-library). See [the support of each platform](window-protocol.md#each-platform).
 
 ## Nothing outside the computer reaches the app
 
@@ -31,8 +31,6 @@ The bridge puts the shim in each HTML page of the app. These pages get no shim, 
 - a frame with `srcdoc`, or a frame or worker from a `blob:` URL;
 - a popup of `about:blank` that a script writes into.
 
-The Rust host runs the shim in every frame, so there only blob workers lack it. Wails exposes no script that runs in every frame.
-
 A script that sets `location` to an absolute URL of `http://localhost` leaves the app. Use a path, such as `location.assign("/notes")`. The Rust host checks each navigation, so there it works.
 
 ## A shared worker is shared within one page
@@ -45,15 +43,24 @@ Setting `document.cookie` sends a synchronous request to the bridge, so the next
 
 ## Errors from the bridge
 
-An error of the bridge itself is plain text, not the app's error page. For example: a body of more than 1 MiB that a `307` or `308` must send again gets `502` with the text "the request body is too large to send again after a redirect".
+An error of the bridge itself is plain text, not the app's error page. For example: in Go, a body of more than 1 MiB that a `307` or `308` must send again gets `502` with the text "the request body is too large to send again after a redirect".
 
 ## Streams on Linux, on Windows, and in Rust
 
 WebView2 and wry give the page a response from a custom scheme only when it is whole. WebKitGTK streams it, but an open stream can stall after a large write, until the response ends.
 
 - A WebSocket and an `EventSource` work, through the message binding.
-- On Windows and in Rust, a streamed response to `fetch`, and an HTML page, arrive whole, when the app ends them.
+- On Windows and in Rust, a streamed response to `fetch`, and an HTML page, arrive whole, when the app ends them. In Rust, a `fetch` of a response that never ends gets no answer until the app stops.
 - On Linux, they stream, but a large part can wait until the response ends.
+
+## The Rust runtime library
+
+- **Ticks for the server only.** The window runs the app's ticks with the host `Host::Command("serve")`, not `Host::Server`. A tick with `.when(|host| host.is_server())` does not run in the window. Use `.when(|host| !host.is_worker())` for a tick that runs in the window and on the server.
+- **No local socket.** `window.localSocket` stops the build of a Rust app with no port.
+- **No loopback sign-in.** `pack.Loopback` is in the Go runtime library only. Use a deep link or the device flow. See [Sign-in with OAuth](oauth.md).
+- **A deep link to an open app.** On Linux and Windows, when the app is open, a deep link starts a second copy, which ends at once, and the open window does not load the link. On macOS the open app gets it.
+- **Linux needs WebKitGTK 2.40 or later**, so the bridge gets the body of a request.
+- **Each body in memory.** The bridge reads each response whole before the page gets it, and so does a download before it is saved.
 
 ## Upload progress
 

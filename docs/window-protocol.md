@@ -22,8 +22,8 @@ The page origin is the origin of the custom scheme. The app origin is the origin
 | Go on Linux | `wails://localhost` | `http://localhost` | Messages |
 | Go on macOS | `wails://localhost` | `http://localhost` | HTTP stream |
 | Go on Windows | `http://wails.localhost` | `http://wails.localhost` | Messages |
-| Rust on Linux and macOS (planned) | `laravel-pack://localhost` | `http://localhost` | Messages |
-| Rust on Windows (planned) | `http://laravel-pack.localhost` | `http://laravel-pack.localhost` | Messages |
+| Rust on Linux and macOS | `laravel-pack://localhost` | `http://localhost` | Messages |
+| Rust on Windows | `http://laravel-pack.localhost` | `http://laravel-pack.localhost` | Messages |
 | Android, iOS | Not built yet | | |
 
 The runtime library sets `APP_URL` to the app origin. The framework builds absolute URLs from the host of the request, so an absolute URL in a page names the app origin. Where the two origins differ, the shim treats a URL of the app origin as a URL of the page origin. See [Absolute URLs](#absolute-urls).
@@ -77,7 +77,7 @@ A response with a `3xx` status and a `Location`:
 
 | Target | Page load | `fetch` or XHR |
 |---|---|---|
-| The page origin or the app origin | The bridge answers a small page that calls `location.replace` with the target, so the address of the page is the target. | The bridge follows it, up to 10 hops, and then answers `502`. `301`, `302`, and `303` send a `GET` with no body. `307` and `308` send the body again, when it is 1 MiB or less, and else answer `502`. |
+| The page origin or the app origin | The bridge answers a small page that calls `location.replace` with the target, so the address of the page is the target. | The bridge follows it, up to 10 hops, and then answers `502`. `301`, `302`, and `303` send a `GET` with no body. `307` and `308` send the body again. In Go, the body must be 1 MiB or less, or the bridge answers `502`. |
 | Another origin | The link policy applies. See [Links that leave the app](#links-that-leave-the-app). | The response goes to the page as it is. |
 
 The bridge changes `Location` and `X-Inertia-Location` of the app origin to a path, so Inertia stays in the window.
@@ -209,9 +209,9 @@ When the window closes, or the process gets `SIGINT` or `SIGTERM`:
 
 | Platform | Go runtime | Rust runtime |
 |---|---|---|
-| Linux | Tested: the conformance suite passes. | Not built: `port: false` stops the build. |
-| macOS | Built, not verified. | Not built: `port: false` stops the build. |
-| Windows | Built, not verified. | Not built: `port: false` stops the build. |
+| Linux | Tested: the conformance suite passes. | Built, not verified. `rust/examples/window.rs` passes in a real window. |
+| macOS | Built, not verified. | Built, not verified. |
+| Windows | Built, not verified. | Built, not verified. |
 | Android | A placeholder: `port: false` stops the build. | A placeholder. |
 | iOS | A placeholder: `port: false` stops the build. | A placeholder. |
 

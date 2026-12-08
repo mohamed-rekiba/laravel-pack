@@ -84,7 +84,7 @@ It does the steps of [Architecture: what `pack.Run` does](architecture.md#what-p
 6. In embed mode, it runs the server, as `main` did before.
 7. In desktop mode, it adds the launch secret as the first global middleware, and serves the app on a free port of `127.0.0.1`. It opens the window at once, with wry and tao, and loads the open path of the launch secret when `/up` answers. When `/up` does not answer in 60 seconds, the process ends with an error. When the end user closes the window, the process ends.
 
-The Rust runtime library has no window with no port yet, so its window always has a port. `check` and `build` stop a Rust app whose config sets `port: false`.
+With `port: false`, the window has no port: wry serves a custom scheme, and the bridge of [the protocol of the window](window-protocol.md) hands each request to the app's router, in the process. The library puts its own `serve` command, with ticks, in place of Laravel's, so the app's ticks run while the window is open. When the last window closes, the bridge ends the channels, gives the other requests `SERVER_SHUTDOWN_TIMEOUT`, and saves the cookies. A deep link that starts the app restarts it once with no argument, because Laravel would read the link as the name of a command. See [the limits](no-port-limits.md#the-rust-runtime-library).
 
 On Linux, when the end user starts the app while it is open, the second copy ends at once, and the open window asks for focus. GTK sends the start of the second copy to the first one over D-Bus. The compositor can refuse the focus.
 
