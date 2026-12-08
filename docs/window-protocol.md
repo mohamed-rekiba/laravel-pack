@@ -91,21 +91,24 @@ When the app sends a `Content-Security-Policy` with a nonce in `script-src` or `
 
 ## Workers
 
-The shim adds `_laravel_pack_worker=1` to the URL of each `Worker` and `SharedWorker` of the page origin. The bridge puts `worker.js` first in that script, so the worker's `fetch` and XHR carry the page secret.
+Before it starts a `Worker` or a `SharedWorker` of the page origin, the shim gets a token from `POST /_laravel-pack/worker`, and adds `_laravel_pack_worker=<token>` to the worker's URL. The bridge accepts the token once. It puts `worker.js` first in that script, so the worker's `fetch` and XHR carry the page secret. The script carries `Cross-Origin-Resource-Policy: same-origin` and `Cache-Control: no-store`, as the shim does. A token of the shim does not load a worker, and a token of a worker does not load the shim.
 
-Registering a service worker fails with `NotSupportedError`. On Windows, the host also blocks each request of a service worker.
+The bridge refuses each request that carries the `Service-Worker` header, on each platform. Registering a service worker in the shim fails with `NotSupportedError`.
 
 ## Channels
 
-A channel is one WebSocket or one event stream of a page, through the bridge.
+A channel is one WebSocket or one event stream of a page, through the bridge. Each WebSocket is a channel. An `EventSource` is a channel on the message binding only: on the HTTP stream binding, the webview streams the event stream itself, and the shim only moves its URL to the page origin.
 
 | Request | What it does |
 |---|---|
-| `POST /_laravel-pack/ws/open?path=<path>&protocols=<list>` | Opens a WebSocket to the app on `path`, with the jar's cookies and the subprotocols. |
-| `POST /_laravel-pack/events/open?path=<path>` | Opens an event stream to the app on `path`. |
+| `POST /_laravel-pack/ws/open?path=<path>&protocols=<list>&page=<page>` | Opens a WebSocket to the app on `path`, with the jar's cookies and the subprotocols. |
+| `POST /_laravel-pack/events/open?path=<path>&page=<page>&lastId=<id>` | Opens an event stream to the app on `path`. `lastId` becomes `Last-Event-ID`. |
 | `POST /_laravel-pack/ws/send?id=<id>` | Sends messages. The body is JSON lines: `{"t":"text","d":...}` or `{"t":"binary","d":<base64>}`. |
 | `POST /_laravel-pack/ws/close?id=<id>&code=<code>&reason=<reason>` | Closes the WebSocket with the page's code. |
 | `POST /_laravel-pack/events/close?id=<id>` | Ends the event stream. |
+| `POST /_laravel-pack/page/leave?page=<page>` | Closes each channel of the page with `1001`. The shim sends it on `pagehide`. |
+
+`page` is the token of the page's shim, so it names one page.
 
 Each request needs the page secret, and else gets `403`.
 
@@ -116,17 +119,18 @@ The bridge sends the page one JSON line for each event:
 | Line | Meaning |
 |---|---|
 | `{"t":"open","id":"7","protocol":"chat"}` | The channel is open, with the subprotocol that the app chose. |
-| `{"t":"text","d":"hello"}` | A text message, or the data of one event. |
+| `{"t":"text","d":"hello"}` | A text message. |
 | `{"t":"binary","d":"aGk="}` | A binary message, in base64. |
 | `{"t":"event","d":"...","event":"update","lastId":"3"}` | One event of an event stream. |
-| `{"t":"close","code":4001,"reason":"bye"}` | The channel is closed. `1005` means no code, and `1006` means no close frame. |
+| `{"t":"retry","d":"3000"}` | The app's `retry` time of an event stream, in milliseconds. |
+| `{"t":"close","code":4001,"reason":"bye"}` | The channel is closed. `1005` means no code, and `1006` means no close frame. An event stream that the app ends closes with `1000`, and `EventSource` tries again after the retry time. |
 
 The bridge joins a fragmented message before it sends the line.
 
 ### Bindings
 
 - **HTTP stream.** The answer to `open` is a stream of the lines. The webview gives each line to the page as it comes. The page leaving cancels the request, and the WebSocket closes with `1001`.
-- **Messages.** The answer to `open` is the `open` line alone. The host sends each later line with a call into the page: `window.__laravelPack.deliver(id, line)`. When the page leaves, the host's navigation event closes the channels of that page with `1001`.
+- **Messages.** The answer to `open` is the `open` line alone. The host sends each later line with a call into the page: `window.__laravelPack.deliver(id, line)`. A line can come before the page has read the `open` line, so the shim keeps it until then. When the page leaves, the shim sends `page/leave`, and the bridge closes the channels of that page with `1001`.
 
 `bufferedAmount` counts the bytes that the page sent and the bridge has not yet acknowledged. The shim batches the messages that wait into one `send` request.
 

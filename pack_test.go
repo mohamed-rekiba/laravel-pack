@@ -8,6 +8,8 @@ import (
 	"testing/fstest"
 
 	laravel "go.laravel.com"
+
+	"github.com/mohamed-rekiba/laravel-pack/internal/config"
 )
 
 const testConfig = `{
@@ -140,5 +142,25 @@ func TestPrepareSetsTheEnvDefaultsThatNothingElseSets(t *testing.T) {
 	}
 	if got, ok := os.LookupEnv("QUEUE_CONNECTION"); ok {
 		t.Errorf("QUEUE_CONNECTION = %q in the process environment, want it left to .env", got)
+	}
+}
+
+func TestTheAppOpensItsWindowForADeepLink(t *testing.T) {
+	cfg := config.Config{DeepLink: &config.DeepLink{Scheme: "notes"}}
+	for _, tc := range []struct {
+		args []string
+		want bool
+	}{
+		{[]string{"notes"}, true},
+		{[]string{"notes", "notes://auth/callback?code=1"}, true},
+		{[]string{"notes", "migrate"}, false},
+		{[]string{"notes", "other://x"}, false},
+	} {
+		if got := opensWindow(cfg, tc.args); got != tc.want {
+			t.Errorf("opensWindow(%q) = %v, want %v", tc.args, got, tc.want)
+		}
+	}
+	if opensWindow(config.Config{}, []string{"notes", "notes://x"}) {
+		t.Error("an app with no deep link opened its window for a URL")
 	}
 }

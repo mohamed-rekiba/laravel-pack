@@ -74,6 +74,9 @@ type Entry struct {
 	Exec       string
 	Categories []string
 	Icon       []byte
+	// Schemes are the URL schemes that open the app, such as notes for
+	// notes://auth/callback.
+	Schemes []string
 }
 
 // Install writes the icon and the entry under dataHome, the XDG data folder of
@@ -94,7 +97,7 @@ func (e Entry) Render(icon string) []byte {
 		"[Desktop Entry]",
 		"Type=Application",
 		"Name=" + e.Name,
-		"Exec=" + execArg(e.Exec),
+		"Exec=" + execArg(e.Exec) + execURL(e.Schemes),
 		"Icon=" + icon,
 		"StartupWMClass=" + e.ID,
 		"Terminal=false",
@@ -105,7 +108,23 @@ func (e Entry) Render(icon string) []byte {
 	if len(e.Categories) > 0 {
 		lines = append(lines, "Categories="+strings.Join(e.Categories, ";")+";")
 	}
+	if len(e.Schemes) > 0 {
+		var types []string
+		for _, scheme := range e.Schemes {
+			types = append(types, "x-scheme-handler/"+scheme)
+		}
+		lines = append(lines, "MimeType="+strings.Join(types, ";")+";")
+	}
 	return []byte(strings.Join(lines, "\n") + "\n")
+}
+
+// execURL is the %u code that passes the URL of a deep link to the app, when
+// the entry registers a scheme.
+func execURL(schemes []string) string {
+	if len(schemes) == 0 {
+		return ""
+	}
+	return " %u"
 }
 
 // execArg quotes one Exec argument by the desktop entry rules: double quotes

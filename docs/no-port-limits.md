@@ -16,7 +16,7 @@ Reverb, the WebSocket server of Laravel for Go, listens only on TCP. An app that
 
 ## Service workers
 
-A service worker can't run on a custom scheme in WebKit, and laravel-pack blocks it in WebView2. `navigator.serviceWorker.register` fails with `NotSupportedError`. The app keeps its data in the data directory, and shows notifications through its own code.
+A service worker can't run on a custom scheme in WebKit, and the bridge refuses its requests on each platform. `navigator.serviceWorker.register` fails with `NotSupportedError`. The app keeps its data in the data directory, and shows notifications through its own code.
 
 ## OAuth providers that need a loopback address
 
@@ -32,6 +32,10 @@ The bridge puts the shim in each HTML page of the app. These pages get no shim, 
 The Rust host runs the shim in every frame, so there only blob workers lack it. Wails exposes no script that runs in every frame.
 
 A script that sets `location` to an absolute URL of `http://localhost` leaves the app. Use a path, such as `location.assign("/notes")`. The Rust host checks each navigation, so there it works.
+
+## A shared worker is shared within one page
+
+Each worker loads with a token that works once, so the URL of a `SharedWorker` differs for each page. Two pages, or two windows, get two copies of the worker. Use a `BroadcastChannel` to share state between pages.
 
 ## Setting `document.cookie` waits
 

@@ -18,6 +18,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	laravel "go.laravel.com"
 
@@ -46,7 +47,8 @@ func Embed(files fs.FS) {
 	embedded = files
 }
 
-// UseWindow makes Run open a window when the app starts with no arguments.
+// UseWindow makes Run open a window when the app starts with no arguments,
+// or with a URL of its deep link scheme.
 // Only desktop.Enable calls it.
 func UseWindow(run func(*App) int) {
 	window = run
@@ -64,10 +66,20 @@ func Run(options laravel.Options) {
 	if err != nil {
 		log.Fatal(err)
 	}
-	if window != nil && len(os.Args) == 1 {
+	if window != nil && opensWindow(app.Config, os.Args) {
 		os.Exit(window(app))
 	}
 	laravel.Run(options)
+}
+
+// opensWindow reports whether the app opens its window: with no arguments, or
+// with a URL of its deep link scheme, which the OS passes when it opens the
+// app for such a URL.
+func opensWindow(cfg config.Config, args []string) bool {
+	if len(args) == 1 {
+		return true
+	}
+	return len(args) == 2 && cfg.DeepLink != nil && strings.HasPrefix(strings.ToLower(args[1]), cfg.DeepLink.Scheme+":")
 }
 
 // prepare reads the config, makes the data directory the app's root, writes

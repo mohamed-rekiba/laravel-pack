@@ -40,11 +40,14 @@ type Config struct {
 	Assets      Assets `json:"assets"`
 	Output      string `json:"output"`
 	// Env holds the env defaults: settings that are not secret.
-	Env     map[string]string `json:"env"`
-	Window  Window            `json:"window"`
-	Linux   *Linux            `json:"linux"`
-	Windows *Windows          `json:"windows"`
-	MacOS   *MacOS            `json:"macos"`
+	Env      map[string]string `json:"env"`
+	Window   Window            `json:"window"`
+	Linux    *Linux            `json:"linux"`
+	Windows  *Windows          `json:"windows"`
+	MacOS    *MacOS            `json:"macos"`
+	Android  *Mobile           `json:"android"`
+	IOS      *Mobile           `json:"ios"`
+	DeepLink *DeepLink         `json:"deepLink"`
 }
 
 type Assets struct {
@@ -61,9 +64,14 @@ type Window struct {
 	MinWidth  int    `json:"minWidth"`
 	MinHeight int    `json:"minHeight"`
 	Resizable *bool  `json:"resizable"`
+	// Port is nil when the config leaves it out. See Config.Port.
+	Port          *bool      `json:"port"`
+	LocalSocket   bool       `json:"localSocket"`
+	ExternalLinks LinkPolicy `json:"externalLinks"`
 }
 
 type Linux struct {
+	Port       *bool    `json:"port"`
 	Targets    []string `json:"targets"`
 	Arch       []string `json:"arch"`
 	Categories []string `json:"categories"`
@@ -76,12 +84,14 @@ type Depends struct {
 }
 
 type Windows struct {
+	Port    *bool    `json:"port"`
 	Targets []string `json:"targets"`
 	Arch    []string `json:"arch"`
 	Sign    []string `json:"sign"`
 }
 
 type MacOS struct {
+	Port                 *bool    `json:"port"`
 	Targets              []string `json:"targets"`
 	Arch                 []string `json:"arch"`
 	MinimumSystemVersion string   `json:"minimumSystemVersion"`
@@ -141,6 +151,9 @@ func (c *Config) fillDefaults() {
 	if c.Window.Height == 0 {
 		c.Window.Height = 800
 	}
+	if c.Window.ExternalLinks == "" {
+		c.Window.ExternalLinks = LinksInBrowser
+	}
 	if c.Linux != nil {
 		c.Linux.Targets = orDefault(c.Linux.Targets, "binary")
 		c.Linux.Arch = orDefault(c.Linux.Arch, "amd64")
@@ -198,6 +211,7 @@ func (c Config) check() error {
 	if c.Window.Width < 0 || c.Window.Height < 0 || c.Window.MinWidth < 0 || c.Window.MinHeight < 0 {
 		add("window", "sizes are 0 or more")
 	}
+	c.checkWindow(add)
 	for _, name := range slices.Sorted(maps.Keys(c.Env)) {
 		if rule := envRule(name, c.Env[name]); rule != "" {
 			add("env."+name, rule)

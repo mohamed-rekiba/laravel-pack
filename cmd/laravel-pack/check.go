@@ -51,6 +51,8 @@ func checkApp(dir string, rt appRuntime) (config.Config, []string, error) {
 		return config.Config{}, nil, fmt.Errorf("%s: icon: %w", config.File, err)
 	}
 	warnings := schemaWarnings(cfg.Schema, moduleVersion())
+	noPort, _ := cfg.NoPortProblems(rt.name())
+	warnings = append(warnings, noPort...)
 	more, err := rt.warnings()
 	if err != nil {
 		return config.Config{}, nil, err

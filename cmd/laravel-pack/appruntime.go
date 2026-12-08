@@ -18,6 +18,8 @@ import (
 // the Rust crate. A command picks it once with detect, and the code asks it
 // what to do. It never tests the app's language.
 type appRuntime interface {
+	// name is the runtime library's name in the config package.
+	name() config.Runtime
 	// cliCommand is how the developer runs the CLI for the app.
 	cliCommand() string
 	// warnings warns when the app requires another release of the runtime
@@ -60,6 +62,8 @@ func detect(dir string) appRuntime {
 }
 
 type goRuntime struct{ dir string }
+
+func (goRuntime) name() config.Runtime { return config.Go }
 
 func (goRuntime) cliCommand() string { return "go tool laravel-pack" }
 
@@ -174,6 +178,8 @@ func (r *rustRuntime) rustApp() (rustApp, error) {
 	}
 	return *r.app, nil
 }
+
+func (*rustRuntime) name() config.Runtime { return config.Rust }
 
 // cliCommand: a Rust app uses the CLI that the install script installs.
 func (*rustRuntime) cliCommand() string { return "laravel-pack" }

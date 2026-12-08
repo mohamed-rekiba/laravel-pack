@@ -115,3 +115,13 @@ func TestWaitUntilUpReturnsOnceTheServerAnswers(t *testing.T) {
 		t.Errorf("the server got %d requests, want 3", calls)
 	}
 }
+
+func TestAnEntryWithASchemeOpensItsURLs(t *testing.T) {
+	entry := Entry{ID: "com.example.notes", Name: "Notes", Exec: "/opt/notes", Schemes: []string{"notes"}}
+
+	got := string(entry.Render("notes"))
+
+	if !strings.Contains(got, "Exec=\"/opt/notes\" %u\n") || !strings.Contains(got, "MimeType=x-scheme-handler/notes;\n") {
+		t.Errorf("entry = %s, want %%u in Exec and the scheme in MimeType", got)
+	}
+}

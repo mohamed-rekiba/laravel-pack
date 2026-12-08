@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"encoding/json"
 	"log"
+	"maps"
 	"net/http"
 	"os"
 	"slices"
@@ -12,7 +13,7 @@ import (
 	"time"
 )
 
-// PROTOTYPE: a cookie jar for the one origin of the window. The webview keeps
+// jar is the cookie jar for the one origin of the window. The webview keeps
 // no cookie that a custom scheme sets, so the bridge keeps them here, by the
 // rules of RFC 6265 for one host:
 //
@@ -26,14 +27,23 @@ import (
 //     localhost, which browsers treat as secure, so Secure is allowed.
 //
 // A cookie with an expiry is saved to a file, as a browser keeps it on disk.
-// The file is encrypted with the app's key. A cookie without an expiry lives
-// until the app ends.
+// The file is encrypted with the app's key. The app may set a cookie on each
+// response, so the jar saves at most once in saveDelay, and once on close. A
+// cookie without an expiry lives until the app ends.
 type jar struct {
 	mu      sync.Mutex
 	file    string
 	seal    func(string) (string, error)
 	cookies map[string]*stored
+	dirty   bool
+	timer   *time.Timer
+	// changed is called, without the lock, when the cookies that JS may read
+	// change.
+	changed func()
 }
+
+// saveDelay is the longest time a changed cookie waits to be saved.
+const saveDelay = 2 * time.Second
 
 type stored struct {
 	*http.Cookie
@@ -72,23 +82,62 @@ func (j *jar) store(lines []string, path string) {
 	if len(lines) == 0 {
 		return
 	}
+	j.update(func() bool {
+		changed := false
+		for _, line := range lines {
+			changed = j.keep(line, path, false) || changed
+		}
+		return changed
+	})
+}
+
+// update runs change with the lock, and when it reports a change, saves the
+// jar later and calls changed if the cookies that JS may read are not the
+// same.
+func (j *jar) update(change func() bool) {
+	j.mu.Lock()
+	before := j.visibleLocked()
+	if !change() {
+		j.mu.Unlock()
+		return
+	}
+	j.dirty = true
+	if j.timer == nil {
+		j.timer = time.AfterFunc(saveDelay, j.flush)
+	}
+	same := slices.EqualFunc(before, j.visibleLocked(), maps.Equal)
+	j.mu.Unlock()
+	if !same && j.changed != nil {
+		j.changed()
+	}
+}
+
+// flush saves the jar when it changed.
+func (j *jar) flush() {
 	j.mu.Lock()
 	defer j.mu.Unlock()
-	for _, line := range lines {
-		j.keep(line, path, false)
+	j.timer = nil
+	if j.dirty {
+		j.save()
+		j.dirty = false
 	}
-	j.save()
+}
+
+// close saves what waits to be saved.
+func (j *jar) close() {
+	j.mu.Lock()
+	if j.timer != nil {
+		j.timer.Stop()
+	}
+	j.mu.Unlock()
+	j.flush()
 }
 
 // storeFromJS keeps a cookie that a page at path set with document.cookie or
 // cookieStore. As in a browser, JS cannot set HttpOnly, and cannot replace an
 // HttpOnly cookie.
 func (j *jar) storeFromJS(line, path string) {
-	j.mu.Lock()
-	defer j.mu.Unlock()
-	if j.keep(line, path, true) {
-		j.save()
-	}
+	j.update(func() bool { return j.keep(line, path, true) })
 }
 
 // keep parses one Set-Cookie line and stores, replaces or deletes the cookie.
@@ -190,6 +239,10 @@ func (j *jar) header(path string) string {
 func (j *jar) visible() []map[string]string {
 	j.mu.Lock()
 	defer j.mu.Unlock()
+	return j.visibleLocked()
+}
+
+func (j *jar) visibleLocked() []map[string]string {
 	out := []map[string]string{}
 	for _, c := range j.live() {
 		if !c.HttpOnly {

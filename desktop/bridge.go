@@ -5,95 +5,122 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/subtle"
-	_ "embed"
 	"encoding/json"
 	"fmt"
 	"io"
 	"log"
+	"mime"
 	"net/http"
 	"net/url"
 	"os"
+	"path"
 	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/mohamed-rekiba/laravel-pack/internal/config"
 )
 
-// PROTOTYPE: the bridge serves each request of the window straight to the
-// app's handler, with no port. The webview loads the app from the custom
-// scheme wails://localhost. On that scheme the webview keeps no cookie, does
-// not follow a redirect, sends no Sec-Fetch-Site header, and has no
-// WebSocket. The bridge does these parts of a browser:
+// The bridge serves each request of the window to the app's handler, with no
+// port. See docs/window-protocol.md. On a custom scheme the webview keeps no
+// cookie, does not follow a redirect, sends no Sec-Fetch-Site header, and has
+// no WebSocket. The bridge does these parts of a browser:
 //
 //   - It keeps the cookies (jar.go).
-//   - It follows a redirect inside the window's origin. For a page load it
-//     sends a small page that loads the target, so the address of the page is
-//     the target. A page load that redirects to another origin gets the same
-//     small page.
-//   - It sets Sec-Fetch-Site: same-origin when the request comes from a page
-//     of the window, so the framework's CSRF check passes.
-//   - It puts a script first in each HTML page (shim.js), and in each worker
-//     of the window's origin (worker.js).
-//   - It runs a WebSocket of the page through itself (socket.go).
-//
-// The app sees the origin appOrigin, so APP_URL is appOrigin.
+//   - It follows a redirect inside the app. For a page load it sends a small
+//     page that loads the target, so the address of the page is the target.
+//   - It sets Sec-Fetch-Site: same-origin on a request from a page of the
+//     window, so the framework's CSRF check passes.
+//   - It puts the shim in each page (inject.go), and worker.js in each worker.
+//   - It runs the WebSockets and event streams of a page (channel.go).
+//   - It sends a link to another site to the end user's browser, opens a new
+//     window, and saves a download, through the host.
 
 const (
-	appOrigin  = "http://localhost"
-	pageOrigin = "wails://localhost"
 	bridgePath = "/_laravel-pack/"
 	maxHops    = 10
-	// secretHeader carries the bridge's page secret.
+	// secretHeader carries the page secret.
 	secretHeader = "X-Laravel-Pack-Page"
 	// cookiesHeader gives the shim the cookies that JS may read, after each
 	// response.
 	cookiesHeader = "X-Laravel-Pack-Cookies"
 	// workerMark is the query parameter that the shim adds to the script of a
-	// worker.
+	// worker, with a token that works once.
 	workerMark = "_laravel_pack_worker"
 	// replayLimit is how much of a request body the bridge keeps, to send it
 	// again after a 307 or 308. The app reads the body as a stream.
 	replayLimit = 1 << 20
 )
 
-var (
-	//go:embed shim.js
-	shim string
-	//go:embed worker.js
-	workerShim string
-)
-
 var debug = os.Getenv("LARAVEL_PACK_BRIDGE_DEBUG") != ""
 
+// host is what the bridge needs from the webview library.
+type host interface {
+	// exec runs js in each window.
+	exec(js string)
+	// openWindow opens a new window of the app on path.
+	openWindow(path string)
+	// openBrowser opens url in the end user's browser.
+	openBrowser(url string)
+	// saveFile asks the end user where to save a file called name. It
+	// returns "" when the end user cancels.
+	saveFile(name string) (string, error)
+}
+
+// options are what differ for each platform and config.
+type options struct {
+	appOrigin, pageOrigin string
+	binding               binding
+	// dropConditional removes If-None-Match and If-Modified-Since, so the app
+	// sends no 304.
+	dropConditional bool
+	externalLinks   config.LinkPolicy
+}
+
 type bridge struct {
-	app http.Handler
+	app  http.Handler
+	opt  options
+	host host
 	// secret is in the shim of each page, and the shim sends it with each
 	// fetch and XHR. Inertia sends neither Origin nor Referer, so this is how
 	// the bridge knows that a page of the window sent a request.
-	secret  string
-	jar     *jar
-	base    *url.URL
-	sockets sync.Map // id -> *socket
-	nextID  atomic.Uint64
+	secret string
+	jar    *jar
+	base   *url.URL // the app origin
+	page   *url.URL // the page origin
+	tokens tokens
+	away   tokens
+	// channels holds each open channel, by id.
+	channels sync.Map
+	nextID   atomic.Uint64
 
-	// stopping ends the streams and sockets when the app stops, as the
-	// framework's server ends its event streams. ending ends every request
+	// stopping ends the channels and event streams when the app stops, as
+	// the framework's server ends its event streams. ending ends every request
 	// still running at the shutdown deadline.
 	stopping, ending context.Context
 	stop, end        context.CancelFunc
 	running          sync.WaitGroup
 }
 
-func newBridge(app http.Handler, jar *jar) *bridge {
-	base, _ := url.Parse(appOrigin)
-	b := &bridge{app: app, jar: jar, base: base, secret: rand.Text()}
+func newBridge(app http.Handler, jar *jar, h host, opt options) *bridge {
+	base, err := url.Parse(opt.appOrigin)
+	if err != nil {
+		panic(err)
+	}
+	page, err := url.Parse(opt.pageOrigin)
+	if err != nil {
+		panic(err)
+	}
+	b := &bridge{app: app, opt: opt, host: h, jar: jar, base: base, page: page, secret: rand.Text()}
 	b.stopping, b.stop = context.WithCancel(context.Background())
 	b.ending, b.end = context.WithCancel(context.Background())
+	jar.changed = b.cookiesChanged
 	return b
 }
 
-// shutdown ends the streams and sockets at once, then waits for the other
+// shutdown ends the channels and streams at once, then waits for the other
 // requests until timeout, and ends those still running.
 func (b *bridge) shutdown(timeout time.Duration) {
 	b.stop()
@@ -105,10 +132,11 @@ func (b *bridge) shutdown(timeout time.Duration) {
 	select {
 	case <-done:
 	case <-time.After(timeout):
-		log.Printf("bridge: requests still running after %s are cut off", timeout)
+		log.Printf("laravel-pack: requests still running after %s are cut off", timeout)
 		b.end()
 		<-done
 	}
+	b.jar.close()
 }
 
 func (b *bridge) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -119,24 +147,73 @@ func (b *bridge) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	defer context.AfterFunc(b.ending, cancel)()
 	r = r.WithContext(ctx)
 
-	switch {
-	case r.URL.Path == bridgePath+"cookie":
-		b.serveCookie(w, r)
-	case strings.HasPrefix(r.URL.Path, bridgePath+"ws/"):
-		b.serveSocket(w, r)
-	default:
+	rest, ours := strings.CutPrefix(r.URL.Path, bridgePath)
+	if !ours {
 		b.serveApp(w, r, cancel)
+		return
+	}
+	if rest == "shim.js" {
+		b.serveShim(w, r)
+		return
+	}
+	if rest == "away" {
+		b.serveAway(w, r)
+		return
+	}
+	if r.Method != http.MethodPost || !b.fromPage(r) {
+		http.Error(w, "not allowed", http.StatusForbidden)
+		return
+	}
+	query := r.URL.Query()
+	switch {
+	case rest == "cookie":
+		b.serveCookie(w, r)
+	case strings.HasPrefix(rest, "ws/"), strings.HasPrefix(rest, "events/"), rest == "page/leave":
+		b.serveChannel(w, r, rest)
+	case rest == "window/open":
+		if target := b.internal(query.Get("path")); target != nil {
+			b.host.openWindow(target.RequestURI())
+		}
+		w.WriteHeader(http.StatusNoContent)
+	case rest == "window/external":
+		if web(query.Get("url")) {
+			b.host.openBrowser(query.Get("url"))
+		}
+		w.WriteHeader(http.StatusNoContent)
+	case rest == "download":
+		b.serveDownload(w, r)
+	case rest == "worker":
+		// The shim asks for a token before it starts a worker, so the
+		// bridge puts worker.js, with the page secret, in that script only.
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-store")
+		_, _ = io.WriteString(w, b.tokens.issue(workerToken))
+	default:
+		http.NotFound(w, r)
 	}
 }
 
+// web reports whether target is an http or https URL, the only kind the
+// bridge opens in the end user's browser.
+func web(target string) bool {
+	u, err := url.Parse(target)
+	return err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != ""
+}
+
 func (b *bridge) serveApp(w http.ResponseWriter, r *http.Request, cancel context.CancelFunc) {
+	// A service worker can't run on a custom scheme in WebKit. In WebView2 it
+	// could, and would serve the page from its cache, past the bridge.
+	if r.Header.Get("Service-Worker") != "" {
+		http.Error(w, "service workers can't run in this app's window", http.StatusForbidden)
+		return
+	}
 	fromPage := b.fromPage(r)
 	page := isPageLoad(r)
 	query := r.URL.Query()
-	worker := query.Has(workerMark)
+	worker := b.takeToken(query.Get(workerMark), workerToken)
 	query.Del(workerMark)
 	if debug {
-		log.Printf("bridge: %s %s origin=%q referer=%q accept=%q page=%v worker=%v", r.Method, r.URL.RequestURI(), r.Header.Get("Origin"), r.Header.Get("Referer"), r.Header.Get("Accept"), page, worker)
+		log.Printf("bridge: %s %s origin=%q accept=%q page=%v worker=%v", r.Method, r.URL.RequestURI(), r.Header.Get("Origin"), r.Header.Get("Accept"), page, worker)
 	}
 
 	body := &replay{body: r.Body}
@@ -156,18 +233,14 @@ func (b *bridge) serveApp(w http.ResponseWriter, r *http.Request, cancel context
 
 		switch {
 		case out.leave != "":
-			// A page load that ends on another origin: the page goes there.
-			leave(w, out.leave)
+			b.leaveApp(w, out.leave)
 			return
 		case out.redirect == nil:
 			return
 		}
-		if debug {
-			log.Printf("bridge: %d %s -> %s", out.status, target.RequestURI(), out.redirect.RequestURI())
-		}
 		if page || hop == maxHops {
 			// The page loads the target itself, so its address is the target.
-			leave(w, out.redirect.RequestURI())
+			goTo(w, out.redirect.RequestURI())
 			return
 		}
 		// fetch and XHR follow a redirect, as a browser does. A 307 or 308
@@ -185,8 +258,37 @@ func (b *bridge) serveApp(w http.ResponseWriter, r *http.Request, cancel context
 	}
 }
 
-// leave sends a page that goes to target.
-func leave(w http.ResponseWriter, target string) {
+// leaveApp answers a page load that ends on another site, by the link
+// policy: the end user's browser opens it and the window stays, or the window
+// goes there.
+func (b *bridge) leaveApp(w http.ResponseWriter, target string) {
+	if !b.toBrowser(target) {
+		goTo(w, target)
+		return
+	}
+	b.host.openBrowser(target)
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// toBrowser reports whether target, a URL of another site, opens in the end
+// user's browser by the link policy.
+func (b *bridge) toBrowser(target string) bool {
+	return b.opt.externalLinks.Browser() && web(target)
+}
+
+// serveAway opens a URL that the bridge put in X-Inertia-Location. Inertia
+// sets location to it, which the shim can't catch.
+func (b *bridge) serveAway(w http.ResponseWriter, r *http.Request) {
+	target, ok := b.away.take(r.URL.Query().Get("t"))
+	if !ok {
+		http.Error(w, "this link has expired", http.StatusGone)
+		return
+	}
+	b.leaveApp(w, target)
+}
+
+// goTo sends a page that goes to target.
+func goTo(w http.ResponseWriter, target string) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(http.StatusOK)
@@ -238,8 +340,8 @@ func (p *replay) again() bool {
 	return true
 }
 
-// request makes the request that the app gets: on appOrigin, with the jar's
-// cookies.
+// request makes the request that the app gets: on the app origin, with the
+// jar's cookies.
 func (b *bridge) request(r *http.Request, method string, target *url.URL, body io.Reader, fromPage bool) (*http.Request, error) {
 	u := b.base.ResolveReference(target)
 	req, err := http.NewRequestWithContext(r.Context(), method, u.String(), body)
@@ -259,14 +361,21 @@ func (b *bridge) request(r *http.Request, method string, target *url.URL, body i
 	req.RemoteAddr = "127.0.0.1:0"
 	req.Header.Del(secretHeader)
 	req.Header.Del("Cookie")
+	// Compression saves nothing inside one process, and the bridge must read
+	// an HTML page to put the shim in it.
+	req.Header.Del("Accept-Encoding")
+	if b.opt.dropConditional {
+		req.Header.Del("If-None-Match")
+		req.Header.Del("If-Modified-Since")
+	}
 	if cookies := b.jar.header(u.Path); cookies != "" {
 		req.Header.Set("Cookie", cookies)
 	}
-	if origin := req.Header.Get("Origin"); origin == pageOrigin {
-		req.Header.Set("Origin", appOrigin)
+	if origin := req.Header.Get("Origin"); origin == b.opt.pageOrigin {
+		req.Header.Set("Origin", b.opt.appOrigin)
 	}
-	if referer := req.Header.Get("Referer"); strings.HasPrefix(referer, pageOrigin+"/") {
-		req.Header.Set("Referer", appOrigin+strings.TrimPrefix(referer, pageOrigin))
+	if referer := req.Header.Get("Referer"); strings.HasPrefix(referer, b.opt.pageOrigin+"/") {
+		req.Header.Set("Referer", b.opt.appOrigin+strings.TrimPrefix(referer, b.opt.pageOrigin))
 	}
 	if fromPage {
 		req.Header.Set("Sec-Fetch-Site", "same-origin")
@@ -286,34 +395,41 @@ func (b *bridge) fromPage(r *http.Request) bool {
 	// sends the Referer even under no-referrer, and a frame of another origin
 	// can carry the window's page as its Referer, so the Referer counts for
 	// nothing.
-	return r.Header.Get("Origin") == pageOrigin
+	return r.Header.Get("Origin") == b.opt.pageOrigin
 }
 
-// isPageLoad reports whether r loads a page, and is not fetch or XHR. The
-// webview sends no Sec-Fetch-Mode, so the bridge reads the other headers.
+// isPageLoad reports whether r loads a page or a frame, and is not fetch or
+// XHR. WebView2 sends Sec-Fetch-Mode. WebKit sends none on a custom scheme,
+// so then the bridge reads the other headers.
 func isPageLoad(r *http.Request) bool {
+	if mode := r.Header.Get("Sec-Fetch-Mode"); mode != "" {
+		return mode == "navigate"
+	}
 	if r.Header.Get("X-Inertia") != "" || r.Header.Get("X-Requested-With") != "" || r.Header.Get(secretHeader) != "" {
 		return false
 	}
 	return strings.Contains(r.Header.Get("Accept"), "text/html")
 }
 
-// internal returns the path of a Location in the window's origin, or nil for
-// another origin.
+// internal returns the path of a URL of the page origin or the app origin,
+// or nil for another origin.
 func (b *bridge) internal(location string) *url.URL {
 	u, err := b.base.Parse(location)
 	if err != nil {
 		return nil
 	}
-	if (u.Scheme == "http" && u.Host == b.base.Host) || (u.Scheme == "wails" && u.Host == "localhost") {
-		return &url.URL{Path: u.Path, RawQuery: u.RawQuery, Fragment: u.Fragment}
+	for _, origin := range []*url.URL{b.base, b.page} {
+		if strings.EqualFold(u.Scheme, origin.Scheme) && strings.EqualFold(u.Host, origin.Host) {
+			return &url.URL{Path: u.Path, RawQuery: u.RawQuery, Fragment: u.Fragment}
+		}
 	}
 	return nil
 }
 
 // capture stands between the app and the webview. It takes the cookies, holds
-// back a redirect, and puts the shim in an HTML page or a worker's script.
-// Any other response goes straight through, so a stream stays a stream.
+// back a redirect, puts the shim in an HTML page and worker.js in a worker's
+// script, and saves a download. Any other response goes straight through, so
+// a stream stays a stream.
 type capture struct {
 	bridge *bridge
 	out    http.ResponseWriter
@@ -322,15 +438,29 @@ type capture struct {
 	page   bool
 	worker bool
 	cancel context.CancelFunc
+	// download is the file name when the response is a download to save, and
+	// "" when not. forceDownload saves any response.
+	download      string
+	forceDownload bool
 
 	status   int
 	wrote    bool
-	mode     int // 0 pass, 1 drop (redirect), 2 buffer (HTML or worker)
-	buffer   bytes.Buffer
+	mode     captureMode
+	inject   *injector
+	file     *os.File
 	redirect *url.URL
 	leave    string
 	unhook   func() bool
 }
+
+type captureMode int
+
+const (
+	pass captureMode = iota
+	drop
+	scan
+	save
+)
 
 func (c *capture) Header() http.Header { return c.header }
 
@@ -345,27 +475,47 @@ func (c *capture) WriteHeader(status int) {
 
 	if location := c.header.Get("Location"); status >= 300 && status < 400 && location != "" {
 		if target := c.bridge.internal(location); target != nil {
-			c.redirect, c.mode = target, 1
+			c.redirect, c.mode = target, drop
 			return
 		}
 		if c.page {
-			c.leave, c.mode = location, 1
+			c.leave, c.mode = location, drop
 			return
 		}
 	}
-	for _, name := range []string{"Location", "X-Inertia-Location"} {
-		if value := c.header.Get(name); value != "" {
-			if target := c.bridge.internal(value); target != nil {
-				c.header.Set(name, target.String())
-			}
+	if value := c.header.Get("Location"); value != "" {
+		if target := c.bridge.internal(value); target != nil {
+			c.header.Set("Location", target.String())
 		}
 	}
+	if value := c.header.Get("X-Inertia-Location"); value != "" {
+		if target := c.bridge.internal(value); target != nil {
+			c.header.Set("X-Inertia-Location", target.String())
+		} else if c.bridge.toBrowser(value) {
+			c.header.Set("X-Inertia-Location", bridgePath+"away?t="+c.bridge.away.issue(value))
+		}
+	}
+
 	kind := c.header.Get("Content-Type")
-	if strings.HasPrefix(kind, "text/html") || c.worker && strings.Contains(kind, "javascript") {
-		c.mode = 2
+	if name := c.downloadName(status); name != "" {
+		c.startDownload(name)
 		return
 	}
-	if strings.HasPrefix(kind, "text/event-stream") {
+	switch {
+	case c.page && strings.HasPrefix(kind, "text/html") && c.header.Get("Content-Encoding") == "":
+		c.mode = scan
+		c.inject = &injector{tag: c.bridge.shimTag(cspNonce(c.header))}
+		return
+	case c.worker && strings.Contains(kind, "javascript"):
+		c.header.Del("Content-Length")
+		c.header.Set("Cache-Control", "no-store")
+		c.header.Set("Cross-Origin-Resource-Policy", "same-origin")
+		c.header.Set("X-Content-Type-Options", "nosniff")
+		copyHeader(c.out.Header(), c.header)
+		c.out.WriteHeader(status)
+		_, _ = io.WriteString(c.out, strings.ReplaceAll(workerShim, "__PAGE_SECRET__", c.bridge.secret)+"\n")
+		return
+	case strings.HasPrefix(kind, "text/event-stream"):
 		// The app stops: the stream ends, as on the framework's server.
 		c.unhook = context.AfterFunc(c.bridge.stopping, c.cancel)
 	}
@@ -373,21 +523,86 @@ func (c *capture) WriteHeader(status int) {
 	c.out.WriteHeader(status)
 }
 
+// downloadName returns the file name of a response to save, or "".
+func (c *capture) downloadName(status int) string {
+	if status < 200 || status > 299 {
+		return ""
+	}
+	disposition, params, _ := mime.ParseMediaType(c.header.Get("Content-Disposition"))
+	if c.forceDownload {
+		return cmpOr(c.download, params["filename"], path.Base(c.path))
+	}
+	if c.page && disposition == "attachment" {
+		return cmpOr(params["filename"], path.Base(c.path))
+	}
+	return ""
+}
+
+func cmpOr(values ...string) string {
+	for _, v := range values {
+		if v != "" && v != "/" && v != "." {
+			return v
+		}
+	}
+	return "download"
+}
+
+// startDownload asks the end user where to save the file, and writes the
+// body there. The page stays where it is.
+func (c *capture) startDownload(name string) {
+	c.mode = drop
+	target, err := c.bridge.host.saveFile(name)
+	if err != nil {
+		log.Printf("laravel-pack: save %s: %v", name, err)
+	}
+	if target != "" {
+		file, err := os.OpenFile(target, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o644)
+		if err != nil {
+			log.Printf("laravel-pack: save %s: %v", name, err)
+		} else {
+			c.file, c.mode = file, save
+		}
+	}
+	c.out.Header().Set(cookiesHeader, c.header.Get(cookiesHeader))
+	c.out.WriteHeader(http.StatusNoContent)
+}
+
 func (c *capture) Write(p []byte) (int, error) {
 	if !c.wrote {
 		c.WriteHeader(http.StatusOK)
 	}
 	switch c.mode {
-	case 1:
+	case drop:
 		return len(p), nil
-	case 2:
-		return c.buffer.Write(p)
+	case save:
+		return c.file.Write(p)
+	case scan:
+		if ready := c.inject.add(p, false); ready {
+			c.flushScan()
+		}
+		return len(p), nil
 	}
 	return c.out.Write(p)
 }
 
+// flushScan puts the shim in the part of the page that the bridge has read,
+// sends it, and lets the rest of the page stream.
+func (c *capture) flushScan() {
+	c.header.Del("Content-Length")
+	// The shim's token works once, so the page must not come from a cache.
+	c.header.Set("Cache-Control", "no-store")
+	copyHeader(c.out.Header(), c.header)
+	c.out.WriteHeader(c.status)
+	_, _ = c.out.Write(c.inject.page())
+	c.mode = pass
+}
+
 func (c *capture) Flush() {
-	if c.mode == 0 && c.wrote {
+	if c.mode == scan {
+		// A page that flushes streams: put the shim in now.
+		c.flushScan()
+	}
+	if c.mode == pass && c.wrote {
 		if f, ok := c.out.(http.Flusher); ok {
 			f.Flush()
 		}
@@ -401,33 +616,14 @@ func (c *capture) finish() {
 	if !c.wrote {
 		c.WriteHeader(http.StatusOK)
 	}
-	if c.mode != 2 {
-		return
-	}
-	var body []byte
-	if c.worker {
-		body = slices.Concat([]byte(strings.ReplaceAll(workerShim, "__PAGE_SECRET__", c.bridge.secret)+"\n"), c.buffer.Bytes())
-	} else {
-		body = withShim(c.buffer.Bytes(), c.bridge.secret, c.bridge.visibleCookies())
-	}
-	c.header.Del("Content-Length")
-	copyHeader(c.out.Header(), c.header)
-	c.out.WriteHeader(c.status)
-	_, _ = c.out.Write(body)
-}
-
-// withShim puts the shim first in the page's head, so it runs before the
-// page's own scripts.
-func withShim(page []byte, secret, cookies string) []byte {
-	script := strings.NewReplacer("__PAGE_SECRET__", secret, "__PAGE_COOKIES__", cookies).Replace(shim)
-	tag := []byte("<script>" + script + "</script>")
-	at := 0
-	if i := bytes.Index(bytes.ToLower(page), []byte("<head")); i >= 0 {
-		if j := bytes.IndexByte(page[i:], '>'); j >= 0 {
-			at = i + j + 1
+	switch c.mode {
+	case scan:
+		c.flushScan()
+	case save:
+		if err := c.file.Close(); err != nil {
+			log.Printf("laravel-pack: save %s: %v", c.file.Name(), err)
 		}
 	}
-	return slices.Concat(page[:at], tag, page[at:])
 }
 
 func copyHeader(dst, src http.Header) {
@@ -443,13 +639,15 @@ func (b *bridge) visibleCookies() string {
 	return url.QueryEscape(string(data))
 }
 
+// cookiesChanged gives each window the cookies that JS may read, so a cookie
+// that one window sets reaches the others.
+func (b *bridge) cookiesChanged() {
+	b.host.exec(fmt.Sprintf("window.__laravelPack&&window.__laravelPack.cookies(%q)", b.visibleCookies()))
+}
+
 // serveCookie keeps a cookie that a page set with document.cookie or
 // cookieStore. The query gives the page's path.
 func (b *bridge) serveCookie(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost || !b.fromPage(r) {
-		http.Error(w, "not allowed", http.StatusForbidden)
-		return
-	}
 	line, err := io.ReadAll(io.LimitReader(r.Body, 4096))
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
@@ -462,4 +660,24 @@ func (b *bridge) serveCookie(w http.ResponseWriter, r *http.Request) {
 	b.jar.storeFromJS(string(line), path)
 	w.Header().Set(cookiesHeader, b.visibleCookies())
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// serveDownload saves the answer to a GET of path, for a link with the
+// download attribute. The webview would not save it from a custom scheme.
+func (b *bridge) serveDownload(w http.ResponseWriter, r *http.Request) {
+	query := r.URL.Query()
+	target := b.internal(query.Get("path"))
+	if target == nil {
+		http.Error(w, "bad path", http.StatusBadRequest)
+		return
+	}
+	req, err := b.request(r, http.MethodGet, &url.URL{Path: target.Path, RawQuery: target.RawQuery}, nil, true)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	req.Header.Set("Accept", "*/*")
+	out := &capture{bridge: b, out: w, header: http.Header{}, path: target.Path, download: query.Get("name"), forceDownload: true}
+	b.app.ServeHTTP(out, req)
+	out.finish()
 }

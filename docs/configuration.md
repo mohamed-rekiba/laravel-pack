@@ -41,7 +41,13 @@ Use the URL of the version that the `go.mod` of your app requires. Then your edi
     "height": 800,
     "minWidth": 800,
     "minHeight": 600,
-    "resizable": true
+    "resizable": true,
+    "port": false,
+    "localSocket": true,
+    "externalLinks": "browser"
+  },
+  "deepLink": {
+    "scheme": "notes"
   },
   "linux": {
     "targets": ["binary", "tar.gz", "deb", "rpm"],
@@ -49,6 +55,7 @@ Use the URL of the version that the `go.mod` of your app requires. Then your edi
     "categories": ["Office"]
   },
   "windows": {
+    "port": true,
     "targets": ["exe", "zip"],
     "arch": ["amd64"],
     "sign": ["scripts/sign-windows.sh", "{file}"]
@@ -58,6 +65,12 @@ Use the URL of the version that the `go.mod` of your app requires. Then your edi
     "arch": ["arm64", "amd64"],
     "minimumSystemVersion": "11.0",
     "sign": ["scripts/sign-macos.sh", "{file}"]
+  },
+  "android": {
+    "port": false
+  },
+  "ios": {
+    "port": false
   }
 }
 ```
@@ -96,6 +109,36 @@ These fields apply in desktop mode only.
 | `window.width`, `window.height` | `1280`, `800` | The size of the window when it opens, in pixels. |
 | `window.minWidth`, `window.minHeight` | `0`, `0` | The smallest size the end user can drag the window to. `0` means no limit. |
 | `window.resizable` | `true` | Whether the end user can resize the window. |
+| `window.port` | `true` | `true` is the port mode: the window loads the app from a local server on a port of `127.0.0.1`. `false` is the no-port mode: the window hands each request to the app in the same process. A platform block's `port` wins. See [The port](#the-port). |
+| `window.localSocket` | `false` | Also serve the app on a local socket, for programs on the same computer: `run/app.sock` in the data directory, or the named pipe `\\.\pipe\<identifier>` on Windows. Only the end user can connect. |
+| `window.externalLinks` | `"browser"` | Where a link, a redirect, or `window.open` to another site goes in the no-port mode: `"browser"` opens the end user's browser, and `"window"` goes there in the window. |
+| `deepLink.scheme` | None | A URL scheme for the app, such as `notes`. The OS opens the app for a URL such as `notes://auth/callback?code=1`, and the window loads `/auth/callback?code=1`. See [Sign-in with OAuth](oauth.md). |
+
+### The port
+
+`port` chooses the mode of the window on each platform. The block of a platform wins over `window.port`:
+
+```json
+{
+  "window": { "port": false },
+  "windows": { "port": true }
+}
+```
+
+This config uses the no-port mode on Linux and macOS, and the port mode on Windows.
+
+`port` is `true` by default, because the no-port mode is verified only where its conformance suite passes on a real computer:
+
+| Platform | Go | Rust |
+|---|---|---|
+| Linux | Verified | Not verified |
+| macOS | Not verified | Not verified |
+| Windows | Not verified | Not verified |
+| Android, iOS | Not supported | Not supported |
+
+`check` and `build` warn when `port` is `false` on a platform that is not verified. `build` stops when it is `false` on a platform that is not supported. See [the limits of the no-port mode](no-port-limits.md) before you turn it on.
+
+`android` and `ios` hold a place for the mobile platforms. laravel-pack builds nothing for them yet, and `check` says so.
 
 ## The platforms
 
@@ -103,6 +146,7 @@ The CLI builds each platform that the config names. Leave a platform out to skip
 
 | Field | Default | Meaning |
 |---|---|---|
+| `linux.port`, `windows.port`, `macos.port` | `window.port` | The mode of the window on that platform. See [The port](#the-port). |
 | `linux.targets` | `["binary"]` | Any of `binary`, `tar.gz`, `deb`, `rpm`. |
 | `linux.arch` | `["amd64"]` | Any of `amd64`, `arm64`. |
 | `linux.categories` | `["Utility"]` | The menu categories of the desktop entry, from the freedesktop.org list. |
@@ -154,6 +198,9 @@ The CLI stops with an error, and names the field, when:
 - the app icon is not a square PNG of at least 512 by 512 pixels;
 - `deb` or `rpm` is a target and `publisher` is missing;
 - `macos.targets` names `app` in embed mode;
+- `window.externalLinks` is not `"browser"` or `"window"`;
+- `deepLink.scheme` is not a valid scheme, is one that a browser or the OS owns, such as `https`, or is set in embed mode;
+- `port` is `false` on a platform where the runtime library has no window with no port, such as Android;
 - a target or an architecture is not one that its platform lists, or is there twice;
 - desktop mode builds for Linux on a computer that is not Linux, because that build needs CGO and the WebKitGTK headers;
 - desktop mode builds for Linux on another architecture and `CC` does not name a C compiler for it;

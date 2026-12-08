@@ -1,6 +1,6 @@
-// PROTOTYPE: the bridge puts this script first in a worker of the window's
-// origin. Each fetch and XHR of the worker to that origin carries the page
-// secret, as the page's own do.
+// The bridge puts this script first in a worker that the shim started, with
+// a token. Each fetch and XHR of the worker to the page origin carries the
+// page secret, as the page's own do.
 (() => {
 	const secret = "__PAGE_SECRET__";
 	const header = "X-Laravel-Pack-Page";

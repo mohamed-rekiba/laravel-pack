@@ -25,7 +25,13 @@
     "height": 800,
     "minWidth": 800,
     "minHeight": 600,
-    "resizable": true
+    "resizable": true,
+    "port": false,
+    "localSocket": true,
+    "externalLinks": "browser"
+  },
+  "deepLink": {
+    "scheme": "notes"
   },
   "linux": {
     "targets": ["binary", "tar.gz", "deb", "rpm"],
@@ -33,6 +39,7 @@
     "categories": ["Office"]
   },
   "windows": {
+    "port": true,
     "targets": ["exe", "zip"],
     "arch": ["amd64"],
     "sign": ["scripts/sign-windows.sh", "{file}"]
@@ -42,5 +49,11 @@
     "arch": ["arm64", "amd64"],
     "minimumSystemVersion": "11.0",
     "sign": ["scripts/sign-macos.sh", "{file}"]
+  },
+  "android": {
+    "port": false
+  },
+  "ios": {
+    "port": false
   }
 }

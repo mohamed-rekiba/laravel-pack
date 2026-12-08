@@ -61,6 +61,9 @@ func build(dir, only string, skipAssets bool, stdout, stderr io.Writer) error {
 	if err != nil {
 		return err
 	}
+	if _, err := cfg.NoPortProblems(rt.name()); err != nil {
+		return err
+	}
 	platforms, err := platformsOf(cfg, only, rt)
 	if err != nil {
 		return err

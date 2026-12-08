@@ -151,6 +151,24 @@
         "resizable": {
           "type": "boolean",
           "default": true
+        },
+        "port": {
+          "type": "boolean",
+          "default": true,
+          "description": "The mode of the window on each platform: true is the port mode, false is the no-port mode. A platform block's port wins."
+        },
+        "localSocket": {
+          "type": "boolean",
+          "default": false,
+          "description": "Also serve the app on a Unix socket in the data directory, or a named pipe on Windows, for local programs."
+        },
+        "externalLinks": {
+          "enum": [
+            "browser",
+            "window"
+          ],
+          "default": "browser",
+          "description": "Where a link or redirect to another site opens: in the end user's browser, or in the window."
         }
       }
     },
@@ -158,6 +176,10 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "port": {
+          "type": "boolean",
+          "description": "The mode of the window on this platform. It wins over window.port."
+        },
         "targets": {
           "type": "array",
           "uniqueItems": true,
@@ -214,6 +236,10 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "port": {
+          "type": "boolean",
+          "description": "The mode of the window on this platform. It wins over window.port."
+        },
         "targets": {
           "type": "array",
           "uniqueItems": true,
@@ -243,6 +269,10 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "port": {
+          "type": "boolean",
+          "description": "The mode of the window on this platform. It wins over window.port."
+        },
         "targets": {
           "type": "array",
           "uniqueItems": true,
@@ -270,6 +300,43 @@
         "sign": {
           "$ref": "#/$defs/sign",
           "description": "The sign command for each app bundle. {file} is the path of the bundle."
+        }
+      }
+    },
+    "android": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Android holds a place: laravel-pack builds nothing for Android yet.",
+      "properties": {
+        "port": {
+          "type": "boolean",
+          "description": "The mode of the window on Android. It wins over window.port."
+        }
+      }
+    },
+    "ios": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "iOS holds a place: laravel-pack builds nothing for iOS yet.",
+      "properties": {
+        "port": {
+          "type": "boolean",
+          "description": "The mode of the window on iOS. It wins over window.port."
+        }
+      }
+    },
+    "deepLink": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scheme"
+      ],
+      "description": "A URL scheme for the app, in desktop mode only. A URL such as notes://auth/callback opens the window on /auth/callback.",
+      "properties": {
+        "scheme": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9+.-]*$",
+          "description": "The scheme, such as notes."
         }
       }
     }

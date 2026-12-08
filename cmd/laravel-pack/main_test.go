@@ -363,3 +363,22 @@ func TestCheckWarnsWhenTheRuntimeLibraryIsAnotherRelease(t *testing.T) {
 		t.Errorf("check = %d, stderr = %s, want 0 and %q", code, stderr, want)
 	}
 }
+
+func TestCheckWarnsAndBuildStopsOnAPlatformWithNoWindowWithNoPort(t *testing.T) {
+	dir := newApp(t, "notes", 512, 512)
+	raw := `{"$schema": "` + config.SchemaURL(moduleVersion()) + `", "name": "Notes", "slug": "notes", "version": "1.0.0", "identifier": "com.example.notes",
+		"icon": "resources/images/app-icon.png", "mode": "desktop", "window": {"port": false}, "windows": {}, "ios": {}}`
+	if err := os.WriteFile(filepath.Join(dir, config.File), []byte(raw), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	code, _, stderr := runCLI(t, dir, "check")
+	if code != 0 || !strings.Contains(stderr, "windows: the window with no port is not verified") || !strings.Contains(stderr, "ios:") {
+		t.Errorf("check exit = %d, stderr = %s, want 0 and warnings for Windows and iOS", code, stderr)
+	}
+
+	code, _, stderr = runCLI(t, dir, "build", "--skip-assets")
+	if code != 1 || !strings.Contains(stderr, "set ios.port to true") {
+		t.Errorf("build exit = %d, stderr = %s, want 1 and the fix for ios.port", code, stderr)
+	}
+}
