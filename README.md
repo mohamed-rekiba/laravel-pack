@@ -101,7 +101,7 @@ Use laravel-pack when:
 Do not use it when:
 
 - the app runs only in your own containers. The `Dockerfile` of a Laravel for Go app already does that;
-- the app needs a mobile build. laravel-pack does not build for Android or iOS, because those platforms cannot run the app's server;
+- the app needs a mobile build. The config holds a place for Android and iOS, but laravel-pack builds nothing for them yet;
 - you need a Windows installer or a macOS disk image. laravel-pack builds no `.msi` or `.dmg`.
 
 What it costs:
