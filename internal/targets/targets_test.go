@@ -57,6 +57,35 @@ func TestAppBundleHoldsTheAppTheIconAndInfoPlist(t *testing.T) {
 	}
 }
 
+func TestTheZipOfAnAppBundleKeepsTheAppExecutable(t *testing.T) {
+	cfg := testConfig(t, config.Desktop)
+	root := t.TempDir()
+	if err := WriteTree(root, AppBundle(cfg, "Notes.app", []byte("binary"), []byte("icns"))); err != nil {
+		t.Fatal(err)
+	}
+	// A file system with no modes, as on Windows, reads the app as a plain
+	// file.
+	app := filepath.Join(root, "Notes.app", "Contents", "MacOS", "notes")
+	if err := os.Chmod(app, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	files, err := ReadAppBundle(filepath.Join(root, "Notes.app"), "Notes.app")
+	if err != nil {
+		t.Fatal(err)
+	}
+	modes := map[string]os.FileMode{}
+	for _, f := range files {
+		modes[f.Name] = f.Mode
+	}
+	if modes["Notes.app/Contents/MacOS/notes"] != 0o755 {
+		t.Errorf("the app = %v, want mode 0755", modes["Notes.app/Contents/MacOS/notes"])
+	}
+	if modes["Notes.app/Contents/Info.plist"] != 0o644 {
+		t.Errorf("Info.plist = %v, want mode 0644", modes["Notes.app/Contents/Info.plist"])
+	}
+}
+
 func TestAppBundleRegistersTheDeepLinkScheme(t *testing.T) {
 	plistOf := func(cfg config.Config) string {
 		for _, f := range AppBundle(cfg, "Notes.app", nil, nil) {

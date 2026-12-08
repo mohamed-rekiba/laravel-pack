@@ -297,7 +297,7 @@ func (pk *packer) macos(p platformBuild, arch, binPath, name string) error {
 	if !wantZip {
 		return nil
 	}
-	files, err := targets.ReadTree(bundle, pk.cfg.Name+".app")
+	files, err := targets.ReadAppBundle(bundle, pk.cfg.Name+".app")
 	if err != nil {
 		return err
 	}

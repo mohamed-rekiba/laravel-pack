@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/xml"
 	"fmt"
+	"strings"
 
 	"github.com/mohamed-rekiba/laravel-pack/internal/config"
 )
@@ -17,6 +18,21 @@ func AppBundle(cfg config.Config, name string, binary, icns []byte) []File {
 		{Name: contents + "MacOS/" + cfg.Slug, Mode: 0o755, Data: binary},
 		{Name: contents + "Resources/AppIcon.icns", Mode: 0o644, Data: icns},
 	}
+}
+
+// ReadAppBundle reads the bundle at root as the files of a zip, under the
+// folder name. Each file in Contents/MacOS is a program, with mode 0755, and
+// each other file has mode 0644. So the zip is the same on each build
+// computer, also when its file system has no file modes, as on Windows.
+func ReadAppBundle(root, name string) ([]File, error) {
+	files, err := ReadTree(root, name)
+	for i := range files {
+		files[i].Mode = 0o644
+		if strings.HasPrefix(files[i].Name, name+"/Contents/MacOS/") {
+			files[i].Mode = 0o755
+		}
+	}
+	return files, err
 }
 
 func infoPlist(cfg config.Config) []byte {

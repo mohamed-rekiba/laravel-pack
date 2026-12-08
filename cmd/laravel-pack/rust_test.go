@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -276,7 +277,7 @@ func TestBuildBuildsARustApp(t *testing.T) {
 		"cargo build --release --target x86_64-unknown-linux-gnu --bin notes --features laravel-pack,laravel-pack/desktop",
 		`profile.release.strip="symbols"`,
 		`target.x86_64-unknown-linux-gnu.rustflags=[`,
-		`"--remap-path-prefix=` + abs + `=/app"`,
+		`"--remap-path-prefix=` + tomlEscaped(abs) + `=/app"`,
 	} {
 		if !strings.Contains(args, want) {
 			t.Errorf("cargo args = %s\nwant %s", args, want)
@@ -299,6 +300,12 @@ func TestBuildBuildsARustApp(t *testing.T) {
 			t.Errorf("generated file = %s\nwant %s", gen, want)
 		}
 	}
+}
+
+// tomlEscaped is path as it shows in a TOML basic string: a backslash of a
+// Windows path is doubled.
+func tomlEscaped(path string) string {
+	return strings.ReplaceAll(path, `\`, `\\`)
 }
 
 // fakeHomes gives one test its own home folder and cargo home. It returns
@@ -336,11 +343,8 @@ func TestBuildRunsCargoWithACargoHomeOutsideTheHomeFolder(t *testing.T) {
 	if target, err := os.Readlink(link); err != nil || target != cargoHome {
 		t.Errorf("the link points to %q, %v, want %q", target, err, cargoHome)
 	}
-	info, err := os.Stat(filepath.Dir(link))
-	if err != nil || info.Mode().Perm() != 0o700 {
-		t.Errorf("the folder of the link: %v, %v, want mode 0700", info, err)
-	}
-	if args := strings.Join(cmd.Args, " "); !strings.Contains(args, `"--remap-path-prefix=`+link+`=/cargo"`) {
+	wantPrivateFolder(t, filepath.Dir(link))
+	if args := strings.Join(cmd.Args, " "); !strings.Contains(args, `"--remap-path-prefix=`+tomlEscaped(link)+`=/cargo"`) {
 		t.Errorf("cargo args = %s\nwant the remap of the link to /cargo", args)
 	}
 
@@ -351,15 +355,7 @@ func TestBuildRunsCargoWithACargoHomeOutsideTheHomeFolder(t *testing.T) {
 }
 
 func TestBuildRefusesAFolderForTheCargoHomeLinkThatOthersCanChange(t *testing.T) {
-	for name, prepare := range map[string]func(t *testing.T, folder string){
-		"open mode": func(t *testing.T, folder string) {
-			if err := os.MkdirAll(folder, 0o755); err != nil {
-				t.Fatal(err)
-			}
-			if err := os.Chmod(folder, 0o777); err != nil {
-				t.Fatal(err)
-			}
-		},
+	cases := map[string]func(t *testing.T, folder string){
 		"symlink": func(t *testing.T, folder string) {
 			if err := os.MkdirAll(filepath.Dir(folder), 0o755); err != nil {
 				t.Fatal(err)
@@ -368,7 +364,9 @@ func TestBuildRefusesAFolderForTheCargoHomeLinkThatOthersCanChange(t *testing.T)
 				t.Fatal(err)
 			}
 		},
-	} {
+	}
+	maps.Copy(cases, folderModesOthersCanChange())
+	for name, prepare := range cases {
 		t.Run(name, func(t *testing.T) {
 			ran := fakeCommands(t)
 			setHost(t, "linux", "amd64")

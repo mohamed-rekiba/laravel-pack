@@ -95,7 +95,7 @@ func TestWriteTreeThenReadTree(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(files) != 2 || files[0].Name != "x/notes/a.txt" || files[1].Mode != 0o755 {
+	if len(files) != 2 || files[0].Name != "x/notes/a.txt" || string(files[1].Data) != "binary" {
 		t.Errorf("ReadTree = %+v", files)
 	}
 }

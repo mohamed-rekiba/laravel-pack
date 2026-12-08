@@ -373,7 +373,7 @@ func TestBuildBuildsOnlyThePlatformOfTheFlag(t *testing.T) {
 
 	if code, _, stderr := runCLI(t, dir, "build", "--platform", "windows", "--skip-assets"); code != 1 {
 		t.Fatalf("build without a frontend build = %d, want 1: %s", code, stderr)
-	} else if !strings.Contains(stderr, "public/build/manifest.json is not there") {
+	} else if !strings.Contains(stderr, filepath.FromSlash("public/build/manifest.json")+" is not there") {
 		t.Errorf("stderr = %q, want the missing manifest named", stderr)
 	}
 
