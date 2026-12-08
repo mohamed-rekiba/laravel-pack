@@ -88,7 +88,7 @@ With `port: false`, the window has no port: wry serves a custom scheme, and the 
 
 One copy of the app runs at a time, in each mode. The first copy takes the lock `storage/window.lock` in the data directory, and listens for later copies: on the Unix socket `storage/window.sock` on Linux and macOS, and on Windows on a named pipe with a random name, which `storage/window.pipe` holds. A later copy sends its start path to the first copy and ends. The first copy shows its window, and loads the path of a deep link in it. So a deep link reaches the open app on each OS. A later copy with no deep link only brings the open window to the front. The compositor can refuse the focus.
 
-Only the user's programs reach the socket or the pipe: the data directory is private to the user, and only a program that reads it finds the name of the pipe. The first copy takes only an empty message or a path of the app that starts with one `/`, of at most 8 KiB.
+On Linux and macOS, only the user's programs reach the socket, because the data directory is private to the user. On Windows, any local user can list the names of pipes. The pipe's default access list lets only the user who made it, the administrators, and the system write to it, and the first copy makes it with a random name, so no other program can take the name first. The first copy takes only an empty message or a path of the app that starts with one `/`, of at most 8 KiB.
 
 laravel-rust answers `/up` before its middleware runs, so `/up` answers without the launch secret. It returns no data of the app.
 

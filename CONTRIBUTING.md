@@ -7,6 +7,7 @@ You need:
 - Go, at the version in `go.mod`.
 - [pre-commit](https://pre-commit.com).
 - A C compiler and the GTK4 and WebKitGTK 6.0 headers: `gtk4-devel` and `webkitgtk6.0-devel` on Fedora, `libgtk-4-dev` and `libwebkitgtk-6.0-dev` on Debian and Ubuntu. `make test` builds the desktop package with CGO, so it needs them.
+- For a change to the Rust crate, or to code for Windows: Rust, the MinGW C compiler, and Wine. See [Check the Rust crate](#check-the-rust-crate).
 
 Then install the Git hooks:
 
@@ -111,7 +112,12 @@ env -u WAYLAND_DISPLAY GDK_BACKEND=x11 APP_BASE_PATH=/tmp/window-check \
     xvfb-run -a cargo run --example window --features desktop
 ```
 
-Without `env -u WAYLAND_DISPLAY`, GTK opens the window on your Wayland desktop. You need Xvfb (`xorg-x11-server-Xvfb` on Fedora, `xvfb` on Debian and Ubuntu). To close the window as a window manager does, or to answer the save dialog, you also need `xdotool`.
+Without `env -u WAYLAND_DISPLAY`, GTK opens the window on your Wayland desktop. You need Xvfb (`xorg-x11-server-Xvfb` on Fedora, `xvfb` on Debian and Ubuntu).
+
+Two checks need more than the example:
+
+- **Close the window as a window manager does.** Send the window the `WM_DELETE_WINDOW` client message. With no window manager, `xdotool windowquit` does not close it.
+- **The save dialog.** rfd asks the desktop portal over D-Bus. Run the example in `dbus-run-session`, with `XDG_CURRENT_DESKTOP=GNOME` and a `portals.conf` that picks the `gtk` portal, both set before `dbus-run-session` starts. Then start a second copy with `window-check://download`, and answer the dialog with `xdotool`.
 
 ## Change the site
 

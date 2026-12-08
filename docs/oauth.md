@@ -8,7 +8,7 @@ An app in the no-port mode has no address that a browser can reach. So an OAuth 
 | No redirect at all, with a code that the end user types | [The device flow](#the-device-flow), such as GitHub's |
 | A redirect to `http://127.0.0.1:<port>`, such as Google and Microsoft Entra for a desktop app | [A loopback sign-in](#a-loopback-sign-in) |
 
-Each way uses PKCE when the provider supports it: a desktop app can't keep a client secret, because any end user can read it out of the binary. Register the app with the provider as a public client, or as a desktop app. Microsoft Entra refuses a secret from a public client. Google makes a client secret for a desktop app, but says that a desktop app can't keep it secret, and marks it optional in the token exchange.
+Each way uses PKCE when the provider supports it: a desktop app can't keep a client secret, because any end user can read it out of the binary. Register the app with the provider as a public client, or as a desktop app. Microsoft Entra says that a public client must not use a secret. Google makes a client secret for a desktop app, but says that a desktop app can't keep it secret, and marks it optional in the token exchange.
 
 Each way ends the same: the window loads the app's own callback route, with the session cookie of the window. So the callback checks `state` and the PKCE verifier from the session, as a web app does.
 
@@ -46,7 +46,7 @@ redirect, err := pack.Loopback("/auth/google/callback")
 ```
 
 1. Register the redirect URI with the provider, as the redirect URI of a desktop app:
-   - Microsoft Entra ignores the port of a loopback redirect URI. `pack.Loopback` gives a `127.0.0.1` address, so register `http://127.0.0.1/auth/entra/callback`. The Azure portal does not take an `http` URI of `127.0.0.1`: add it to `replyUrlsWithType` in the app's manifest.
+   - Microsoft Entra ignores the port of a `localhost` redirect URI. Its docs do not say the same of `127.0.0.1`, which `pack.Loopback` gives, but they recommend `127.0.0.1`. Register `http://127.0.0.1/auth/entra/callback`, and test the sign-in with your app before you ship it. The Azure portal does not take an `http` URI of `127.0.0.1`: add it to `replyUrlsWithType` in the app's manifest.
    - Google's docs say that the redirect URI must match a registered one exactly, and do not say that Google ignores the port. Test the sign-in with your client before you ship it.
 2. The app's sign-in route calls `pack.Loopback` with the path of its callback route. It makes `state` and a PKCE verifier, keeps them and the redirect URI in the session, and redirects to the provider's authorize URL with `redirect_uri` set to the redirect URI.
 3. The provider redirects the browser to the loopback address. The address takes this one `GET`. It tells the browser that the end user can close the tab, loads `/auth/google/callback?code=…&state=…` in the window, and closes.

@@ -118,8 +118,9 @@ mod desktop {
     }
 
     /// The file in the data directory that holds the name of the first
-    /// copy's pipe. The name is random, so only a program that reads the
-    /// user's private data directory finds the pipe.
+    /// copy's pipe. The name is random, so no other program can take it
+    /// first. The pipe's default access list lets only this user, the
+    /// administrators, and the system write to it.
     const PIPE_FILE: &str = "storage/window.pipe";
 
     /// How long one message may take.

@@ -81,13 +81,18 @@ until grep -q '"deep link","from":"start"' "$log" 2>/dev/null; do
 	if [ "$waited" -gt 60 ]; then break; fi
 	sleep 1
 done
-APP_BASE_PATH="$data" "$bin" "laravel-pack-lab://lab/linked?from=later" || true
+# The later copy runs in the background: when it can't reach the first one,
+# it opens a window of its own and does not end.
+APP_BASE_PATH="$data" "$bin" "laravel-pack-lab://lab/linked?from=later" &
+later=$!
 waited=0
 until grep -q '"deep link","from":"later"' "$log" 2>/dev/null; do
 	waited=$((waited + 1))
 	if [ "$waited" -gt 30 ]; then break; fi
 	sleep 1
 done
+kill -TERM "$later" 2>/dev/null || true
+wait "$later" || true
 kill -TERM "$pid" 2>/dev/null || true
 wait "$pid" || true
 echo "== deep links"

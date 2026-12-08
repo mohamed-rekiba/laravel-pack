@@ -59,6 +59,8 @@ WebView2 and wry give the page a response from a custom scheme only when it is w
 - **No local socket.** `window.localSocket` stops the build of a Rust app with no port.
 - **No loopback sign-in.** `pack.Loopback` is in the Go runtime library only. Use a deep link or the device flow. See [Sign-in with OAuth](oauth.md).
 - **No check of the auth pages.** Laravel's `serve` stops when a `#[laravel::auth::page(..)]` handler has a problem. The window's `serve` does not check them, so test the auth pages with `serve` in a browser.
+- **A long data directory on Linux and macOS.** A later copy reaches the first one on the Unix socket `storage/window.sock` in the data directory. A socket path has a limit: 108 bytes on Linux, 104 on macOS. With a longer path, the first copy logs that a later copy cannot reach it, and a later copy ends with an error, so a deep link to the open app is lost.
+- **Closing the window during a save dialog.** The request that waits for the dialog holds the stop: the app ends after `SERVER_SHUTDOWN_TIMEOUT`, which cuts the request off. The cookies are saved.
 - **Each body in memory.** The bridge reads each response whole before the page gets it, and so does a download before it is saved.
 
 ## Upload progress
