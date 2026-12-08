@@ -116,8 +116,8 @@ func runNoPort(app *pack.App) int {
 
 		err := h.ui.Run()
 		timeout := server.Config().Server.ShutdownTimeout
-		stopLocal(timeout)
 		b.shutdown(timeout)
+		stopLocal(timeout)
 		return err
 	}
 	return exitCode(server.Call(context.Background(), console.New(nil, os.Stdout, os.Stderr), window.Name()))

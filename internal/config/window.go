@@ -137,7 +137,7 @@ func (c Config) block(platform Platform) (port *bool, named bool) {
 }
 
 // NoPortProblems returns the warnings about the no-port mode for each
-// platform that the config names, and an error that stops a build: the
+// desktop platform, and each mobile platform that the config names, and an error that stops a build: the
 // no-port mode on a platform that runtime does not support.
 func (c Config) NoPortProblems(runtime Runtime) ([]string, error) {
 	if c.Mode != Desktop {
@@ -146,7 +146,9 @@ func (c Config) NoPortProblems(runtime Runtime) ([]string, error) {
 	var warnings []string
 	var stops []error
 	for _, platform := range Platforms {
-		if _, named := c.block(platform); !named {
+		// A desktop platform takes window.port with no block of its own. A
+		// mobile platform counts only when the config names it.
+		if _, named := c.block(platform); !named && platform.Mobile() {
 			continue
 		}
 		support := NoPortSupport(runtime, platform)

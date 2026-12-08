@@ -196,6 +196,9 @@ func (pk *packer) desktopEntry() []byte {
 		Exec:       "/usr/bin/" + pk.cfg.Slug,
 		Categories: pk.cfg.Linux.Categories,
 	}
+	if pk.cfg.DeepLink != nil {
+		entry.Schemes = []string{pk.cfg.DeepLink.Scheme}
+	}
 	return entry.Render(pk.cfg.Identifier)
 }
 

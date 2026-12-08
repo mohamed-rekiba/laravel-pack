@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/mohamed-rekiba/laravel-pack/internal/config"
 	"github.com/mohamed-rekiba/laravel-pack/internal/generate"
 )
 
@@ -478,5 +479,13 @@ func TestBuildStopsBeforeItBuildsAnything(t *testing.T) {
 				t.Errorf("%d commands ran, want none", len(*ran))
 			}
 		})
+	}
+}
+
+func TestThePackagedDesktopEntryOpensTheDeepLink(t *testing.T) {
+	pk := &packer{cfg: config.Config{Identifier: "dev.example.notes", Name: "Notes", Slug: "notes", Linux: &config.Linux{}, DeepLink: &config.DeepLink{Scheme: "notes"}}}
+	entry := string(pk.desktopEntry())
+	if !strings.Contains(entry, "MimeType=x-scheme-handler/notes;") || !strings.Contains(entry, "%u") {
+		t.Errorf("entry = %s, want the notes scheme in MimeType and %%u in Exec", entry)
 	}
 }

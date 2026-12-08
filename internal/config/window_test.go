@@ -108,3 +108,14 @@ func TestNoPortProblems(t *testing.T) {
 		t.Errorf("NoPortProblems = %q, %v, want nothing for the port mode", warnings, stop)
 	}
 }
+
+func TestWindowPortFalseAloneIsChecked(t *testing.T) {
+	c := parse(t, `, "window": {"port": false}`)
+	if _, stop := c.NoPortProblems(Rust); stop == nil {
+		t.Error("Rust with window.port false and no platform block: want the build to stop")
+	}
+	warnings, stop := c.NoPortProblems(Go)
+	if stop != nil || !strings.Contains(strings.Join(warnings, "\n"), "windows") {
+		t.Errorf("Go: warnings %q, stop %v; want a warning for Windows, which is not verified, and no stop", warnings, stop)
+	}
+}
