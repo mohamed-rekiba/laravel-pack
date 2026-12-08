@@ -10,7 +10,9 @@ use axum::extract::ws::{Message as WsMessage, WebSocketUpgrade};
 use axum::extract::{ConnectInfo, Request as AppRequest};
 use axum::response::{IntoResponse, Redirect};
 use axum::routing::{any, get, post};
-use serde_json::Value;
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
+use serde_json::{Value, json};
 
 use super::*;
 
@@ -867,4 +869,171 @@ async fn a_close_code_out_of_range_is_sent_as_1000_and_no_code_is_1005() {
         (&got[0]["t"], &got[0]["code"]),
         (&"close".into(), &1005.into())
     );
+}
+
+/// An app whose body at /stream sends each chunk that the test sends, and
+/// ends when the test drops its sender.
+fn streaming_app() -> (Router, tokio::sync::mpsc::Sender<&'static str>) {
+    let (send, receive) = tokio::sync::mpsc::channel::<&'static str>(8);
+    let receive = Arc::new(tokio::sync::Mutex::new(Some(receive)));
+    let app = Router::new().route(
+        "/stream",
+        get(move || {
+            let receive = Arc::clone(&receive);
+            async move {
+                let receive = receive.lock().await.take().expect("one request");
+                let chunks = futures_util::stream::unfold(receive, |mut receive| async move {
+                    let chunk = receive.recv().await?;
+                    Some((Ok::<_, std::io::Error>(Bytes::from(chunk)), receive))
+                });
+                (
+                    [
+                        (header::CONTENT_TYPE, "text/plain"),
+                        (HeaderName::from_static("x-test"), "yes"),
+                    ],
+                    Body::from_stream(chunks),
+                )
+            }
+        }),
+    );
+    (app, send)
+}
+
+/// A fetch of the page p1 that can take a body in lines.
+fn streamed_fetch(b: &Bridge, target: &str) -> Request<Vec<u8>> {
+    let mut r = fetch(b, Method::GET, target, "");
+    r.headers_mut()
+        .insert(STREAM_HEADER, HeaderValue::from_static("p1"));
+    r
+}
+
+async fn serve_soon(b: &Arc<Bridge>, r: Request<Vec<u8>>) -> Response<Vec<u8>> {
+    tokio::time::timeout(Duration::from_secs(5), b.serve(r))
+        .await
+        .expect("the bridge answers before the body ends")
+}
+
+#[tokio::test]
+async fn a_body_that_is_not_whole_comes_in_lines() {
+    let (app, send) = streaming_app();
+    let (b, host) = bridge_of(app);
+    send.send("a").await.unwrap();
+    let r = serve_soon(&b, streamed_fetch(&b, "/stream")).await;
+    let id = header_str(r.headers(), BODY_HEADER)
+        .expect("the id of the rest")
+        .to_owned();
+    assert_eq!((r.status(), body(&r).as_str()), (StatusCode::OK, "a"));
+    assert_eq!(header_str(r.headers(), "x-test"), Some("yes"));
+
+    send.send("b").await.unwrap();
+    drop(send);
+    let lines = deliveries(&host, 2).await;
+    assert_eq!(lines[0]["id"], id.as_str());
+    assert_eq!(lines[0]["t"], "data");
+    assert_eq!(
+        STANDARD.decode(lines[0]["b"].as_str().unwrap()).unwrap(),
+        b"b"
+    );
+    assert_eq!(
+        (&lines[1]["t"], &lines[1]["code"]),
+        (&json!("close"), &json!(1000))
+    );
+}
+
+#[tokio::test]
+async fn a_whole_body_arrives_whole() {
+    let (b, _) = bridge_of(Router::new().route("/whole", get(|| async { "ab" })));
+    let r = b.serve(streamed_fetch(&b, "/whole")).await;
+    assert_eq!(body(&r), "ab");
+    assert!(header_str(r.headers(), BODY_HEADER).is_none());
+}
+
+#[tokio::test]
+async fn without_the_mark_a_streamed_body_arrives_whole() {
+    let (app, send) = streaming_app();
+    let (b, _) = bridge_of(app);
+    send.send("a").await.unwrap();
+    send.send("b").await.unwrap();
+    drop(send);
+    let r = b.serve(fetch(&b, Method::GET, "/stream", "")).await;
+    assert_eq!(body(&r), "ab");
+    assert!(header_str(r.headers(), BODY_HEADER).is_none());
+}
+
+#[tokio::test]
+async fn the_app_does_not_see_the_stream_mark() {
+    let seen = Arc::new(Mutex::new(None));
+    let saw = Arc::clone(&seen);
+    let app = Router::new().route(
+        "/",
+        get(move |r: AppRequest| async move {
+            *saw.lock().unwrap() = Some(r.headers().contains_key(STREAM_HEADER));
+        }),
+    );
+    let (b, _) = bridge_of(app);
+    b.serve(streamed_fetch(&b, "/")).await;
+    assert_eq!(*seen.lock().unwrap(), Some(false));
+}
+
+#[tokio::test]
+async fn a_body_in_lines_ends_when_the_page_leaves_or_cancels() {
+    for end in ["page/leave?page=p1", "body/close?code=1000&id="] {
+        let (app, send) = streaming_app();
+        let (b, host) = bridge_of(app);
+        send.send("a").await.unwrap();
+        let r = serve_soon(&b, streamed_fetch(&b, "/stream")).await;
+        let mut target = format!("/_laravel-pack/{end}");
+        if end.starts_with("body/") {
+            target += header_str(r.headers(), BODY_HEADER).unwrap();
+        }
+        b.serve(fetch(&b, Method::POST, &target, "")).await;
+        tokio::time::timeout(Duration::from_secs(5), send.closed())
+            .await
+            .unwrap_or_else(|_| panic!("{end}: the bridge still reads the app's body"));
+        let lines = deliveries(&host, 1).await;
+        assert_eq!(lines.last().unwrap()["t"], "close", "{end}");
+    }
+}
+
+#[tokio::test]
+async fn shutdown_does_not_wait_for_a_body_in_lines() {
+    let (app, send) = streaming_app();
+    let (b, _) = bridge_of(app);
+    send.send("a").await.unwrap();
+    serve_soon(&b, streamed_fetch(&b, "/stream")).await;
+    tokio::time::timeout(Duration::from_secs(5), b.shutdown(Duration::from_secs(30)))
+        .await
+        .expect("shutdown ends before its timeout");
+    drop(send);
+}
+
+#[tokio::test]
+async fn a_streamed_body_with_a_length_arrives_whole() {
+    const SIZE: usize = 1 << 20;
+    let app = Router::new().route(
+        "/file",
+        get(|| async {
+            let parts = futures_util::stream::unfold(0, |sent| async move {
+                if sent == SIZE {
+                    return None;
+                }
+                tokio::time::sleep(Duration::from_millis(1)).await;
+                Some((
+                    Ok::<_, std::io::Error>(Bytes::from(vec![b'x'; 64 << 10])),
+                    sent + (64 << 10),
+                ))
+            });
+            (
+                [(header::CONTENT_LENGTH, SIZE.to_string())],
+                Body::from_stream(parts),
+            )
+        }),
+    );
+    let (b, _) = bridge_of(app);
+    let r = b.serve(streamed_fetch(&b, "/file")).await;
+    assert!(
+        header_str(r.headers(), BODY_HEADER).is_none(),
+        "the body went in lines"
+    );
+    assert_eq!(r.body().len(), SIZE);
 }

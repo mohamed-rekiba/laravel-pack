@@ -47,11 +47,11 @@ An error of the bridge itself is plain text, not the app's error page. For examp
 
 ## Streams on Linux, on Windows, and in Rust
 
-WebView2 and wry give the page a response from a custom scheme only when it is whole. WebKitGTK streams it, but an open stream can stall after a large write, until the response ends.
+WebView2 and wry give the page a response from a custom scheme only when it is whole. WebKitGTK streams it, but an open stream can stall after a large write, until the response ends. So these platforms use the message binding.
 
 - A WebSocket and an `EventSource` work, through the message binding.
-- On Windows and in Rust, a streamed response to `fetch`, and an HTML page, arrive whole, when the app ends them. In Rust, a `fetch` of a response that never ends gets no answer until the app stops.
-- On Linux, they stream, but a large part can wait until the response ends.
+- A streamed response to the page's `fetch` reaches the page in parts, in lines: see [a body in lines](window-protocol.md#a-body-in-lines). Each part goes through a call into the page, in base64, so a large streamed download is slower than a whole one.
+- An HTML page, an XHR, and a worker's `fetch` take no lines: the webview loads a page itself, and the shim can't build the body of an XHR or of a worker's `fetch` from lines. On Windows and in Rust, they arrive whole, when the app ends them. On Linux in Go, WebKitGTK streams them, but a large part can wait until the response ends.
 
 ## The Rust runtime library
 
@@ -60,7 +60,7 @@ WebView2 and wry give the page a response from a custom scheme only when it is w
 - **No loopback sign-in.** `pack.Loopback` is in the Go runtime library only. Use a deep link or the device flow. See [Sign-in with OAuth](oauth.md).
 - **No check of the auth pages.** Laravel's `serve` stops when a `#[laravel::auth::page(..)]` handler has a problem. The window's `serve` does not check them, so test the auth pages with `serve` in a browser.
 - **A long data directory on Linux and macOS.** A later copy reaches the first one on the Unix socket `storage/window.sock` in the data directory. A socket path has a limit: 108 bytes on Linux, 104 on macOS. With a longer path, the first copy logs that a later copy cannot reach it, and a later copy ends with an error, so a deep link to the open app is lost.
-- **Each body in memory.** The bridge reads each response whole before the page gets it, and so does a download before it is saved.
+- **Each body in memory.** The bridge reads each response whole before the page gets it, and so does a download before it is saved. A body in lines is the one case where it doesn't: see [streams](#streams-on-linux-on-windows-and-in-rust).
 
 ## Upload progress
 

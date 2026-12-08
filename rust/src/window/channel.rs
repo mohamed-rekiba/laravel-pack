@@ -8,14 +8,14 @@
 
 use std::net::SocketAddr;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU16, Ordering};
 use std::time::Duration;
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use futures_util::stream::SplitSink;
 use futures_util::{SinkExt, StreamExt};
-use laravel::axum::body::Bytes;
+use laravel::axum::body::{BodyDataStream, Bytes};
 use laravel::axum::http::header;
 use laravel::axum::http::{Method, Request, Response, StatusCode};
 use serde_json::{Value, json};
@@ -54,7 +54,7 @@ pub(crate) async fn serve(
         "ws/open" => open_socket(bridge, &req).await,
         "events/open" => open_events(bridge, &req).await,
         "ws/send" => send_socket(bridge, &req).await,
-        "ws/close" | "events/close" => {
+        "ws/close" | "events/close" | "body/close" => {
             if let Some(end) = channel_end(bridge, query.get("id")) {
                 // The page may send 1000, or a code from 3000 to 4999, as in
                 // a browser.
@@ -106,8 +106,25 @@ where
     F: FnOnce(Sender) -> Fut + Send + 'static,
     Fut: Future<Output = ()> + Send + 'static,
 {
+    let id = run_channel(bridge, page, end, socket, run);
+    open["id"] = Value::String(id);
+    json(&open)
+}
+
+/// Registers a channel and runs it, until run returns or the app stops. It
+/// returns the channel's id.
+fn run_channel<F, Fut>(
+    bridge: &Arc<Bridge>,
+    page: String,
+    end: End,
+    socket: Option<Arc<Socket>>,
+    run: F,
+) -> String
+where
+    F: FnOnce(Sender) -> Fut + Send + 'static,
+    Fut: Future<Output = ()> + Send + 'static,
+{
     let id = bridge.next_id();
-    open["id"] = Value::String(id.clone());
     lock(bridge).insert(
         id.clone(),
         Channel {
@@ -120,6 +137,7 @@ where
         bridge: Arc::clone(bridge),
         id: id.clone(),
     };
+    let channel_id = id.clone();
     let bridge = Arc::clone(bridge);
     tokio::spawn(async move {
         let _running = bridge.running();
@@ -133,7 +151,7 @@ where
         }
         lock(&bridge).remove(&id);
     });
-    json(&open)
+    channel_id
 }
 
 /// Sends the lines of one channel to the page.
@@ -466,4 +484,43 @@ impl Events {
         }
         None
     }
+}
+
+/// Sends the rest of a body that is not whole to the page, in lines: each
+/// chunk as {"t":"data","b":<base64>}, and the end as a close line. See "A
+/// body in lines" in docs/window-protocol.md. It returns the channel's id.
+pub(crate) fn body_lines(bridge: &Arc<Bridge>, page: String, mut chunks: BodyDataStream) -> String {
+    // The close code of a channel that ended before the body, or 0.
+    let ended = Arc::new((AtomicU16::new(0), Notify::new()));
+    let ending = Arc::clone(&ended);
+    let end: End = Arc::new(move |code, _| {
+        let _ = ending
+            .0
+            .compare_exchange(0, code, Ordering::SeqCst, Ordering::SeqCst);
+        ending.1.notify_one();
+    });
+    run_channel(bridge, page, end, None, move |out| async move {
+        loop {
+            let code = ended.0.load(Ordering::SeqCst);
+            if code != 0 {
+                out.send(&close_line(code, ""));
+                return;
+            }
+            let next = tokio::select! {
+                next = chunks.next() => next,
+                () = ended.1.notified() => continue,
+            };
+            match next {
+                Some(Ok(chunk)) => out.send(&json!({"t": "data", "b": STANDARD.encode(&chunk)})),
+                Some(Err(_)) => {
+                    out.send(&close_line(1006, ""));
+                    return;
+                }
+                None => {
+                    out.send(&close_line(1000, ""));
+                    return;
+                }
+            }
+        }
+    })
 }

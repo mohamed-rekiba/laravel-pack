@@ -46,6 +46,12 @@ const (
 	// cookiesHeader gives the shim the cookies that JS may read, after each
 	// response.
 	cookiesHeader = "X-Laravel-Pack-Cookies"
+	// streamHeader marks a fetch that can take its body in lines, on the
+	// message binding. Its value is the page's ID.
+	streamHeader = "X-Laravel-Pack-Stream"
+	// bodyHeader names the channel that carries the rest of a body that the
+	// app flushed.
+	bodyHeader = "X-Laravel-Pack-Body"
 	// workerMark is the query parameter that the shim adds to the script of a
 	// worker, with a token that works once.
 	workerMark = "_laravel_pack_worker"
@@ -177,7 +183,7 @@ func (b *bridge) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case rest == "cookie":
 		b.serveCookie(w, r)
-	case strings.HasPrefix(rest, "ws/"), strings.HasPrefix(rest, "events/"), rest == "page/leave":
+	case strings.HasPrefix(rest, "ws/"), strings.HasPrefix(rest, "events/"), rest == "body/close", rest == "page/leave":
 		b.serveChannel(w, r, rest)
 	case rest == "window/open":
 		if target := b.internal(query.Get("path")); target != nil {
@@ -219,6 +225,33 @@ func (b *bridge) serveApp(w http.ResponseWriter, r *http.Request, cancel context
 		log.Printf("bridge: %s %s origin=%q accept=%q page=%v worker=%v", r.Method, r.URL.Path, r.Header.Get("Origin"), r.Header.Get("Accept"), page, worker)
 	}
 
+	// A fetch of the page can take the rest of a body that the app flushes
+	// in lines, on the message binding: the webview gives the page only a
+	// whole response. The app's request then outlives this one.
+	pageID := r.Header.Get(streamHeader)
+	_, messages := b.opt.binding.(messageBinding)
+	lines := pageID != "" && messages && fromPage && !page && !worker
+	var unlink func() bool
+	if lines {
+		ctx, stop := context.WithCancel(context.WithoutCancel(r.Context()))
+		stopEnding := context.AfterFunc(b.ending, stop)
+		// Until the body goes in lines, the webview's cancel ends the app's
+		// request too.
+		unlink = context.AfterFunc(r.Context(), stop)
+		cancel = func() {
+			unlink()
+			stopEnding()
+			stop()
+		}
+		r = r.WithContext(ctx)
+	}
+	inLines := false
+	defer func() {
+		if lines && !inLines {
+			cancel()
+		}
+	}()
+
 	body := &replay{body: r.Body}
 	method, target := r.Method, &url.URL{Path: r.URL.Path, RawQuery: query.Encode()}
 	for hop := 0; ; hop++ {
@@ -228,7 +261,14 @@ func (b *bridge) serveApp(w http.ResponseWriter, r *http.Request, cancel context
 			return
 		}
 		out := &capture{bridge: b, out: w, header: http.Header{}, path: target.Path, page: page, worker: worker, cancel: cancel}
-		b.app.ServeHTTP(out, req)
+		if lines {
+			out.lines = &bodyLines{page: pageID, switched: make(chan struct{}), unlink: unlink}
+			if inLines = b.serveInLines(out, req); inLines {
+				return
+			}
+		} else {
+			b.app.ServeHTTP(out, req)
+		}
 		out.finish()
 		if debug {
 			log.Printf("bridge: %s %s -> %d", method, target.Path, out.status)
@@ -379,6 +419,7 @@ func (b *bridge) request(r *http.Request, method string, target *url.URL, body i
 	req.RequestURI = u.RequestURI()
 	req.RemoteAddr = "127.0.0.1:0"
 	req.Header.Del(secretHeader)
+	req.Header.Del(streamHeader)
 	req.Header.Del("Cookie")
 	// Compression saves nothing inside one process, and the bridge must read
 	// an HTML page to put the shim in it.
@@ -462,6 +503,10 @@ type capture struct {
 	download      string
 	forceDownload bool
 
+	// lines is set when the rest of a flushed body may go in lines. See
+	// body.go.
+	lines *bodyLines
+
 	status   int
 	wrote    bool
 	mode     captureMode
@@ -537,6 +582,12 @@ func (c *capture) WriteHeader(status int) {
 	case strings.HasPrefix(kind, "text/event-stream"):
 		// The app stops: the stream ends, as on the framework's server.
 		c.unhook = context.AfterFunc(c.bridge.stopping, c.cancel)
+	}
+	if c.lines != nil {
+		// Until the app flushes, the answer may still carry the name of the
+		// channel of the rest.
+		c.lines.holding = true
+		return
 	}
 	copyHeader(c.out.Header(), c.header)
 	c.out.WriteHeader(status)
@@ -621,6 +672,11 @@ func (c *capture) Write(p []byte) (int, error) {
 		}
 		return len(p), nil
 	}
+	if c.lines != nil {
+		if n, done, err := c.writeLines(p); done {
+			return n, err
+		}
+	}
 	return c.out.Write(p)
 }
 
@@ -637,6 +693,20 @@ func (c *capture) flushScan() {
 }
 
 func (c *capture) Flush() {
+	if c.lines != nil && c.lines.holding {
+		// A body with a length is finite: it goes whole, as a file does.
+		if c.header.Get("Content-Length") != "" {
+			c.release()
+		} else {
+			c.switchToLines()
+			return
+		}
+	}
+	if c.lines != nil && c.lines.sender != nil {
+		// Each write goes in a line at once, and out is the webview's no
+		// more.
+		return
+	}
 	if c.mode == scan {
 		// A page that flushes streams: put the shim in now.
 		c.flushScan()
@@ -654,6 +724,9 @@ func (c *capture) finish() {
 	}
 	if !c.wrote {
 		c.WriteHeader(http.StatusOK)
+	}
+	if c.lines != nil && c.lines.holding {
+		c.release()
 	}
 	switch c.mode {
 	case scan:

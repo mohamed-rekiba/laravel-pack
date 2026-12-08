@@ -18,6 +18,8 @@
 	const externalLinks = "__EXTERNAL_LINKS__";
 	const secretHeader = "X-Laravel-Pack-Page";
 	const cookiesHeader = "X-Laravel-Pack-Cookies";
+	const streamHeader = "X-Laravel-Pack-Stream";
+	const bodyHeader = "X-Laravel-Pack-Body";
 	const bridge = "/_laravel-pack/";
 
 	const nativeFetch = window.fetch.bind(window);
@@ -124,15 +126,19 @@
 
 	// fetch and XHR: a request of the page origin carries the page secret, so
 	// the bridge knows that a page of the window sent it.
+	// On the message binding, a fetch can take the rest of a body that the
+	// app flushes in lines: see inLines below.
 	window.fetch = async (input, init = {}) => {
 		const url = pageURL(input);
 		if (!ours(url)) return nativeFetch(input, init);
 		const request = new Request(url.href, input instanceof Request ? input : undefined);
 		const headers = new Headers(init.headers || request.headers);
 		headers.set(secretHeader, secret);
+		if (!binding.nativeEvents) headers.set(streamHeader, pageID);
 		const res = await nativeFetch(request, { ...init, headers });
 		takeCookies(res.headers.get(cookiesHeader));
-		return res;
+		const id = res.headers.get(bodyHeader);
+		return id ? inLines(res, id, init.signal || request.signal) : res;
 	};
 	XMLHttpRequest.prototype.open = function (method, input, ...rest) {
 		const url = pageURL(input);
@@ -308,6 +314,46 @@
 		const res = await call(route, { ...params, page: pageID });
 		if (!res.ok) throw new Error(route + ": " + res.status);
 		await binding.receive(res, take);
+	};
+
+	// inLines gives the page a Response whose body is the bridge's answer,
+	// then each line of the channel id, until its close line.
+	const inLines = async (res, id, signal) => {
+		const first = new Uint8Array(await res.arrayBuffer());
+		let done = false;
+		const end = (controller, error) => {
+			if (done) return;
+			done = true;
+			forget(id);
+			error ? controller.error(error) : controller.close();
+		};
+		const body = new ReadableStream({
+			start(controller) {
+				if (first.length) controller.enqueue(first);
+				listen(id, (line) => {
+					if (done) return;
+					if (line.t === "data") controller.enqueue(Uint8Array.from(atob(line.b), (c) => c.charCodeAt(0)));
+					else if (line.t === "close") end(controller, line.code === 1000 ? null : new TypeError("the response broke off"));
+				});
+				signal?.addEventListener("abort", () => {
+					call("body/close", { id, code: 1000 }).catch(() => {});
+					end(controller, signal.reason);
+				});
+			},
+			cancel() {
+				done = true;
+				forget(id);
+				call("body/close", { id, code: 1000 }).catch(() => {});
+			},
+		});
+		const headers = new Headers(res.headers);
+		headers.delete(bodyHeader);
+		headers.delete("Content-Length");
+		const nullBody = [101, 204, 205, 304].includes(res.status);
+		const out = new Response(nullBody ? null : body, { status: res.status, statusText: res.statusText, headers });
+		Object.defineProperty(out, "url", { value: res.url });
+		Object.defineProperty(out, "redirected", { value: res.redirected });
+		return out;
 	};
 
 	// A socket of the page origin or the app origin runs through the bridge.

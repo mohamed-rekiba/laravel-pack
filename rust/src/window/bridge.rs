@@ -15,7 +15,9 @@
 //!
 //! wry takes a whole response, so the bridge reads each body to its end, and
 //! sends the lines of a channel with a call into the page: the message
-//! binding.
+//! binding. A fetch of the page can take the rest of a body that is not whole
+//! in lines, so a streamed response reaches the page in parts: see "A body in
+//! lines" in docs/window-protocol.md.
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
@@ -24,7 +26,7 @@ use std::time::Duration;
 
 use futures_util::StreamExt;
 use laravel::axum::Router;
-use laravel::axum::body::{Body, Bytes};
+use laravel::axum::body::{Body, BodyDataStream, Bytes, HttpBody};
 use laravel::axum::http::header::{self, HeaderMap, HeaderName, HeaderValue};
 use laravel::axum::http::{Method, Request, Response, StatusCode};
 use tokio::sync::{Notify, watch};
@@ -42,6 +44,10 @@ const MAX_HOPS: usize = 10;
 pub(crate) const SECRET_HEADER: HeaderName = HeaderName::from_static("x-laravel-pack-page");
 /// Gives the shim the cookies that JS may read, after each response.
 pub(crate) const COOKIES_HEADER: HeaderName = HeaderName::from_static("x-laravel-pack-cookies");
+/// Marks a fetch that can take its body in lines. Its value is the page's ID.
+pub(crate) const STREAM_HEADER: HeaderName = HeaderName::from_static("x-laravel-pack-stream");
+/// Names the channel that carries the rest of a body that is not whole.
+pub(crate) const BODY_HEADER: HeaderName = HeaderName::from_static("x-laravel-pack-body");
 /// The query parameter that the shim adds to the script of a worker, with a
 /// token that works once.
 const WORKER_MARK: &str = "_laravel_pack_worker";
@@ -124,6 +130,9 @@ pub(crate) async fn signalled(signal: &watch::Sender<bool>) {
 #[derive(Default)]
 struct Context {
     path: String,
+    /// The page's ID, when the request is a fetch that can take the rest of
+    /// a body that is not whole in lines.
+    lines: Option<String>,
     /// The request loads a page or a frame.
     page: bool,
     /// The request loads the script of a worker.
@@ -139,6 +148,42 @@ enum Captured {
     Redirect(StatusCode, String),
     /// A page load that ends on another site.
     Leave(String),
+    /// A body that is not whole: the answer holds its first part, and the
+    /// rest goes to the page with this ID in lines.
+    Lines(Response<Vec<u8>>, String, BodyDataStream),
+}
+
+/// How long the bridge waits for the next part of a body that is not whole,
+/// before the rest goes in lines.
+const HOLD_WAIT: Duration = Duration::from_millis(50);
+/// How much of a body that is not whole the bridge holds, before the rest
+/// goes in lines.
+const HOLD_LIMIT: usize = 64 * 1024;
+
+/// What the bridge holds of a body that is not whole.
+enum Held {
+    Whole(Bytes),
+    /// The first part, and the rest, which is still to come.
+    Lines(Vec<u8>, BodyDataStream),
+    Broken,
+}
+
+/// Reads a body while its parts come at once. A body that waits longer than
+/// HOLD_WAIT, or grows past HOLD_LIMIT, goes on in lines.
+async fn hold(body: Body) -> Held {
+    let mut chunks = body.into_data_stream();
+    let mut data = Vec::new();
+    loop {
+        if data.len() > HOLD_LIMIT {
+            return Held::Lines(data, chunks);
+        }
+        match tokio::time::timeout(HOLD_WAIT, chunks.next()).await {
+            Ok(Some(Ok(chunk))) => data.extend_from_slice(&chunk),
+            Ok(Some(Err(_))) => return Held::Broken,
+            Ok(None) => return Held::Whole(Bytes::from(data)),
+            Err(_) => return Held::Lines(data, chunks),
+        }
+    }
 }
 
 /// A URL of the page origin or the app origin, as a path in the app.
@@ -264,7 +309,11 @@ impl Bridge {
         let query = Query::of(&req);
         match rest {
             "cookie" => self.serve_cookie(&req),
-            _ if rest.starts_with("ws/") || rest.starts_with("events/") || rest == "page/leave" => {
+            _ if rest.starts_with("ws/")
+                || rest.starts_with("events/")
+                || rest == "body/close"
+                || rest == "page/leave" =>
+            {
                 channel::serve(self, req, rest).await
             }
             "window/open" => {
@@ -315,6 +364,11 @@ impl Bridge {
             Some(q) => format!("{}?{q}", parts.uri.path()),
             None => parts.uri.path().to_owned(),
         };
+        // A fetch of the page can take the rest of a body that is not whole
+        // in lines: wry gives the page only a whole response.
+        let lines = header_str(&parts.headers, STREAM_HEADER)
+            .filter(|_| from_page && !page && !worker)
+            .map(str::to_owned);
         let mut body = Bytes::from(body);
         for hop in 0.. {
             let request = self.request(
@@ -327,12 +381,18 @@ impl Bridge {
             let response = self.call(request).await;
             let context = Context {
                 path: path_of(&target).to_owned(),
+                lines: lines.clone(),
                 page,
                 worker,
                 download: None,
             };
             match self.capture(response, &context).await {
                 Captured::Done(response) => return response,
+                Captured::Lines(mut response, page, rest) => {
+                    let id = channel::body_lines(self, page, rest);
+                    set(response.headers_mut(), BODY_HEADER, &id);
+                    return response;
+                }
                 Captured::Leave(to) => return self.leave_app(&to),
                 Captured::Redirect(_, to) if page => {
                     // The page loads the target itself, so its address is the
@@ -373,6 +433,7 @@ impl Bridge {
         let mut headers = headers.clone();
         for name in [
             SECRET_HEADER,
+            STREAM_HEADER,
             header::COOKIE,
             header::ACCEPT_ENCODING,
             header::CONTENT_LENGTH,
@@ -486,7 +547,24 @@ impl Bridge {
             .unwrap_or_default()
             .to_owned();
         let stream = kind.starts_with("text/event-stream");
-        let Some(data) = self.read_body(body, stream).await else {
+        let data = match &context.lines {
+            // A body with a length is finite: it goes whole, as a file does.
+            Some(page)
+                if body.size_hint().exact().is_none()
+                    && !parts.headers.contains_key(header::CONTENT_LENGTH) =>
+            {
+                match hold(body).await {
+                    Held::Whole(data) => Some(data),
+                    Held::Broken => None,
+                    Held::Lines(first, rest) => {
+                        let response = Response::from_parts(parts, first);
+                        return Captured::Lines(response, page.clone(), rest);
+                    }
+                }
+            }
+            _ => self.read_body(body, stream).await,
+        };
+        let Some(data) = data else {
             return Captured::Done(text(
                 StatusCode::BAD_GATEWAY,
                 "the app's response broke off",
@@ -785,7 +863,8 @@ impl Bridge {
             ..Context::default()
         };
         match self.capture(response, &context).await {
-            Captured::Done(response) => response,
+            // A download has no page ID, so its body never goes in lines.
+            Captured::Done(response) | Captured::Lines(response, ..) => response,
             Captured::Redirect(..) | Captured::Leave(_) => empty(StatusCode::NO_CONTENT),
         }
     }

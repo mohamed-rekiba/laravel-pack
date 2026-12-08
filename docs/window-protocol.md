@@ -137,6 +137,24 @@ WebKitGTK streams a response from the custom scheme, but an open stream can stal
 
 `bufferedAmount` counts the bytes that the page sent and the bridge has not yet acknowledged. The shim batches the messages that wait into one `send` request.
 
+## A body in lines
+
+WebView2 and wry give the page a response from a custom scheme only when it is whole, and WebKitGTK can stall an open stream. On the message binding, a `fetch` of the page can take the rest of a body that is not whole in lines, so a streamed response reaches the page in parts.
+
+1. The shim's `fetch` sends `X-Laravel-Pack-Stream: <page>`. The bridge removes it before the app.
+2. The bridge holds the answer while the body comes at once:
+   - In Go, until the app flushes. A body over 64 KiB that has not flushed goes on whole.
+   - In Rust, while each part comes within 50 ms, up to 64 KiB.
+3. A body that ends in that time goes whole, as before. A body with a `Content-Length` is finite, so it goes whole too, as a file does. Else the bridge answers with what it has, and `X-Laravel-Pack-Body: <id>`, with no `Content-Length`.
+4. The host sends each later part as `{"t":"data","b":<base64>}`, and the end as `{"t":"close","code":1000}`. Another code means the body broke off, and the page's read fails.
+5. The shim gives the page a `Response` whose body is the first part, then each `data` line. It keeps the `url`, `redirected` and `status` of the answer.
+
+| Request | What it does |
+|---|---|
+| `POST /_laravel-pack/body/close?id=<id>&code=1000` | Ends the body: the page cancelled its reader, or aborted the fetch. The app's request ends. |
+
+The page leaving, and the app stopping, end the body too, as a channel. Only the page's `fetch` takes a body in lines: an XHR, a page load, and a worker's `fetch` get the whole response.
+
 ## Absolute URLs
 
 Where the page origin and the app origin differ, the shim changes a URL of the app origin to the page origin in:

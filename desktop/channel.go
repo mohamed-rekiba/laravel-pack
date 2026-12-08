@@ -55,7 +55,7 @@ func (b *bridge) serveChannel(w http.ResponseWriter, r *http.Request, rest strin
 		b.openEvents(w, r)
 	case "ws/send":
 		b.sendSocket(w, r)
-	case "ws/close", "events/close":
+	case "ws/close", "events/close", "body/close":
 		if c, ok := b.channels.Load(query.Get("id")); ok {
 			// The page may send 1000, or a code from 3000 to 4999, as in a
 			// browser.
