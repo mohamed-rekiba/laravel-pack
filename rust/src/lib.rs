@@ -133,20 +133,20 @@ where
 /// second start.
 const START_PATH: &str = "LARAVEL_PACK_START_PATH";
 
-/// The start path that the first start of the app passed, or `/`. It removes
+/// The start path that the first start of the app passed, if any. It removes
 /// the variable, so the app does not see it.
-fn take_start_path() -> String {
+fn take_start_path() -> Option<String> {
     let path = std::env::var(START_PATH)
         .ok()
         .filter(|path| path.starts_with('/'));
     // SAFETY: `run` calls this before any thread of its own starts, as its
     // docs ask of the caller.
     unsafe { std::env::remove_var(START_PATH) };
-    path.unwrap_or_else(|| "/".to_owned())
+    path
 }
 
 #[cfg(feature = "desktop")]
-fn desktop_run<F>(configure: F, assets: Assets, dir: &Path, start: String) -> ExitCode
+fn desktop_run<F>(configure: F, assets: Assets, dir: &Path, start: Option<String>) -> ExitCode
 where
     F: FnOnce() -> ApplicationBuilder + Send + 'static,
 {
@@ -154,7 +154,7 @@ where
 }
 
 #[cfg(not(feature = "desktop"))]
-fn desktop_run<F>(_: F, _: Assets, _: &Path, _: String) -> ExitCode
+fn desktop_run<F>(_: F, _: Assets, _: &Path, _: Option<String>) -> ExitCode
 where
     F: FnOnce() -> ApplicationBuilder + Send + 'static,
 {
@@ -246,11 +246,13 @@ mod tests {
 
     #[test]
     fn the_data_directory_is_app_base_path_when_it_is_set() {
-        env::set("APP_BASE_PATH", "/srv/notes");
+        // An absolute path on each OS: `/srv/notes` has no drive on Windows.
+        let want = std::env::temp_dir().join("notes");
+        env::set("APP_BASE_PATH", &want);
         let dir = data_dir("notes", true).unwrap();
         // SAFETY: this test is the only one that reads APP_BASE_PATH.
         unsafe { std::env::remove_var("APP_BASE_PATH") };
-        assert_eq!(dir, PathBuf::from("/srv/notes"));
+        assert_eq!(dir, want);
     }
 
     #[test]

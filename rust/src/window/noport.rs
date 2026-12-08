@@ -43,6 +43,8 @@ enum UserEvent {
     OpenWindow(String),
     /// Load a path in the main window: a deep link.
     Load(String),
+    /// Show the main window: the end user started the app again.
+    Focus,
     /// A window went to a URL of the app origin: load its path there.
     Navigate(WindowId, String),
     /// The app stopped, with its exit code.
@@ -63,7 +65,13 @@ static STARTED: OnceLock<Started> = OnceLock::new();
 /// Shows the app in a window with no port. start is the path that the first
 /// window loads. Closing the last window stops the app. When the app stops on
 /// its own, the process ends with its exit code.
-pub(crate) fn run<F>(configure: F, assets: Assets, dir: &Path, start: String) -> ExitCode
+pub(crate) fn run<F>(
+    configure: F,
+    assets: Assets,
+    dir: &Path,
+    start: String,
+    lock: std::fs::File,
+) -> ExitCode
 where
     F: FnOnce() -> ApplicationBuilder + Send + 'static,
 {
@@ -73,6 +81,15 @@ where
 
     let event_loop = platform::event_loop::<UserEvent>(assets.identifier).build();
     let proxy = event_loop.create_proxy();
+    let later = proxy.clone();
+    if let Err(error) = super::copies::listen(dir, move |start| {
+        let _ = later.send_event(match start {
+            super::copies::Start::Focus => UserEvent::Focus,
+            super::copies::Start::Load(path) => UserEvent::Load(path),
+        });
+    }) {
+        eprintln!("laravel-pack: a later copy of the app cannot reach this one: {error}");
+    }
     let (closed, closed_receiver) = watch::channel(false);
     let _ = STARTED.set(Started {
         proxy: Mutex::new(proxy.clone()),
@@ -81,9 +98,8 @@ where
         dir: dir.to_owned(),
     });
 
-    let dir = dir.to_owned();
     let mut configure = Some(configure);
-    let mut lock = None;
+    let mut lock = Some(lock);
     let mut start = Some(start);
     let mut ready: Option<(Arc<Bridge>, Handle)> = None;
     // Each open window, the main window first.
@@ -98,29 +114,14 @@ where
                 }
             };
         match event {
-            // On Linux, GTK sends Init only to the first copy of the app. A
-            // second copy forwards its start to the first one, and tao ends it
-            // before the loop runs.
+            // A later copy of the app ends before it builds its event loop,
+            // so Init comes once. On Linux, GTK sends Init again to the first
+            // copy when a later copy gets past that, such as in a race.
             Event::NewEvents(StartCause::Init) => {
-                if let Some((window, _)) = windows.first() {
-                    window.set_focus();
-                    return;
-                }
-                // The app is up, and its first window is not open yet.
-                if lock.is_some() {
-                    return;
-                }
-                // One copy of the app at a time: two would write the same
-                // cookie file.
-                match one_copy(&dir) {
-                    Ok(file) => lock = Some(file),
-                    Err(error) => {
-                        eprintln!("laravel-pack: the app is open already: {error}");
-                        std::process::exit(0);
-                    }
-                }
                 if let Some(configure) = configure.take() {
                     start_app(configure, proxy.clone());
+                } else {
+                    let _ = proxy.send_event(UserEvent::Focus);
                 }
             }
             // macOS gives a deep link as an event, also the one that starts
@@ -149,11 +150,14 @@ where
                 (Some(ready), None) => open(&mut windows, ready, &path),
                 (Some(_), Some((window, webview))) => {
                     let _ = webview.load_url(&format!("{}{path}", platform::PAGE_ORIGIN));
-                    window.set_minimized(false);
-                    window.set_visible(true);
-                    window.set_focus();
+                    super::show(window);
                 }
             },
+            Event::UserEvent(UserEvent::Focus) => {
+                if let Some((window, _)) = windows.first() {
+                    super::show(window);
+                }
+            }
             Event::UserEvent(UserEvent::Navigate(id, path)) => {
                 if let Some((_, webview)) = windows.iter().find(|(window, _)| window.id() == id) {
                     let _ = webview.load_url(&format!("{}{path}", platform::PAGE_ORIGIN));
@@ -182,17 +186,6 @@ where
             _ => {}
         }
     })
-}
-
-/// Takes the lock of the app's data directory, which ends with the process.
-fn one_copy(dir: &Path) -> std::io::Result<std::fs::File> {
-    let file = std::fs::OpenOptions::new()
-        .create(true)
-        .truncate(false)
-        .write(true)
-        .open(dir.join("storage").join("window.lock"))?;
-    file.try_lock().map_err(std::io::Error::other)?;
-    Ok(file)
 }
 
 /// Runs the app on its own thread, with the window's `serve` command.

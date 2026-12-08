@@ -4,6 +4,7 @@
 
 mod bridge;
 mod channel;
+mod copies;
 mod host;
 mod inject;
 mod jar;
@@ -21,15 +22,26 @@ use tao::window::WindowBuilder;
 use crate::{Assets, platform};
 
 /// start is the path in the app that the window opens on, such as the path of
-/// a deep link.
-pub(crate) fn run<F>(configure: F, assets: Assets, dir: &Path, start: String) -> ExitCode
+/// a deep link, or None for `/`. When the app is open already, this process
+/// hands start to the open copy and ends.
+pub(crate) fn run<F>(configure: F, assets: Assets, dir: &Path, start: Option<String>) -> ExitCode
 where
     F: FnOnce() -> ApplicationBuilder + Send + 'static,
 {
+    // One copy of the app at a time: two would write the same cookie file.
+    let lock = match copies::claim(dir, start.as_deref()) {
+        Ok(copies::Copy::First(lock)) => lock,
+        Ok(copies::Copy::Later) => return ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("laravel-pack: {error}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let start = start.unwrap_or_else(|| "/".to_owned());
     if platform::port(&assets.window.port) {
-        port::run(configure, assets, dir)
+        port::run(configure, assets, dir, start, lock)
     } else {
-        noport::run(configure, assets, dir, start)
+        noport::run(configure, assets, dir, start, lock)
     }
 }
 
@@ -47,4 +59,11 @@ fn build_window<T: 'static>(
         builder = builder.with_min_inner_size(LogicalSize::new(w.min_width, w.min_height));
     }
     builder.build(target)
+}
+
+/// Shows a window in front, also when it is minimized.
+fn show(window: &tao::window::Window) {
+    window.set_minimized(false);
+    window.set_visible(true);
+    window.set_focus();
 }

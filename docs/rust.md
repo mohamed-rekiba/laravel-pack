@@ -82,11 +82,13 @@ It does the steps of [Architecture: what `pack.Run` does](architecture.md#what-p
 4. In desktop mode, it sets `APP_BASE_PATH` to the data directory, so laravel-rust reads `public/`, `resources/`, and `storage/` from there.
 5. When the process has arguments, such as `migrate`, it runs them as a console command, as `run()` does.
 6. In embed mode, it runs the server, as `main` did before.
-7. In desktop mode, it adds the launch secret as the first global middleware, and serves the app on a free port of `127.0.0.1`. It opens the window at once, with wry and tao, and loads the open path of the launch secret when `/up` answers. When `/up` does not answer in 60 seconds, the process ends with an error. When the end user closes the window, the process ends.
+7. In desktop mode, it adds the launch secret as the first global middleware, and serves the app on a free port of `127.0.0.1`. It opens the window at once, with wry and tao, and loads the open path of the launch secret when `/up` answers. The open path sets the secret cookie and redirects to the start path: `/`, or the path of a deep link. When `/up` does not answer in 60 seconds, the process ends with an error. When the end user closes the window, the process ends.
 
 With `port: false`, the window has no port: wry serves a custom scheme, and the bridge of [the protocol of the window](window-protocol.md) hands each request to the app's router, in the process. The library puts its own `serve` command, with ticks, in place of Laravel's, so the app's ticks run while the window is open. When the last window closes, the bridge ends the channels, gives the other requests `SERVER_SHUTDOWN_TIMEOUT`, and saves the cookies. A deep link that starts the app restarts it once with no argument, because Laravel would read the link as the name of a command. See [the limits](no-port-limits.md#the-rust-runtime-library).
 
-On Linux, when the end user starts the app while it is open, the second copy ends at once, and the open window asks for focus. GTK sends the start of the second copy to the first one over D-Bus. The compositor can refuse the focus.
+One copy of the app runs at a time, in each mode. The first copy takes the lock `storage/window.lock` in the data directory, and listens for later copies: on the Unix socket `storage/window.sock` on Linux and macOS, and on Windows on a named pipe with a random name, which `storage/window.pipe` holds. A later copy sends its start path to the first copy and ends. The first copy shows its window, and loads the path of a deep link in it. So a deep link reaches the open app on each OS. A later copy with no deep link only brings the open window to the front. The compositor can refuse the focus.
+
+Only the user's programs reach the socket or the pipe: the data directory is private to the user, and only a program that reads it finds the name of the pipe. The first copy takes only an empty message or a path of the app that starts with one `/`, of at most 8 KiB.
 
 laravel-rust answers `/up` before its middleware runs, so `/up` answers without the launch secret. It returns no data of the app.
 

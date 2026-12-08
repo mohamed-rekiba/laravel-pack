@@ -82,10 +82,10 @@ mod desktop {
     pub(crate) fn prepare(assets: &Assets, dir: &Path) {
         let dotenv = crate::env::read(dir).unwrap_or_default();
         crate::env::set_default(&dotenv, "LOG_CHANNEL", "daily");
-        if !assets.deep_link.is_empty() {
-            if let Err(error) = register_scheme(assets.deep_link, assets.name) {
-                eprintln!("laravel-pack: the deep link scheme is not registered: {error}");
-            }
+        if !assets.deep_link.is_empty()
+            && let Err(error) = register_scheme(assets.deep_link, assets.name)
+        {
+            eprintln!("laravel-pack: the deep link scheme is not registered: {error}");
         }
     }
 
@@ -115,6 +115,80 @@ mod desktop {
             }
         }
         Ok(())
+    }
+
+    /// The file in the data directory that holds the name of the first
+    /// copy's pipe. The name is random, so only a program that reads the
+    /// user's private data directory finds the pipe.
+    const PIPE_FILE: &str = "storage/window.pipe";
+
+    /// How long one message may take.
+    const TIMEOUT: std::time::Duration = std::time::Duration::from_secs(2);
+
+    /// Listens on a named pipe, and calls handle with each message, of at
+    /// most limit bytes and one more. See `window::copies`.
+    pub(crate) fn serve_copies(
+        dir: &Path,
+        limit: usize,
+        handle: Box<dyn Fn(Vec<u8>) + Send>,
+    ) -> std::io::Result<()> {
+        use tokio::io::AsyncReadExt;
+        use tokio::net::windows::named_pipe::ServerOptions;
+
+        let name = format!(r"\\.\pipe\laravel-pack-{:032x}", rand::random::<u128>());
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()?;
+        let pipe = name.clone();
+        let create = move |first: bool| {
+            ServerOptions::new()
+                .first_pipe_instance(first)
+                .reject_remote_clients(true)
+                .access_outbound(false)
+                .create(&pipe)
+        };
+        let first = {
+            let _runtime = runtime.enter();
+            create(true)?
+        };
+        std::fs::write(dir.join(PIPE_FILE), &name)?;
+        std::thread::spawn(move || {
+            runtime.block_on(async move {
+                let mut server = first;
+                loop {
+                    let connected = server.connect().await;
+                    let next = match create(false) {
+                        Ok(next) => next,
+                        Err(error) => {
+                            eprintln!("laravel-pack: a later copy cannot reach this copy: {error}");
+                            return;
+                        }
+                    };
+                    let mut client = std::mem::replace(&mut server, next);
+                    if connected.is_err() {
+                        continue;
+                    }
+                    let mut message = Vec::new();
+                    let mut limited = (&mut client).take(limit as u64 + 1);
+                    let read = limited.read_to_end(&mut message);
+                    if let Ok(Ok(_)) = tokio::time::timeout(TIMEOUT, read).await {
+                        handle(message);
+                    }
+                }
+            });
+        });
+        Ok(())
+    }
+
+    /// Sends message to the first copy, on the pipe that its file names.
+    pub(crate) fn reach_open_copy(dir: &Path, message: &[u8]) -> std::io::Result<()> {
+        use std::io::Write;
+        let name = std::fs::read_to_string(dir.join(PIPE_FILE))?;
+        if !name.starts_with(r"\\.\pipe\laravel-pack-") {
+            return Err(std::io::Error::other("the pipe file holds no pipe name"));
+        }
+        let mut pipe = std::fs::OpenOptions::new().write(true).open(name)?;
+        pipe.write_all(message)
     }
 
     pub(crate) fn event_loop<T: 'static>(_: &str) -> EventLoopBuilder<T> {

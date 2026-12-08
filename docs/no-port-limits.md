@@ -58,7 +58,6 @@ WebView2 and wry give the page a response from a custom scheme only when it is w
 - **Ticks for the server only.** The window runs the app's ticks with the host `Host::Command("serve")`, not `Host::Server`. A tick with `.when(|host| host.is_server())` does not run in the window. Use `.when(|host| !host.is_worker())` for a tick that runs in the window and on the server.
 - **No local socket.** `window.localSocket` stops the build of a Rust app with no port.
 - **No loopback sign-in.** `pack.Loopback` is in the Go runtime library only. Use a deep link or the device flow. See [Sign-in with OAuth](oauth.md).
-- **A deep link to an open app.** On Linux and Windows, when the app is open, a deep link starts a second copy, which ends at once, and the open window does not load the link. On macOS the open app gets it. So a sign-in by deep link works there only when the link starts the app.
 - **No check of the auth pages.** Laravel's `serve` stops when a `#[laravel::auth::page(..)]` handler has a problem. The window's `serve` does not check them, so test the auth pages with `serve` in a browser.
 - **Each body in memory.** The bridge reads each response whole before the page gets it, and so does a download before it is saved.
 

@@ -11,8 +11,11 @@
 //! ```
 //!
 //! `WINDOW_CHECK_STAY=1` keeps the window open after the report, to check how
-//! the app stops on a signal. `WINDOW_CHECK_PORT=1` runs the window with a
-//! port.
+//! the app stops on a signal, or a deep link to the open app: start a second
+//! copy with `window-check://linked?from=second`, and the first copy prints
+//! the link and ends with 0. A deep link to `window-check://download`
+//! downloads a file, which opens the save dialog. `WINDOW_CHECK_PORT=1` runs
+//! the window with a port.
 
 use std::process::ExitCode;
 use std::sync::Arc;
@@ -89,6 +92,28 @@ fn web(route: &mut Router) {
             .into_response()
     });
     route.get(
+        "/linked",
+        |query: Query<std::collections::HashMap<String, String>>| async move {
+            eprintln!(
+                "window check: the open app took the deep link {:?}",
+                query.0
+            );
+            end(0);
+            #[allow(unreachable_code, reason = "the route needs a response type")]
+            ""
+        },
+    );
+    // A download: the window asks the end user where to save it.
+    route.get("/download", || async {
+        (
+            [(
+                header::CONTENT_DISPOSITION,
+                r#"attachment; filename="window-check.txt""#,
+            )],
+            "saved by the window check\n",
+        )
+    });
+    route.get(
         "/report",
         |Query(query): Query<std::collections::HashMap<String, String>>| async move {
             let ok = query.get("ok").is_some_and(|ok| ok == "true");
@@ -97,7 +122,7 @@ fn web(route: &mut Router) {
                 query.get("detail").map_or("", String::as_str)
             );
             if std::env::var_os("WINDOW_CHECK_STAY").is_none() {
-                std::process::exit(if ok { 0 } else { 1 });
+                end(if ok { 0 } else { 1 });
             }
             // A cookie that waits to be saved: the clean stop saves it.
             (
@@ -106,6 +131,17 @@ fn web(route: &mut Router) {
             )
         },
     );
+}
+
+/// Ends the process from a route. A route runs on the app's thread, and
+/// `std::process::exit` there runs the C exit handlers while WebKit loads a
+/// page on the main thread, which can crash the process. `_exit` runs none.
+fn end(code: i32) -> ! {
+    unsafe extern "C" {
+        fn _exit(code: i32) -> !;
+    }
+    // SAFETY: _exit takes any code, and ends the process at once.
+    unsafe { _exit(code) }
 }
 
 const ASSETS: Assets = Assets {
@@ -129,7 +165,7 @@ const ASSETS: Assets = Assets {
         },
         external_links: Links::Browser,
     },
-    deep_link: "",
+    deep_link: "window-check",
     categories: &["Utility"],
     icon: &[],
     files: &[],

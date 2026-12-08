@@ -24,12 +24,21 @@ enum UserEvent {
     NotUp,
     /// The server stopped, with its exit code.
     Stopped(ExitCode),
+    /// Load a path in the window: a deep link.
+    Load(String),
+    /// Show the window: the end user started the app again.
+    Focus,
 }
 
-/// Serves the app on a free port and opens the window on it. Closing the
-/// window ends the process. When the server stops on its own, the process
-/// ends with the server's exit code.
-pub(crate) fn run<F>(configure: F, assets: Assets, dir: &Path) -> ExitCode
+/// Serves the app on a free port and opens the window on it, on path. Closing the window ends the process. When the server stops on its
+/// own, the process ends with the server's exit code.
+pub(crate) fn run<F>(
+    configure: F,
+    assets: Assets,
+    dir: &Path,
+    path: String,
+    lock: std::fs::File,
+) -> ExitCode
 where
     F: FnOnce() -> ApplicationBuilder + Send + 'static,
 {
@@ -50,26 +59,35 @@ where
     let secret = launch::new_secret();
     let event_loop = platform::event_loop::<UserEvent>(assets.identifier).build();
 
-    // The window opens on the first Init event. On Linux, GTK sends Init only
-    // to the first copy of the app. A second copy forwards its start to the
-    // first one over D-Bus, and tao ends it before the loop runs. A window
-    // opened before the loop would crash the second copy in GTK.
-    let open = format!("{url}{}", launch::open_path(secret));
     let proxy = event_loop.create_proxy();
+    let later = proxy.clone();
+    if let Err(error) = super::copies::listen(dir, move |start| {
+        let _ = later.send_event(match start {
+            super::copies::Start::Focus => UserEvent::Focus,
+            super::copies::Start::Load(path) => UserEvent::Load(path),
+        });
+    }) {
+        eprintln!("laravel-pack: a later copy of the app cannot reach this one: {error}");
+    }
+
+    // The window opens on the first Init event. A later copy of the app ends
+    // before it builds its event loop, so Init comes once. On Linux, GTK sends
+    // Init again to the first copy when a later copy gets past that, such as
+    // in a race.
+    let _lock = lock;
     let mut configure = Some(configure);
     let mut opened: Option<(tao::window::Window, wry::WebView)> = None;
+    // The path to load when the server is up, until it is.
+    let mut waiting = Some(path);
     event_loop.run(move |event, target, control_flow| {
         *control_flow = ControlFlow::Wait;
         match event {
             Event::NewEvents(StartCause::Init) => {
-                if let Some((window, _)) = &opened {
-                    // The end user started the app again: show the open window.
-                    window.set_focus();
+                let Some(configure) = configure.take() else {
+                    let _ = proxy.send_event(UserEvent::Focus);
                     return;
-                }
-                if let Some(configure) = configure.take() {
-                    start(configure, proxy.clone(), port, secret);
-                }
+                };
+                start(configure, proxy.clone(), port, secret);
                 // The window opens at once, and loads the app when the server
                 // is up.
                 match open_window(target, &assets) {
@@ -82,6 +100,8 @@ where
             }
             Event::UserEvent(UserEvent::Ready) => {
                 let Some((_, webview)) = &opened else { return };
+                let path = waiting.take().unwrap_or_else(|| "/".to_owned());
+                let open = format!("{url}{}", launch::open_path(secret, &path));
                 if let Err(error) = webview.load_url(&open) {
                     eprintln!("laravel-pack: the window did not load the app: {error}");
                     std::process::exit(1);
@@ -96,6 +116,19 @@ where
             }
             Event::UserEvent(UserEvent::Stopped(code)) => {
                 std::process::exit(if code == ExitCode::SUCCESS { 0 } else { 1 });
+            }
+            Event::UserEvent(UserEvent::Load(path)) => {
+                if waiting.is_some() {
+                    waiting = Some(path);
+                } else if let Some((window, webview)) = &opened {
+                    let _ = webview.load_url(&format!("{url}{path}"));
+                    super::show(window);
+                }
+            }
+            Event::UserEvent(UserEvent::Focus) => {
+                if let Some((window, _)) = &opened {
+                    super::show(window);
+                }
             }
             Event::WindowEvent {
                 event: WindowEvent::CloseRequested,

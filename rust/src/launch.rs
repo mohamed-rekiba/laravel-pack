@@ -20,13 +20,15 @@ pub(crate) fn new_secret() -> &'static str {
 }
 
 /// The path that the window opens first. It gives the window the secret in a
-/// cookie.
-pub(crate) fn open_path(secret: &str) -> String {
-    format!("{OPEN_PATH}?secret={secret}")
+/// cookie, then goes to next, a path of the app.
+pub(crate) fn open_path(secret: &str, next: &str) -> String {
+    let next: String = url::form_urlencoded::byte_serialize(next.as_bytes()).collect();
+    format!("{OPEN_PATH}?secret={secret}&next={next}")
 }
 
 /// Answers 403 to each request that carries neither the secret header nor the
-/// secret cookie. The open path sets the cookie and redirects to `/`.
+/// secret cookie. The open path sets the cookie and redirects to its next
+/// path, when that is a path of the app, else to `/`.
 #[middleware]
 pub(crate) async fn check(request: Request, next: Next) -> Response {
     let Some(secret) = SECRET.get() else {
@@ -42,7 +44,8 @@ pub(crate) async fn check(request: Request, next: Next) -> Response {
                 .path("/")
                 .http_only(true)
                 .same_site(SameSite::Strict);
-            return Response::new(Redirect::to("/").with_cookie(cookie));
+            let next = request.uri().query().and_then(next_path);
+            return Response::new(Redirect::to(next.as_deref().unwrap_or("/")).with_cookie(cookie));
         }
         return Response::new(StatusCode::FORBIDDEN);
     }
@@ -66,6 +69,15 @@ fn query_value<'a>(query: &'a str, name: &str) -> Option<&'a str> {
         .find_map(|pair| pair.strip_prefix(name)?.strip_prefix('='))
 }
 
+/// The next path in the query of the open path, when it is a path of the
+/// app: it starts with one `/`, so the redirect stays on the app's origin.
+fn next_path(query: &str) -> Option<String> {
+    let (_, next) =
+        url::form_urlencoded::parse(query.as_bytes()).find(|(name, _)| name == "next")?;
+    let local = next.starts_with('/') && !next.starts_with("//") && !next.starts_with("/\\");
+    local.then(|| next.into_owned())
+}
+
 /// Compares two secrets in a time that does not depend on where they differ.
 fn same(a: &str, b: &str) -> bool {
     a.len() == b.len()
@@ -83,6 +95,20 @@ mod tests {
     fn query_value_finds_the_secret() {
         assert_eq!(query_value("a=1&secret=abc", "secret"), Some("abc"));
         assert_eq!(query_value("secretx=abc", "secret"), None);
+    }
+
+    #[test]
+    fn the_open_path_goes_to_a_path_of_the_app_only() {
+        let open = open_path("s", "/auth/callback?code=1&state=a b");
+        let query = open.split_once('?').unwrap().1;
+        assert_eq!(
+            next_path(query).as_deref(),
+            Some("/auth/callback?code=1&state=a b")
+        );
+        for next in ["//example.com", "/\\example.com", "https://example.com"] {
+            let open = open_path("s", next);
+            assert_eq!(next_path(open.split_once('?').unwrap().1), None, "{next}");
+        }
     }
 
     #[test]

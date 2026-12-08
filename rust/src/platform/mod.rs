@@ -6,6 +6,8 @@
 mod unix;
 #[cfg(unix)]
 pub(crate) use unix::{make_private, private_file, restart};
+#[cfg(all(unix, feature = "desktop"))]
+pub(crate) use unix::{reach_open_copy, serve_copies};
 
 #[cfg(all(unix, not(target_os = "macos")))]
 mod linux;
