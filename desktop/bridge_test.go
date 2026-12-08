@@ -23,6 +23,9 @@ type fakeHost struct {
 	browsers []string
 	saveTo   string
 	saved    []string
+	// dialog, when set, keeps the save dialog open until it closes: the end
+	// user does not answer.
+	dialog chan struct{}
 }
 
 func (h *fakeHost) exec(js string) {
@@ -47,6 +50,12 @@ func (h *fakeHost) saveFile(name string) (string, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.saved = append(h.saved, name)
+	dialog := h.dialog
+	h.mu.Unlock()
+	if dialog != nil {
+		<-dialog
+	}
+	h.mu.Lock()
 	return h.saveTo, nil
 }
 
@@ -463,6 +472,40 @@ func TestAnAttachmentIsSavedWhereTheEndUserSays(t *testing.T) {
 	}
 	if data, err := os.ReadFile(h.saveTo); err != nil || string(data) != "a,b\n" {
 		t.Errorf("saved file = %q, %v", data, err)
+	}
+}
+
+func TestShutdownDoesNotWaitForAnOpenSaveDialog(t *testing.T) {
+	b, h := newTestBridge(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Disposition", `attachment; filename="report.csv"`)
+		_, _ = io.WriteString(w, "a,b\n")
+	}))
+	h.dialog = make(chan struct{})
+	t.Cleanup(func() { close(h.dialog) })
+
+	served := make(chan int, 1)
+	go func() { served <- serve(b, pageLoad("/report")).Code }()
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		h.mu.Lock()
+		opened := len(h.saved) == 1
+		h.mu.Unlock()
+		if opened {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the save dialog did not open")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+
+	start := time.Now()
+	b.shutdown(30 * time.Second)
+	if took := time.Since(start); took > 5*time.Second {
+		t.Errorf("shutdown took %s: it waited for the dialog", took)
+	}
+	if code := <-served; code != http.StatusNoContent {
+		t.Errorf("page load = %d, want 204 with nothing saved", code)
 	}
 }
 

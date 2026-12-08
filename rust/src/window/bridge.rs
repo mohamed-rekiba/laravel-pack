@@ -585,7 +585,13 @@ impl Bridge {
                 .headers_mut()
                 .insert(COOKIES_HEADER, cookies.clone());
         }
-        let Some(file) = self.host.save_file(name.clone()).await else {
+        // A window that closes stops the wait: the dialog does not hold the
+        // shutdown until its timeout.
+        let chosen = tokio::select! {
+            file = self.host.save_file(name.clone()) => file,
+            () = signalled(&self.stopping) => None,
+        };
+        let Some(file) = chosen else {
             return response;
         };
         let Some(data) = self.read_body(body, false).await else {

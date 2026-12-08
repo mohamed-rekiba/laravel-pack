@@ -22,6 +22,8 @@ struct FakeHost {
     browsers: Mutex<Vec<String>>,
     saved: Mutex<Vec<String>>,
     save_to: Mutex<Option<PathBuf>>,
+    /// The save dialog stays open: the end user does not answer it.
+    dialog_stays: std::sync::atomic::AtomicBool,
 }
 
 impl Host for FakeHost {
@@ -37,6 +39,9 @@ impl Host for FakeHost {
     fn save_file(&self, name: String) -> super::super::host::SaveFuture {
         self.saved.lock().unwrap().push(name);
         let to = self.save_to.lock().unwrap().clone();
+        if self.dialog_stays.load(std::sync::atomic::Ordering::SeqCst) {
+            return Box::pin(std::future::pending());
+        }
         Box::pin(async move { to })
     }
 }
@@ -418,6 +423,36 @@ async fn an_attachment_is_saved_where_the_end_user_says() {
     );
     assert_eq!(*host.saved.lock().unwrap(), ["report.csv"]);
     assert_eq!(std::fs::read_to_string(to).unwrap(), "a,b\n");
+}
+
+#[tokio::test]
+async fn shutdown_does_not_wait_for_an_open_save_dialog() {
+    let file = || async {
+        (
+            [(
+                header::CONTENT_DISPOSITION,
+                "attachment; filename=\"report.csv\"",
+            )],
+            "a,b\n",
+        )
+    };
+    let (b, host) = bridge_of(Router::new().route("/report", get(file)));
+    host.dialog_stays
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    let download = tokio::spawn({
+        let b = Arc::clone(&b);
+        async move { b.serve(page_load("/report")).await }
+    });
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while host.saved.lock().unwrap().is_empty() {
+        assert!(Instant::now() < deadline, "the dialog did not open");
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    tokio::time::timeout(Duration::from_secs(5), b.shutdown(Duration::from_secs(30)))
+        .await
+        .expect("shutdown ends before its timeout");
+    let r = download.await.unwrap();
+    assert_eq!(r.status(), StatusCode::NO_CONTENT, "nothing is saved");
 }
 
 #[tokio::test]

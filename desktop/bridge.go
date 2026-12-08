@@ -570,7 +570,7 @@ func cmpOr(values ...string) string {
 // body there. The page stays where it is.
 func (c *capture) startDownload(name string) {
 	c.mode = drop
-	target, err := c.bridge.host.saveFile(name)
+	target, err := c.chooseFile(name)
 	if err != nil {
 		log.Printf("laravel-pack: save %s: %v", name, err)
 	}
@@ -584,6 +584,26 @@ func (c *capture) startDownload(name string) {
 	}
 	c.out.Header().Set(cookiesHeader, c.header.Get(cookiesHeader))
 	c.out.WriteHeader(http.StatusNoContent)
+}
+
+// chooseFile asks the end user where to save the file. A window that closes
+// stops the wait, so the dialog does not hold the shutdown.
+func (c *capture) chooseFile(name string) (string, error) {
+	type choice struct {
+		target string
+		err    error
+	}
+	chosen := make(chan choice, 1)
+	go func() {
+		target, err := c.bridge.host.saveFile(name)
+		chosen <- choice{target, err}
+	}()
+	select {
+	case got := <-chosen:
+		return got.target, got.err
+	case <-c.bridge.stopping.Done():
+		return "", nil
+	}
 }
 
 func (c *capture) Write(p []byte) (int, error) {
