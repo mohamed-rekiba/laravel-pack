@@ -1,12 +1,12 @@
 // Package pack runs a Laravel for Go app that laravel-pack built: with its
-// frontend embedded, and in desktop mode with a native window.
+// assets folder, and for a desktop app with a native window.
 //
 // The app's main calls Run in place of laravel.Run:
 //
 //	func main() { pack.Run(bootstrap.Options()) }
 //
-// The generated file that the laravel-pack CLI writes calls Embed, and in
-// desktop mode desktop.Enable, before main runs. Without it, Run is
+// The generated file that the laravel-pack CLI writes calls Embed, and for
+// a desktop app desktop.Enable, before main runs. Without it, Run is
 // laravel.Run.
 package pack
 
@@ -26,7 +26,7 @@ import (
 	"github.com/mohamed-rekiba/laravel-pack/internal/native"
 )
 
-// App is what the window of desktop mode needs to run the app.
+// App is what the window of a desktop app needs to run the app.
 type App struct {
 	Options laravel.Options
 	Config  config.Config
@@ -83,8 +83,8 @@ func opensWindow(cfg config.Config, args []string) bool {
 }
 
 // prepare reads the config, makes the data directory the app's root, puts
-// the assets in its public folder, sets the env defaults, and in desktop mode makes
-// sure of an APP_KEY.
+// the assets in its public folder, sets the env defaults, and for a desktop
+// app makes sure of an APP_KEY.
 func prepare(options laravel.Options, files fs.FS, desktop bool) (*App, error) {
 	raw, err := fs.ReadFile(files, config.File)
 	if err != nil {
@@ -148,7 +148,7 @@ func prepare(options laravel.Options, files fs.FS, desktop bool) (*App, error) {
 	return &App{Options: options, Config: cfg, Icon: icon, DataDir: dir}, nil
 }
 
-// dataDir is APP_BASE_PATH when it is set. Else, in desktop mode, it is the
+// dataDir is APP_BASE_PATH when it is set. Else, in a desktop app, it is the
 // folder for the slug in the user's config folder, and for a server the
 // working directory. A desktop app may start from any folder, such as / when
 // a file manager opens it.

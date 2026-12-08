@@ -4,7 +4,7 @@
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
 	<title>laravel pack: ابنِ تطبيق Laravel for Go أو Rust وحزّمه ووزّعه</title>
-	<meta name="description" content="يبني laravel pack تطبيق Laravel for Go أو Laravel for Rust في ملف تنفيذي واحد بداخله الواجهة، أو في تطبيق سطح مكتب بنافذة أصلية، لأنظمة Linux وWindows وmacOS.">
+	<meta name="description" content="يبني laravel pack تطبيق Laravel for Go أو Laravel for Rust في ملف تنفيذي للخادم مع واجهته، أو في تطبيق سطح مكتب بنافذة أصلية، لأنظمة Linux وWindows وmacOS.">
 	<link rel="alternate" hreflang="en" href="../">
 	<link rel="icon" href="../favicon.svg" type="image/svg+xml">
 	<link rel="stylesheet" href="../fonts/fonts.css">
@@ -16,7 +16,7 @@
 	<header class="wrap top">
 		<a class="brand" href="./"><span class="logo" aria-hidden="true">◈</span> laravel pack</a>
 		<nav aria-label="الأقسام">
-			<a href="#modes">الوضعان</a>
+			<a href="#modes">نوعان</a>
 			<a href="#how">كيف يعمل</a>
 			<a href="#start">البداية</a>
 			<a href="https://github.com/mohamed-rekiba/laravel-pack">GitHub</a>
@@ -31,7 +31,7 @@
 		<section class="wrap hero">
 			<div class="pitch">
 				<h1>وزّع تطبيق Laravel for Go أو Rust في ملف واحد.</h1>
-				<p class="lead">يبني laravel pack تطبيقك والواجهة بداخله: ملفًا تنفيذيًا للخادم، أو تطبيق سطح مكتب بنافذة أصلية. ومن ملف إعداد واحد يصنع ملفات Linux وWindows وmacOS.</p>
+				<p class="lead">يبني laravel pack تطبيقك مع واجهته: ملفًا تنفيذيًا للخادم، أو تطبيق سطح مكتب بنافذة أصلية. ومن ملف إعداد واحد يصنع ملفات Linux وWindows وmacOS.</p>
 				<div class="actions">
 					<a class="button" href="#start">ابدأ</a>
 					<a class="link" href="https://github.com/mohamed-rekiba/laravel-pack">المصدر على GitHub</a>
@@ -42,15 +42,15 @@
 		</section>
 
 		<section class="wrap band" id="modes">
-			<h2>وضعان</h2>
+			<h2>نوعان من التطبيقات</h2>
 			<div class="modes">
 				<div>
-					<h3>وضع embed</h3>
-					<p>ملف تنفيذي واحد للخادم، بداخله <code>public/</code>. انسخ الملف إلى الخادم وشغّله، دون نسخ الواجهة بجانبه.</p>
+					<h3>خادم</h3>
+					<p>ملف الخادم التنفيذي، وبجانبه مجلد الأصول. فعّل <code>assets.embed</code> ليحمل الملف المجلد بداخله: انسخ ملفًا واحدًا إلى الخادم وشغّله.</p>
 				</div>
 				<div>
-					<h3>وضع desktop</h3>
-					<p>يفتح التطبيق نافذة أصلية على خادمه. لا يحتاج المستخدم إلى متصفح ولا إلى طرفية. ويحفظ التطبيق <code>APP_KEY</code> في سلسلة المفاتيح.</p>
+					<h3>تطبيق سطح مكتب</h3>
+					<p>أضف كتلة <code>window</code>، فيفتح التطبيق نافذة أصلية. لا يحتاج المستخدم إلى متصفح ولا إلى طرفية. ويحفظ التطبيق <code>APP_KEY</code> في سلسلة المفاتيح.</p>
 				</div>
 			</div>
 		</section>
@@ -63,7 +63,8 @@
   <b>"name"</b>: "Notes",
   <b>"slug"</b>: "notes",
   <b>"version"</b>: "1.2.0",
-  <b>"mode"</b>: "desktop",
+  <b>"icon"</b>: "app-icon.png",
+  <b>"window"</b>: {},
   <b>"linux"</b>:   { <b>"targets"</b>: ["tar.gz", "deb", "rpm"] },
   <b>"windows"</b>: { <b>"targets"</b>: ["exe", "zip"] },
   <b>"macos"</b>:   { <b>"targets"</b>: ["app", "zip"] }
@@ -74,7 +75,7 @@
 					<li>notes-1.2.0-linux-amd64.tar.gz <span>Linux</span></li>
 					<li>notes_1.2.0_amd64.deb <span>Linux</span></li>
 					<li>notes-1.2.0-1.x86_64.rpm <span>Linux</span></li>
-					<li>notes-1.2.0-windows-amd64.exe <span>Windows</span></li>
+					<li>notes-1.2.0-windows-amd64/ <span>Windows</span></li>
 					<li>notes-1.2.0-windows-amd64.zip <span>Windows</span></li>
 					<li>Notes-1.2.0-macos-arm64.app <span>macOS</span></li>
 					<li>notes-1.2.0-macos-arm64.zip <span>macOS</span></li>
@@ -91,7 +92,7 @@
 					<button type="button" role="tab" data-tab="run" aria-controls="diagram-run" aria-selected="false">التشغيل</button>
 				</div>
 			</div>
-			<p class="intro">تبني الأداة الواجهة أولًا، ثم تبني التطبيق والواجهة بداخله. وعند التشغيل، يقدّم التطبيق الواجهة من الذاكرة، ويعرضها في نافذة في وضع desktop.</p>
+			<p class="intro">تبني الأداة الواجهة أولًا، ثم تبني التطبيق، وتضع مجلد الأصول بجانبه أو بداخله. وعند التشغيل، يقدّم التطبيق الواجهة، ويعرضها في نافذة في تطبيق سطح المكتب.</p>
 			<figure class="diagram" id="diagram-build" role="tabpanel">
 				<a href="../diagrams/how-it-builds.svg" target="_blank" rel="noopener">
 					<picture data-diagram data-light="../diagrams/how-it-builds.svg" data-dark="../diagrams/how-it-builds-dark.svg">
@@ -134,7 +135,7 @@
 				<li>
 					<h3>جهّز التطبيق</h3>
 					<div class="command" dir="ltr">
-						<code id="cmd-init">laravel-pack init --mode desktop</code>
+						<code id="cmd-init">laravel-pack init --desktop</code>
 						<button class="copy" type="button" data-copy="cmd-init" data-copied="تم النسخ" data-failed="حدّد النص وانسخه">نسخ</button>
 					</div>
 					<p>في تطبيق Go، يضيف <code>init</code> مكتبة التشغيل إلى <code>go.mod</code>، ويغيّر <code>laravel.Run</code> في <code>main.go</code> إلى <code>pack.Run</code>. وفي تطبيق Rust، يضيف الحزمة <code>laravel-pack</code> اعتماديةً اختيارية، ويضع <code>laravel_pack::run</code> في <code>src/main.rs</code> خلف ميزتها. ويطبع <code>init</code> كل تغيير.</p>

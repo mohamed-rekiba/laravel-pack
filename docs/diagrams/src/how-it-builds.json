@@ -352,7 +352,7 @@
   {
    "n": 2,
    "head": "The config",
-   "sub": "name, app icon, mode, targets",
+   "sub": "name, app icon, window, targets",
    "pin": [
     8,
     242,
@@ -364,7 +364,7 @@
   {
    "n": 3,
    "head": "The generated file",
-   "sub": "embeds public/ and the app icon",
+   "sub": "embeds the config and the app icon",
    "pin": [
     0,
     90,
@@ -657,8 +657,8 @@
  },
  "note": {
   "n": 8,
-  "head": "Embed mode",
-  "line": "stops at step 6 with one server binary, no window",
+  "head": "A server",
+  "line": "stops at step 6 with the server binary, no window",
   "kind": "neutral"
  }
 }

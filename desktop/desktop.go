@@ -1,5 +1,5 @@
 // Package desktop shows the app in a native window, through Wails. Only the
-// generated file of desktop mode imports it, so a server does not link
+// generated file of a desktop app imports it, so a server does not link
 // Wails.
 package desktop
 

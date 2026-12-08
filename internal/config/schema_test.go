@@ -73,7 +73,11 @@ func TestTheFullExampleParses(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, block, _ := bytes.Cut(doc, []byte("```json\n"))
+	_, full, found := bytes.Cut(doc, []byte("## A full example\n"))
+	if !found {
+		t.Fatal(`docs/configuration.md has no "A full example" section`)
+	}
+	_, block, _ := bytes.Cut(full, []byte("```json\n"))
 	block, _, _ = bytes.Cut(block, []byte("```"))
 	if !bytes.Equal(block, example) {
 		t.Error("the full example in docs/configuration.md differs from testdata/full.json")

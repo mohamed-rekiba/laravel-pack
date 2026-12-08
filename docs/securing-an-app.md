@@ -6,9 +6,9 @@ Treat the binary as public. Anyone who has it can read what it holds, so keep ev
 
 | Part | Who can read it | How |
 |---|---|---|
-| The embedded assets, the config, and the app icon | Anyone | `go:embed` keeps the files as they are, so simple tools copy them out. The app also writes `public/` to the data directory on each start. A browser downloads the same files from any web app. |
+| The config, the app icon, and the assets folder | Anyone | `go:embed` keeps the files as they are, so simple tools copy them out. By default the assets folder ships next to the binary, where anyone can read it. The app also writes `public/` to the data directory on each start. A browser downloads the same files from any web app. |
 | The Go code | A person with reverse engineering tools | Go compiles to machine code, but the binary keeps the names of functions and types. Tools such as Ghidra rebuild a readable outline from them. |
-| Env defaults | Anyone | They are part of the embedded config. |
+| Env defaults | Anyone | The binary embeds them: the `env` object of the config, or the env file it names. |
 
 So the binary must not hold a password, an API key, or `APP_KEY`. See [decision 0006](adr/0006-settings-and-secrets.md).
 
@@ -18,13 +18,13 @@ The app reads each setting from the first of these sources that sets it:
 
 1. The process environment.
 2. `.env` in the data directory.
-3. In desktop mode, for `APP_KEY` only: the keychain of the operating system.
+3. In a desktop app, for `APP_KEY` only: the keychain of the operating system.
 4. The env defaults of the config.
 
 | Setting | Example | Where it comes from |
 |---|---|---|
-| A setting that is not secret | `APP_ENV=production`, `LOG_CHANNEL` | The `env` object of the config. See [Configuration: env defaults](configuration.md#env-defaults). |
-| `APP_KEY` in desktop mode | | The runtime library makes it on the first start and keeps it in the keychain: Keychain on macOS, Credential Manager on Windows, and the Secret Service on Linux. Without a keychain, it appends it to `.env` in the data directory, with mode `600`. |
+| A setting that is not secret | `APP_ENV=production`, `LOG_CHANNEL` | The `env` field of the config: an object, or the path of an env file such as `.env.desktop`. The CLI refuses `.env`, which holds the secrets. See [Configuration: env defaults](configuration.md#env-defaults). |
+| `APP_KEY` in a desktop app | | The runtime library makes it on the first start and keeps it in the keychain: Keychain on macOS, Credential Manager on Windows, and the Secret Service on Linux. Without a keychain, it appends it to `.env` in the data directory, with mode `600`. |
 | A secret of a server | `APP_KEY`, `DATABASE_URL`, `MAIL_PASSWORD` | The operator sets it where the app runs: in the environment, a systemd `EnvironmentFile`, a Docker or Kubernetes secret, or `.env` in the data directory. |
 | A secret of a paid service in a desktop app | A payment or an AI API key | It cannot live on the end user's computer. Run a server that holds the key, and have the app call that server with the end user's own login. |
 
@@ -88,6 +88,6 @@ The install scripts on the site, `install.sh` and `install.ps1`, download the CL
 
 ## The running app
 
-In desktop mode, the app's server listens on `127.0.0.1` and answers only the window. On each start, the runtime library makes a launch secret that only the window knows, and the server answers 403 to every request without it. See [decision 0014](adr/0014-the-launch-secret-answers-the-ready-check.md).
+In a desktop app, the app's server listens on `127.0.0.1` and answers only the window. On each start, the runtime library makes a launch secret that only the window knows, and the server answers 403 to every request without it. See [decision 0014](adr/0014-the-launch-secret-answers-the-ready-check.md).
 
 In the port mode, the webview keeps the app's cookies, among them the session cookie. On Linux, WebKitGTK keeps them as plain text in `~/.local/share/<identifier>/cookies`. The runtime library makes that folder private, mode `700`, so only the user can read the file. The no-port mode keeps the cookies encrypted with the app's key: see [the protocol of the window](window-protocol.md).

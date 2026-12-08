@@ -10,7 +10,7 @@ laravel-pack builds a Laravel for Rust app the same way as a Laravel for Go app:
 | The call in `main` | `pack.Run(options)` in `main.go` | `laravel_pack::run(app::configure, laravelpack_gen::ASSETS)` in `src/main.rs` |
 | The generated file | `laravelpack_gen.go`, committed | `src/laravelpack_gen.rs`, in `.gitignore` |
 | The CLI | `go tool laravel-pack`, pinned in `go.mod` | `laravel-pack`, from the [install script](../README.md#install-the-cli-on-its-own) |
-| Desktop mode | The `production` build tag | The `desktop` feature of the crate |
+| A desktop app | The `production` build tag | The `desktop` feature of the crate |
 
 The CLI finds the language from the root of the app: `go.mod` for Go, and else `Cargo.toml` for Rust.
 
@@ -25,7 +25,7 @@ The CLI finds the language from the root of the app: `go.mod` for Go, and else `
 2. Set up the app:
 
    ```sh
-   laravel-pack init --mode desktop
+   laravel-pack init --desktop
    ```
 
    `init` writes `laravel-pack.json` and the placeholder app icon, as for Go. Then it:
@@ -68,7 +68,7 @@ When `main` has another form, `init` changes nothing in it, and lists the change
 
 ## The generated file
 
-`src/laravelpack_gen.rs` holds the config, the app icon, and one `include_bytes!` line for each file of the assets folder and of `resources/views`, with its path. laravel-rust reads the views at run time, so the binary must embed them. `laravel-pack build` writes the file again before each build, so it lists the files that the frontend build made. The file changes with each frontend build, so it stays out of git. The constant has `#[rustfmt::skip]`, so the app's `cargo fmt --check` passes after a build.
+`src/laravelpack_gen.rs` holds the config, the app icon, and one `include_bytes!` line for each file of `resources/views`, with its path. laravel-rust reads the views at run time, so the binary must embed them. With `assets.embed` set to `true`, it also has a line for each file of the assets folder. Else the app reads the assets folder next to the binary, as a Go app does: see [the assets folder](configuration.md#the-assets-folder). `laravel-pack build` writes the file again before each build, so it lists the files that the frontend build made. The file changes with each frontend build, so it stays out of git. The constant has `#[rustfmt::skip]`, so the app's `cargo fmt --check` passes after a build.
 
 laravel-rust's `embed!` cannot do this job: it gives an app no way to list its files, and the runtime library must write each file to the data directory.
 
@@ -76,13 +76,13 @@ laravel-rust's `embed!` cannot do this job: it gives an app no way to list its f
 
 It does the steps of [Architecture: what `pack.Run` does](architecture.md#what-packrun-does), in the same order:
 
-1. It finds the data directory: `APP_BASE_PATH` when it is set. Else, in desktop mode, the folder of the slug in the user's config folder, the same folder as for a Go app. In embed mode, it is the working directory.
-2. It writes the embedded files to the data directory when they changed, the Vite manifest last. It makes `storage/app` and `storage/logs`, because a new data directory has neither, and SQLite does not make the folder of its database file.
-3. It applies the env defaults. In desktop mode, it reads `APP_KEY` from the keychain, or makes one for the cipher in `APP_CIPHER` and stores it there.
-4. In desktop mode, it sets `APP_BASE_PATH` to the data directory, so laravel-rust reads `public/`, `resources/`, and `storage/` from there.
+1. It finds the data directory: `APP_BASE_PATH` when it is set. Else, in a desktop app, the folder of the slug in the user's config folder, the same folder as for a Go app. In a server, it is the working directory.
+2. It writes the embedded files, and the files of the assets folder when the binary does not embed it, to the data directory when they changed, the Vite manifest last. It makes `storage/app` and `storage/logs`, because a new data directory has neither, and SQLite does not make the folder of its database file.
+3. It applies the env defaults. In a desktop app, it reads `APP_KEY` from the keychain, or makes one for the cipher in `APP_CIPHER` and stores it there.
+4. In a desktop app, it sets `APP_BASE_PATH` to the data directory, so laravel-rust reads `public/`, `resources/`, and `storage/` from there.
 5. When the process has arguments, such as `migrate`, it runs them as a console command, as `run()` does.
-6. In embed mode, it runs the server, as `main` did before.
-7. In desktop mode, it adds the launch secret as the first global middleware, and serves the app on a free port of `127.0.0.1`. It opens the window at once, with wry and tao, and loads the open path of the launch secret when the server answers on `/_laravel-pack/ready`. The open path sets the secret cookie and redirects to the start path: `/`, or the path of a deep link. When the server does not answer in 60 seconds, the process ends with an error. When the end user closes the window, the process ends.
+6. In a server, it runs the server, as `main` did before.
+7. In a desktop app, it adds the launch secret as the first global middleware, and serves the app on a free port of `127.0.0.1`. It opens the window at once, with wry and tao, and loads the open path of the launch secret when the server answers on `/_laravel-pack/ready`. The open path sets the secret cookie and redirects to the start path: `/`, or the path of a deep link. When the server does not answer in 60 seconds, the process ends with an error. When the end user closes the window, the process ends.
 
 With `port: false`, the window has no port: wry serves a custom scheme, and the bridge of [the protocol of the window](window-protocol.md) hands each request to the app's router, in the process. The library puts its own `serve` command, with ticks, in place of Laravel's, so the app's ticks run while the window is open. When the last window closes, the bridge ends the channels, gives the other requests `SERVER_SHUTDOWN_TIMEOUT`, and saves the cookies. A deep link that starts the app restarts it once with no argument, because Laravel would read the link as the name of a command. See [the limits](no-port-limits.md#the-rust-runtime-library).
 
@@ -114,9 +114,9 @@ Before it builds, the CLI checks these items. `laravel-pack doctor` checks them 
 - `src/main.rs` calls `laravel_pack::run`;
 - `rustup` installed the target of each platform and architecture;
 - each platform is the OS of this computer. Each OS needs its own linker and SDK, and the CLI does not set up a cross-build;
-- in desktop mode on Linux, each architecture is the one of this computer, because the binary links GTK and WebKitGTK.
+- for a desktop app on Linux, each architecture is the one of this computer, because the binary links GTK and WebKitGTK.
 
-In desktop mode on Linux, the app needs WebKitGTK 2.40 or later, in each mode: the runtime library turns on wry's `linux-body`, so the bridge gets the body of a request. The build needs the GTK3 and WebKitGTK 4.1 headers: `gtk3-devel` and `webkit2gtk4.1-devel` on Fedora, `libgtk-3-dev` and `libwebkit2gtk-4.1-dev` on Debian and Ubuntu. The `.deb` and `.rpm` of a Rust desktop app depend on GTK3, WebKitGTK 4.1, and libdbus. See [Targets](targets.md#linux).
+For a desktop app on Linux, the app needs WebKitGTK 2.40 or later, in each mode: the runtime library turns on wry's `linux-body`, so the bridge gets the body of a request. The build needs the GTK3 and WebKitGTK 4.1 headers: `gtk3-devel` and `webkit2gtk4.1-devel` on Fedora, `libgtk-3-dev` and `libwebkit2gtk-4.1-dev` on Debian and Ubuntu. The `.deb` and `.rpm` of a Rust desktop app depend on GTK3, WebKitGTK 4.1, and libdbus. See [Targets](targets.md#linux).
 
 ### Local paths in the binary
 
@@ -135,7 +135,7 @@ Two builds of the same source on the same computer gave the same bytes. Two comp
 
 ### Windows
 
-A Rust `.exe` has no icon and no version information, because the CLI links the Windows resources only into a Go binary. In desktop mode, the CLI links the `.exe` as a GUI program with `/SUBSYSTEM:WINDOWS`, so it starts with no console window.
+A Rust `.exe` has no icon and no version information, because the CLI links the Windows resources only into a Go binary. For a desktop app, the CLI links the `.exe` as a GUI program with `/SUBSYSTEM:WINDOWS`, so it starts with no console window.
 
 Windows lets a user make a symlink only in Developer Mode or as an administrator. Without either, the CLI stops before the build, when it makes the link to the cargo home.
 

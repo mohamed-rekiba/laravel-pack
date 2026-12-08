@@ -58,6 +58,6 @@ The loopback address:
 - takes only a `GET` of the path, with the `Host` of the address, so a site whose DNS name points at `127.0.0.1` can't use it;
 - takes one redirect, then closes, and closes when no redirect comes in 10 minutes.
 
-`pack.Loopback` returns `pack.ErrNoWindow` in an app that shows no window with no port: in embed mode, in port mode, or in a console command.
+`pack.Loopback` returns `pack.ErrNoWindow` in an app that shows no window with no port: in a server, in port mode, or in a console command.
 
 The app has no port, but this sign-in opens one for a few minutes. Any program on the computer can reach it while it is open. That is the same reach that the provider's loopback rule gives any desktop app. The `state` check stops a code that the app did not ask for.

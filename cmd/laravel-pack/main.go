@@ -21,7 +21,7 @@ const usage = `laravel-pack builds a Laravel for Go app into a binary, a desktop
 
 Usage:
   laravel-pack <command> [flags]
-  laravel-pack init [--mode embed|desktop] [--dry-run]
+  laravel-pack init [--desktop] [--dry-run]
   laravel-pack build [--platform linux|windows|macos] [--skip-assets]
 
 Commands:

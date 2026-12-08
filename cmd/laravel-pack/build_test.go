@@ -234,7 +234,7 @@ func TestBuildMakesEachBinaryTarget(t *testing.T) {
 			}
 		}
 		if envOf(cmd, "CGO_ENABLED") != "0" {
-			t.Errorf("CGO_ENABLED = %q for %s, want 0 in embed mode", envOf(cmd, "CGO_ENABLED"), envOf(cmd, "GOOS"))
+			t.Errorf("CGO_ENABLED = %q for %s, want 0 in a server", envOf(cmd, "CGO_ENABLED"), envOf(cmd, "GOOS"))
 		}
 	}
 }

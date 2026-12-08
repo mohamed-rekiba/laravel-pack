@@ -43,7 +43,7 @@ go mod edit -dropreplace=github.com/mohamed-rekiba/laravel-pack
 
 ### A Rust app
 
-You need Rust, from [rustup](https://rustup.rs). For desktop mode on Linux, you also need the GTK3 and WebKitGTK 4.1 headers: `gtk3-devel` and `webkit2gtk4.1-devel` on Fedora, `libgtk-3-dev` and `libwebkit2gtk-4.1-dev` on Debian and Ubuntu.
+You need Rust, from [rustup](https://rustup.rs). For a desktop app on Linux, you also need the GTK3 and WebKitGTK 4.1 headers: `gtk3-devel` and `webkit2gtk4.1-devel` on Fedora, `libgtk-3-dev` and `libwebkit2gtk-4.1-dev` on Debian and Ubuntu.
 
 Build the CLI from your copy, point the app at your copy of the crate, then build the app:
 
@@ -53,14 +53,14 @@ go build -o /tmp/laravel-pack ./cmd/laravel-pack
 
 # In the root of the app
 cargo add laravel-pack --path ../laravel-pack/rust --optional
-/tmp/laravel-pack init --mode desktop
+/tmp/laravel-pack init --desktop
 /tmp/laravel-pack build
-./dist/<slug>-<version>-linux-amd64
+./dist/<slug>-<version>-linux-amd64/<slug>
 ```
 
 The path is the folder of your copy, relative to the app. `init` changes `src/main.rs` and `.gitignore`, and does not replace a `laravel-pack.json` or an app icon that is there.
 
-In desktop mode, check that:
+For a desktop app, check that:
 
 - the window shows the app;
 - the app icon shows in the taskbar;

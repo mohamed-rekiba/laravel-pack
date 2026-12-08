@@ -47,7 +47,7 @@ func TestPrepareInEmbedModeWritesPublicToTheWorkingDirectory(t *testing.T) {
 		t.Errorf("public/build/manifest.json was not written: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(dir, ".env")); !os.IsNotExist(err) {
-		t.Errorf("embed mode wrote .env (err = %v)", err)
+		t.Errorf("a server wrote .env (err = %v)", err)
 	}
 	assertStorage(t, dir)
 }

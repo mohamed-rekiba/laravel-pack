@@ -1,4 +1,4 @@
-//! Desktop mode: the app's server on a free port of 127.0.0.1, and a native
+//! A desktop app: the app's server on a free port of 127.0.0.1, and a native
 //! window on it.
 
 use std::io::{Read, Write};

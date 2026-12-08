@@ -1,6 +1,6 @@
 # laravel-pack
 
-laravel-pack builds a Laravel for Go app into one binary with its frontend inside, or into a desktop app with a native window, and packs it for Linux, Windows, and macOS from one config file.
+laravel-pack builds a Laravel for Go app into a server binary with its frontend, or into a desktop app with a native window, and packs it for Linux, Windows, and macOS from one config file.
 
 Site: [mohamed-rekiba.github.io/laravel-pack](https://mohamed-rekiba.github.io/laravel-pack/), in English and Arabic.
 
@@ -15,8 +15,8 @@ A Laravel for Go app reads `public/` from disk and needs a server to run. To shi
 
 What you get:
 
-- **One binary.** In embed mode, the app carries `public/` inside it. Copy one file to a server and run it.
-- **A desktop app.** In desktop mode, the app also opens a native window. The end user needs no browser and no terminal.
+- **A server.** The app ships as its binary with the assets folder next to it, or as one binary with `assets.embed` set to `true`. Copy it to a server and run it.
+- **A desktop app.** Add a `window` block to the config, and the app also opens a native window. The end user needs no browser and no terminal.
 - **Every platform from one config.** The CLI makes each target: a binary, an `.exe`, an app bundle, a `.zip` or `.tar.gz`, a `.deb`, and an `.rpm`.
 - **No app code to write.** The app's `main.go` holds one line. The runtime library holds the rest.
 
@@ -31,18 +31,18 @@ What you get:
 2. Set up the app:
 
    ```sh
-   go tool laravel-pack init --mode desktop
+   go tool laravel-pack init --desktop
    ```
 
    `init` makes every change the app needs, and prints each one:
 
    - It writes `laravel-pack.json`, with `$schema` pinned to the CLI's own version.
-   - It writes a placeholder app icon, when the icon is not there.
+   - For a desktop app, it writes a placeholder app icon, when the icon is not there.
    - It changes `main.go` to call `pack.Run` in place of `laravel.Run`.
    - It writes the generated file, `laravelpack_gen.go`. Commit it with the app.
    - It adds the output folder to `.gitignore`, and runs `go mod tidy`.
 
-   It does not replace a file that is there, so you can run it again. `--dry-run` prints the changes and makes none. Leave out `--mode` for embed mode.
+   It does not replace a file that is there, so you can run it again. `--dry-run` prints the changes and makes none. Leave out `--desktop` for a server. When `laravel-pack.json` has the shape of an older release, `init` moves it to the new shape.
 
 3. In `laravel-pack.json`, set the name, the identifier, and the app icon, and add the platforms:
 
@@ -54,7 +54,7 @@ What you get:
      "version": "1.0.0",
      "identifier": "com.example.notes",
      "icon": "resources/images/app-icon.png",
-     "mode": "desktop",
+     "window": {},
      "linux": { "targets": ["binary", "deb"] },
      "windows": { "targets": ["exe"] },
      "macos": { "targets": ["app"] }
@@ -95,18 +95,18 @@ The script checks the binary against the release's `SHA256SUMS`, and installs no
 Use laravel-pack when:
 
 - you ship a Laravel for Go app to people who install software, not to a server you run;
-- you want one file to deploy, without a `public/` folder next to it;
+- you want to deploy one binary, with its assets folder next to it or inside it;
 - you want the same app on Linux, Windows, and macOS.
 
 Do not use it when:
 
 - the app runs only in your own containers. The `Dockerfile` of a Laravel for Go app already does that;
-- the app needs a mobile build. The config holds a place for Android and iOS, but laravel-pack builds nothing for them yet;
+- the app needs a mobile build. laravel-pack builds nothing for Android or iOS yet;
 - you need a Windows installer or a macOS disk image. laravel-pack builds no `.msi` or `.dmg`.
 
 What it costs:
 
-- Desktop mode on Linux needs CGO, a C compiler, and the WebKitGTK headers on your computer. The end user needs the WebKitGTK library.
+- A desktop app for Linux needs CGO, a C compiler, and the WebKitGTK headers on your computer. The end user needs the WebKitGTK library.
 - Each desktop binary is about 40 MB.
 
 ## Documents
@@ -127,8 +127,12 @@ What it costs:
   [a launch secret for the window](docs/adr/0008-a-launch-secret-for-the-window.md),
   [GTK4 on Linux](docs/adr/0009-gtk4-on-linux.md),
   [no direct connection for the window](docs/adr/0010-no-direct-connection-for-the-window.md),
-  [a Rust runtime library](docs/adr/0011-a-rust-runtime-library.md), and
-  [the Rust runtime library behind a feature](docs/adr/0012-the-rust-runtime-library-behind-a-feature.md).
+  [a Rust runtime library](docs/adr/0011-a-rust-runtime-library.md),
+  [the Rust runtime library behind a feature](docs/adr/0012-the-rust-runtime-library-behind-a-feature.md),
+  [a window with no port](docs/adr/0013-a-window-with-no-port.md),
+  [the launch secret answers the ready check](docs/adr/0014-the-launch-secret-answers-the-ready-check.md), and
+  [a simpler config, and the assets folder beside the binary](docs/adr/0015-a-simpler-config-and-the-assets-folder-beside-the-binary.md).
+- [Upgrading](docs/upgrading.md): the changes an app needs for a release that breaks it.
 - [Word list](CONTEXT.md): the terms these documents use.
 - [Schema](laravel-pack.schema.json): the JSON Schema of `laravel-pack.json`, for your editor.
 - [Contributing](CONTRIBUTING.md): how to set up, check a change, try it in an app, change the site, and write a commit message.

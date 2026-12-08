@@ -1,4 +1,4 @@
-//! Desktop mode: the app in a native window. The window reaches the app on a
+//! A desktop app: the app in a native window. The window reaches the app on a
 //! port of 127.0.0.1, or with no port through the bridge. The config picks one
 //! for each OS, and [`run`] picks it once.
 

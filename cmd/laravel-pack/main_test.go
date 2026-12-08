@@ -180,7 +180,7 @@ func TestInitMakesTheAppReadyToBuild(t *testing.T) {
 		t.Errorf("main.go = %s, want pack.Run and no import of the framework", main)
 	}
 	if gen := read("laravelpack_gen.go"); !strings.Contains(gen, "desktop.Enable()") {
-		t.Errorf("laravelpack_gen.go = %s, want desktop mode", gen)
+		t.Errorf("laravelpack_gen.go = %s, want a desktop app", gen)
 	}
 	if ignore := read(".gitignore"); ignore != "/node_modules\n/dist\n" {
 		t.Errorf(".gitignore = %q, want /dist added on its own line", ignore)

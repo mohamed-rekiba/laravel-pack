@@ -6,7 +6,7 @@ You do not call it by hand. The `laravel-pack` CLI adds the crate as an optional
 
 ```sh
 curl -fsSL https://mohamed-rekiba.github.io/laravel-pack/install.sh | sh
-laravel-pack init --mode desktop
+laravel-pack init --desktop
 laravel-pack build
 ```
 
@@ -14,11 +14,11 @@ laravel-pack build
 
 | Feature | What it adds |
 |---|---|
-| `desktop` | The native window, with wry and tao. `laravel-pack build` turns it on in desktop mode. On Linux, it needs the GTK3 and WebKitGTK 4.1 headers. |
+| `desktop` | The native window, with wry and tao. `laravel-pack build` turns it on for a desktop app. On Linux, it needs the GTK3 and WebKitGTK 4.1 headers. |
 
 ## What `run` does
 
-It writes the embedded files to the data directory, applies the env defaults, and in desktop mode keeps `APP_KEY` in the keychain of the operating system. Then it runs the app: a console command when the process has arguments, else the server, or in desktop mode the server and the window. See [Rust apps](https://github.com/mohamed-rekiba/laravel-pack/blob/main/docs/rust.md).
+It writes the embedded files to the data directory, applies the env defaults, and in a desktop app keeps `APP_KEY` in the keychain of the operating system. Then it runs the app: a console command when the process has arguments, else the server, or in a desktop app the server and the window. See [Rust apps](https://github.com/mohamed-rekiba/laravel-pack/blob/main/docs/rust.md).
 
 ## License
 

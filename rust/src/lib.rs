@@ -103,9 +103,9 @@ pub struct Assets {
 /// Runs the app, in place of `app::configure().run()`.
 ///
 /// It writes the embedded files to the data directory, applies the env
-/// defaults, and in desktop mode keeps `APP_KEY` in the keychain. Then it runs
+/// defaults, and in a desktop app keeps `APP_KEY` in the keychain. Then it runs
 /// the app as `run()` does: a console command when the process has arguments,
-/// and else the server, or in desktop mode the server and the window.
+/// and else the server, or in a desktop app the server and the window.
 ///
 /// It sets environment variables, so call it first in `main`, before any
 /// thread starts.
@@ -204,7 +204,7 @@ pub(crate) fn deep_link_path(scheme: &str, link: &str) -> Option<String> {
 
 /// Finds the data directory, writes the embedded files and the assets to it,
 /// and sets the
-/// env defaults and, in desktop mode, `APP_KEY`.
+/// env defaults and, in a desktop app, `APP_KEY`.
 fn prepare(assets: &Assets, desktop: bool) -> std::io::Result<PathBuf> {
     // The folder of assets that the binary does not embed, found before a
     // desktop app enters its data directory.
@@ -237,7 +237,7 @@ fn prepare(assets: &Assets, desktop: bool) -> std::io::Result<PathBuf> {
     Ok(dir)
 }
 
-/// The data directory: `APP_BASE_PATH` when it is set. Else, in desktop mode,
+/// The data directory: `APP_BASE_PATH` when it is set. Else, in a desktop app,
 /// the folder for the slug in the user's config folder, and for a server the
 /// working directory. A desktop app may start from any folder, such as `/`
 /// when a file manager opens it.

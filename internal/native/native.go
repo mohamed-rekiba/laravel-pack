@@ -1,4 +1,4 @@
-// Package native holds the parts of desktop mode that do not need Wails, so
+// Package native holds the parts of a desktop app that do not need Wails, so
 // they build and test without CGO.
 package native
 

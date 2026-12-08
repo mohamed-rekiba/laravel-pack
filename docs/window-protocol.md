@@ -232,7 +232,7 @@ When the window closes, or the process gets `SIGINT` or `SIGTERM`:
 | Linux | Tested: the conformance suite passes. | Built, not verified. `rust/examples/window.rs` passes in a real window. |
 | macOS | Built, not verified. | Built, not verified. |
 | Windows | Built, not verified. | Built, not verified. |
-| Android | A placeholder: `port: false` stops the build. | A placeholder. |
-| iOS | A placeholder: `port: false` stops the build. | A placeholder. |
+| Android | Not built yet. | Not built yet. |
+| iOS | Not built yet. | Not built yet. |
 
 `port` stays `true` by default on a platform that is not verified. `check` warns when the config sets `port: false` for one.

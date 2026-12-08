@@ -11,6 +11,34 @@ Use the URL of the version that the `go.mod` of your app requires. Then your edi
 
 `go tool laravel-pack init` writes the URL of the CLI's own version. `check` and `build` warn when `$schema` is not set, or pins another release. A CLI built from source uses the URL of the latest release.
 
+## A small example
+
+The smallest config of a server has the five fields of the app:
+
+```json
+{
+  "$schema": "https://github.com/mohamed-rekiba/laravel-pack/releases/latest/download/laravel-pack.schema.json",
+  "name": "Notes",
+  "slug": "notes",
+  "version": "1.2.0",
+  "identifier": "com.example.notes"
+}
+```
+
+A `window` block makes it a desktop app, which also needs an app icon:
+
+```json
+{
+  "$schema": "https://github.com/mohamed-rekiba/laravel-pack/releases/latest/download/laravel-pack.schema.json",
+  "name": "Notes",
+  "slug": "notes",
+  "version": "1.2.0",
+  "identifier": "com.example.notes",
+  "icon": "resources/images/app-icon.png",
+  "window": {}
+}
+```
+
 ## A full example
 
 ```json
@@ -81,21 +109,37 @@ Use the URL of the version that the `go.mod` of your app requires. Then your edi
 | `publisher` | For `deb` and `rpm` | | Who ships the app, in the form `Name <email>`. |
 | `homepage` | No | `""` | A URL, for the OS packages. |
 | `license` | No | `""` | A license name, for the OS packages. |
-| `icon` | Yes | | The app icon: a square PNG, at least 512 by 512 pixels. Use 1024 by 1024 for a sharp icon on macOS. |
+| `icon` | For a desktop app | | The app icon: a square PNG, at least 512 by 512 pixels. Use 1024 by 1024 for a sharp icon on macOS. |
 
 ## The build
 
 | Field | Default | Meaning |
 |---|---|---|
-| `mode` | `"embed"` | `"embed"`: one server binary with `public/` inside. `"desktop"`: the same, plus a window. |
 | `assets.command` | `["npm", "run", "build"]` | The command that builds the frontend, before `go build`. Set `[]` to skip it. |
-| `assets.dir` | `"public"` | The folder to embed. It must hold `build/manifest.json`. |
+| `assets.dir` | `"public"` | The assets folder: in the app at build time, and next to the binary at run time. It must hold `build/manifest.json`. |
+| `assets.embed` | `false` | `true` puts the assets folder inside the binary. `false` ships it next to the binary. See [The assets folder](#the-assets-folder). |
 | `output` | `"dist"` | The output folder. |
-| `env` | `{}` | Env defaults: settings that are not secret. See [Env defaults](#env-defaults). |
+| `env` | `{}` | Env defaults: settings that are not secret, as an object or as the path of a file. See [Env defaults](#env-defaults). |
+
+The app is a desktop app when the config has a `window` block, and a server when it has none.
+
+### The assets folder
+
+The assets folder holds the built frontend and the other files of `public/`. By default the build ships it next to the binary, so each binary target is a folder:
+
+```text
+dist/notes-1.2.0-linux-amd64/
+  notes
+  public/
+```
+
+At run time, the app reads the folder that `LARAVEL_PACK_ASSETS` names, a path from the folder the app starts in. Without it, the app reads `assets.dir` next to the binary, after it follows symlinks to the binary. In a macOS app bundle, that place is `Contents/Resources/<assets.dir>`.
+
+The app copies the folder to `public/` in its data directory, and writes only the files that changed. When the folder is that `public/`, the app uses it as it is. The app stops with an error when the folder has no `build/manifest.json`. Set `assets.embed` to `true` for one file that holds the folder. See [Targets](targets.md) for the layout of each target, and [decision 0015](adr/0015-a-simpler-config-and-the-assets-folder-beside-the-binary.md).
 
 ## The window
 
-These fields apply in desktop mode only.
+The `window` block makes the app a desktop app. `{}` takes each default.
 
 | Field | Default | Meaning |
 |---|---|---|
@@ -128,11 +172,8 @@ This config uses the no-port mode on Linux and macOS, and the port mode on Windo
 | Linux | Verified | Not verified |
 | macOS | Not verified | Not verified |
 | Windows | Not verified | Not verified |
-| Android, iOS | Not supported | Not supported |
 
-`check` and `build` warn when `port` is `false` on a platform that is not verified. `build` stops when it is `false` on a platform that is not supported. See [the limits of the no-port mode](no-port-limits.md) before you turn it on.
-
-`android` and `ios` hold a place for the mobile platforms. laravel-pack builds nothing for them yet, and `check` says so.
+`check` and `build` warn when `port` is `false` on a platform that is not verified. See [the limits of the no-port mode](no-port-limits.md) before you turn it on.
 
 ## The platforms
 
@@ -148,18 +189,32 @@ The CLI builds each platform that the config names. Leave a platform out to skip
 | `windows.targets` | `["exe"]` | Any of `exe`, `zip`. |
 | `windows.arch` | `["amd64"]` | Any of `amd64`, `arm64`. |
 | `windows.sign` | None | The sign command for each `.exe`. See [Sign commands](#sign-commands). |
-| `macos.targets` | `["app"]` in desktop mode, `["binary"]` in embed mode | Any of `binary`, `app`, `zip`. `app` needs desktop mode. |
+| `macos.targets` | `["app"]` for a desktop app, `["binary"]` for a server | Any of `binary`, `app`, `zip`. `app` needs a `window` block. |
 | `macos.arch` | `["arm64"]` | Any of `arm64`, `amd64`. |
 | `macos.minimumSystemVersion` | `"11.0"` | The oldest macOS that runs the app. |
 | `macos.sign` | None | The sign command for each app bundle. See [Sign commands](#sign-commands). |
 
-In desktop mode, the `.deb` depends on `libwebkitgtk-6.0-4`, and the `.rpm` on `webkitgtk6.0`. `linux.depends` adds packages to these.
+For a desktop app, the `.deb` depends on `libwebkitgtk-6.0-4`, and the `.rpm` on `webkitgtk6.0`. `linux.depends` adds packages to these.
 
 ## Env defaults
 
-`env` sets settings that are not secret, such as `APP_ENV` or `LOG_LEVEL`. The generated file embeds them, so anyone who has the binary can read them. The process environment and `.env` in the data directory win over them. See [decision 0006](adr/0006-settings-and-secrets.md).
+`env` sets settings that are not secret, such as `APP_ENV` or `LOG_LEVEL`. It is an object, or the path of a file in the `.env` format, from the root of the app:
 
-A name is uppercase letters, digits, and `_`, starting with a letter or `_`. The CLI and the runtime library refuse:
+```json
+{ "env": "env/desktop.env" }
+```
+
+```sh
+# env/desktop.env
+APP_ENV=production
+LOG_LEVEL="info"
+```
+
+In the file, a line that starts with `#` is a comment. The binary holds the comments too, so the CLI also checks a comment that has the form `NAME=value`. A value in quotes is taken as it is, and a value with no quotes ends at ` #`. The CLI refuses `.env` itself, because it holds the app key and the secrets.
+
+The generated file embeds the env defaults, so anyone who has the binary can read them. The process environment and `.env` in the data directory win over them. See [decision 0006](adr/0006-settings-and-secrets.md).
+
+A name is uppercase letters, digits, and `_`, starting with a letter or `_`. The CLI and the runtime library refuse, and for a file name the line:
 
 - `APP_KEY`;
 - a name that ends in `_KEY`, `_SECRET`, `_PASSWORD`, `_PASS`, or `_TOKEN`;
@@ -185,19 +240,20 @@ The CLI signs the `.deb` and `.rpm` with GPG when `LARAVEL_PACK_GPG_KEY` is set.
 
 The CLI stops with an error, and names the field, when:
 
-- a required field is missing;
+- a required field is missing, such as `icon` in a desktop app;
+- the config has `mode`, `android`, or `ios`, which older releases read. `init` moves the config to the new shape;
+- `env` names `.env`, or a line of the env file is not `NAME=value`;
 - `slug` or `identifier` has a character it does not allow;
 - an env default breaks a rule of [Env defaults](#env-defaults);
 - a sign command is empty, or does not hold `{file}`;
 - the app icon is not a square PNG of at least 512 by 512 pixels;
 - `deb` or `rpm` is a target and `publisher` is missing;
-- `macos.targets` names `app` in embed mode;
+- `macos.targets` names `app` and the config has no `window` block;
 - `window.externalLinks` is not `"browser"` or `"window"`;
-- `deepLink.scheme` is not a valid scheme, is one that a browser or the OS owns, such as `https`, or is set in embed mode;
-- `port` is `false` on a platform where the runtime library has no window with no port, such as Android;
+- `deepLink.scheme` is not a valid scheme, is one that a browser or the OS owns, such as `https`, or is set with no `window` block;
 - a target or an architecture is not one that its platform lists, or is there twice;
-- desktop mode builds for Linux on a computer that is not Linux, because that build needs CGO and the WebKitGTK headers;
-- desktop mode builds for Linux on another architecture and `CC` does not name a C compiler for it;
+- a desktop app builds for Linux on a computer that is not Linux, because that build needs CGO and the WebKitGTK headers;
+- a desktop app builds for Linux on another architecture and `CC` does not name a C compiler for it;
 - `main.go` does not call `pack.Run`;
 - `public/hot` is there, because the Vite dev server runs.
 

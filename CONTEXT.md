@@ -32,25 +32,27 @@ The Go package `pack` that the app imports. It runs inside the built app.
 _Avoid_: SDK, plugin
 
 **Generated file**
-The Go file `laravelpack_gen.go` that the CLI writes into the app before each build. It embeds the assets, the app icon, and the config.
+The Go file `laravelpack_gen.go` that the CLI writes into the app before each build. It embeds the config, the app icon, the env file, and, when `assets.embed` is `true`, the assets folder.
 _Avoid_: stub, glue code
 
-**Mode**
-What the CLI builds: embed mode or desktop mode.
-_Avoid_: flavor
+**Server**
+An app whose config has no `window` block. It serves the app over HTTP, as the framework does.
+_Avoid_: embed mode, server mode
 
-**Embed mode**
-The app as one server binary, with `public/` inside it.
+**Desktop app**
+An app whose config has a `window` block. It also shows the app in a window on the end user's computer.
+_Avoid_: desktop mode
 
-**Desktop mode**
-Embed mode, plus a window that shows the app on the end user's computer.
+**Assets folder**
+The folder of the built frontend and the other files of `public/`, which `assets.dir` names. By default it ships next to the binary.
+_Avoid_: static folder
 
 **Embedded assets**
-The files of `public/`, held inside the binary: the built frontend and the favicon.
+The assets folder, held inside the binary when `assets.embed` is `true`.
 _Avoid_: bundled assets
 
 **Window**
-The native window that shows the app in desktop mode.
+The native window that shows a desktop app.
 _Avoid_: frame
 
 **Webview**
@@ -96,7 +98,7 @@ The `.desktop` file that lists the app in the Linux app menu and gives the windo
 _Avoid_: launcher file
 
 **Env defaults**
-The settings that are not secret, in the `env` object of the config. The generated file embeds them.
+The settings that are not secret, in the `env` field of the config: an object, or the path of a file in the `.env` format. The generated file embeds them.
 _Avoid_: embedded env, baked env
 
 **Keychain**
@@ -104,7 +106,7 @@ The store of secrets of the operating system: Keychain on macOS, Credential Mana
 _Avoid_: keyring, vault
 
 **Launch secret**
-The random value that the runtime library makes on each start in desktop mode. Only the window knows it.
+The random value that the runtime library makes on each start of a desktop app. Only the window knows it.
 _Avoid_: session token, window token
 
 **Sign command**
@@ -112,11 +114,11 @@ The command in the config that the CLI runs to sign each `.exe` or app bundle.
 _Avoid_: signing hook
 
 **Port mode**
-Desktop mode with the app's server on a port of `127.0.0.1`, which the window loads.
+A desktop app with the app's server on a port of `127.0.0.1`, which the window loads.
 _Avoid_: server mode, TCP mode
 
 **No-port mode**
-Desktop mode with no port: the window hands each request to the app's handler in the same process.
+A desktop app with no port: the window hands each request to the app's handler in the same process.
 _Avoid_: scheme mode, portless mode, direct mode
 
 **Bridge**
