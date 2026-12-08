@@ -60,11 +60,7 @@ fn append_key(dir: &Path, key: &str) -> std::io::Result<()> {
     let existing = std::fs::read(&path).unwrap_or_default();
     let mut options = std::fs::OpenOptions::new();
     options.append(true).create(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        options.mode(0o600);
-    }
+    crate::platform::private_file(&mut options);
     let mut file = options.open(&path)?;
     let newline = if existing.is_empty() || existing.ends_with(b"\n") {
         ""

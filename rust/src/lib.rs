@@ -18,6 +18,7 @@ mod files;
 mod key;
 #[cfg(feature = "desktop")]
 mod launch;
+mod platform;
 #[cfg(feature = "desktop")]
 mod window;
 
@@ -142,34 +143,9 @@ fn data_dir(slug: &str, desktop: bool) -> std::io::Result<PathBuf> {
         return std::path::absolute(dir);
     }
     if desktop {
-        return Ok(config_dir()?.join(slug));
+        return Ok(platform::config_dir()?.join(slug));
     }
     std::env::current_dir()
-}
-
-/// The user's config folder, as Go's `os.UserConfigDir` finds it, so a Rust
-/// app and a Go app use the same data directory.
-fn config_dir() -> std::io::Result<PathBuf> {
-    let missing = |name: &str| {
-        std::io::Error::other(format!(
-            "{name} is not set, so the app has no data directory"
-        ))
-    };
-    if cfg!(windows) {
-        return std::env::var_os("APPDATA")
-            .map(PathBuf::from)
-            .ok_or_else(|| missing("APPDATA"));
-    }
-    let home = std::env::var_os("HOME")
-        .map(PathBuf::from)
-        .ok_or_else(|| missing("HOME"));
-    if cfg!(target_os = "macos") {
-        return Ok(home?.join("Library").join("Application Support"));
-    }
-    match std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from) {
-        Some(dir) if dir.is_absolute() => Ok(dir),
-        _ => Ok(home?.join(".config")),
-    }
 }
 
 /// Makes `dir` the app's root. Laravel reads `APP_BASE_PATH` from the process

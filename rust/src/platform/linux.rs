@@ -1,0 +1,126 @@
+//! Linux, and other Unix systems with a freedesktop.org desktop.
+
+use std::path::PathBuf;
+
+/// The user's config folder, as Go's `os.UserConfigDir` finds it.
+pub(crate) fn config_dir() -> std::io::Result<PathBuf> {
+    match std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from) {
+        Some(dir) if dir.is_absolute() => Ok(dir),
+        _ => std::env::var_os("HOME")
+            .map(|home| PathBuf::from(home).join(".config"))
+            .ok_or_else(|| {
+                std::io::Error::other("HOME is not set, so the app has no data directory")
+            }),
+    }
+}
+
+#[cfg(feature = "desktop")]
+pub(crate) use desktop::*;
+
+#[cfg(feature = "desktop")]
+mod desktop {
+    use std::path::Path;
+
+    use tao::event_loop::EventLoopBuilder;
+    use tao::platform::unix::{EventLoopBuilderExtUnix, WindowExtUnix};
+    use wry::{WebView, WebViewBuilder, WebViewBuilderExtUnix};
+
+    use crate::Assets;
+
+    /// Writes the desktop entry, so the Wayland compositor finds the icon of
+    /// the window.
+    pub(crate) fn prepare(assets: &Assets, _: &Path) {
+        if let Err(error) = install_entry(assets) {
+            eprintln!("laravel-pack: the app icon is not installed: {error}");
+        }
+    }
+
+    /// The Wayland app ID must match the file name of the desktop entry, or
+    /// the compositor shows no icon. GTK3 takes it from the program name, the
+    /// binary's file name by default, so the program name must be the
+    /// identifier. GTK reads it on init, so this sets it first.
+    pub(crate) fn event_loop<T: 'static>(identifier: &str) -> EventLoopBuilder<T> {
+        set_program_name(identifier);
+        let mut builder = EventLoopBuilder::<T>::with_user_event();
+        builder.with_app_id(identifier);
+        builder
+    }
+
+    pub(crate) fn build_webview(
+        builder: WebViewBuilder,
+        window: &tao::window::Window,
+    ) -> Result<WebView, Box<dyn std::error::Error>> {
+        let vbox = window.default_vbox().ok_or("the window has no GTK box")?;
+        Ok(builder.build_gtk(vbox)?)
+    }
+
+    /// Sets GLib's program name. GTK links GLib, so the crate calls it without a
+    /// dependency of its own.
+    fn set_program_name(name: &str) {
+        unsafe extern "C" {
+            fn g_set_prgname(prgname: *const std::ffi::c_char);
+        }
+        let Ok(name) = std::ffi::CString::new(name) else {
+            return;
+        };
+        // SAFETY: name is a valid C string for the call, and GLib copies it.
+        unsafe { g_set_prgname(name.as_ptr()) };
+    }
+
+    /// Writes the desktop entry and the icon to the user's data folder, so the
+    /// Wayland compositor finds the icon of the window. An OS package installs the
+    /// entry for every user, so then it does nothing.
+    fn install_entry(assets: &Assets) -> std::io::Result<()> {
+        let data_dirs = std::env::var("XDG_DATA_DIRS")
+            .unwrap_or_else(|_| "/usr/local/share:/usr/share".to_owned());
+        let file = format!("{}.desktop", assets.identifier);
+        if data_dirs
+            .split(':')
+            .any(|dir| Path::new(dir).join("applications").join(&file).exists())
+        {
+            return Ok(());
+        }
+        let data_home = match std::env::var_os("XDG_DATA_HOME").map(std::path::PathBuf::from) {
+            Some(dir) if dir.is_absolute() => dir,
+            _ => std::env::var_os("HOME")
+                .map(|home| Path::new(&home).join(".local").join("share"))
+                .ok_or_else(|| std::io::Error::other("HOME is not set"))?,
+        };
+        let icon = data_home
+            .join("icons/hicolor/512x512/apps")
+            .join(format!("{}.png", assets.identifier));
+        std::fs::create_dir_all(icon.parent().unwrap_or(Path::new(".")))?;
+        std::fs::write(&icon, assets.icon)?;
+        let exec = std::env::current_exe()?;
+        let entry = render_entry(assets, &exec.to_string_lossy(), &icon.to_string_lossy());
+        let applications = data_home.join("applications");
+        std::fs::create_dir_all(&applications)?;
+        std::fs::write(applications.join(file), entry)
+    }
+
+    /// The desktop entry, in the same form as the Go runtime library writes.
+    fn render_entry(assets: &Assets, exec: &str, icon: &str) -> String {
+        let quoted = exec
+            .replace('\\', "\\\\")
+            .replace('"', "\\\"")
+            .replace('`', "\\`")
+            .replace('$', "\\$")
+            .replace('%', "%%");
+        let mut lines = vec![
+            "[Desktop Entry]".to_owned(),
+            "Type=Application".to_owned(),
+            format!("Name={}", assets.name),
+            format!("Exec=\"{quoted}\""),
+            format!("Icon={icon}"),
+            format!("StartupWMClass={}", assets.identifier),
+            "Terminal=false".to_owned(),
+        ];
+        if !assets.description.is_empty() {
+            lines.push(format!("Comment={}", assets.description));
+        }
+        if !assets.categories.is_empty() {
+            lines.push(format!("Categories={};", assets.categories.join(";")));
+        }
+        lines.join("\n") + "\n"
+    }
+}

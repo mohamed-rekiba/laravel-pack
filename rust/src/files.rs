@@ -49,12 +49,7 @@ pub(crate) fn create_storage(root: &Path) -> std::io::Result<()> {
 /// `.env` and the app's data.
 pub(crate) fn create_private_dir(dir: &Path) -> std::io::Result<()> {
     std::fs::create_dir_all(dir)?;
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700))?;
-    }
-    Ok(())
+    crate::platform::make_private(dir)
 }
 
 #[cfg(test)]

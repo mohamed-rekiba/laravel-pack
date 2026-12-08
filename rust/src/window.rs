@@ -10,11 +10,11 @@ use std::time::{Duration, Instant};
 use laravel::foundation::ApplicationBuilder;
 use tao::dpi::LogicalSize;
 use tao::event::{Event, StartCause, WindowEvent};
-use tao::event_loop::{ControlFlow, EventLoopBuilder, EventLoopProxy, EventLoopWindowTarget};
+use tao::event_loop::{ControlFlow, EventLoopProxy, EventLoopWindowTarget};
 use tao::window::WindowBuilder;
 use wry::WebViewBuilder;
 
-use crate::{Assets, launch};
+use crate::{Assets, launch, platform};
 
 /// How long the window waits for the server to answer on `/up`.
 const START_TIMEOUT: Duration = Duration::from_secs(60);
@@ -47,29 +47,10 @@ where
     crate::env::set("SERVER_PORT", port.to_string());
     // Laravel answers only the host in APP_URL in production.
     crate::env::set("APP_URL", &url);
-    // A Windows GUI program has no console, so stderr logs go nowhere.
-    if cfg!(windows) {
-        let dotenv = crate::env::read(dir).unwrap_or_default();
-        crate::env::set_default(&dotenv, "LOG_CHANNEL", "daily");
-    }
-    #[cfg(target_os = "linux")]
-    if let Err(error) = install_entry(&assets) {
-        eprintln!("laravel-pack: the app icon is not installed: {error}");
-    }
+    platform::prepare(&assets, dir);
 
     let secret = launch::new_secret();
-    let mut builder = EventLoopBuilder::<UserEvent>::with_user_event();
-    #[cfg(target_os = "linux")]
-    {
-        // The Wayland app ID must match the file name of the desktop entry,
-        // or the compositor shows no icon. GTK3 takes it from the program
-        // name, the binary's file name by default, so the program name must
-        // be the identifier. GTK reads it on init, so set it first.
-        set_program_name(assets.identifier);
-        use tao::platform::unix::EventLoopBuilderExtUnix;
-        builder.with_app_id(assets.identifier);
-    }
-    let event_loop = builder.build();
+    let event_loop = platform::event_loop::<UserEvent>(assets.identifier).build();
 
     // The window opens on the first Init event. On Linux, GTK sends Init only
     // to the first copy of the app. A second copy forwards its start to the
@@ -155,20 +136,6 @@ where
     });
 }
 
-/// Sets GLib's program name. GTK links GLib, so the crate calls it without a
-/// dependency of its own.
-#[cfg(target_os = "linux")]
-fn set_program_name(name: &str) {
-    unsafe extern "C" {
-        fn g_set_prgname(prgname: *const std::ffi::c_char);
-    }
-    let Ok(name) = std::ffi::CString::new(name) else {
-        return;
-    };
-    // SAFETY: name is a valid C string for the call, and GLib copies it.
-    unsafe { g_set_prgname(name.as_ptr()) };
-}
-
 /// Opens the window and its empty webview. The webview lives as long as the
 /// window, so the caller keeps both.
 fn open_window(
@@ -184,17 +151,7 @@ fn open_window(
         builder = builder.with_min_inner_size(LogicalSize::new(w.min_width, w.min_height));
     }
     let window = builder.build(target)?;
-    let webview = WebViewBuilder::new();
-
-    #[cfg(not(target_os = "linux"))]
-    let webview = webview.build(&window)?;
-    #[cfg(target_os = "linux")]
-    let webview = {
-        use tao::platform::unix::WindowExtUnix;
-        use wry::WebViewBuilderExtUnix;
-        let vbox = window.default_vbox().ok_or("the window has no GTK box")?;
-        webview.build_gtk(vbox)?
-    };
+    let webview = platform::build_webview(WebViewBuilder::new(), &window)?;
     Ok((window, webview))
 }
 
@@ -220,63 +177,4 @@ fn wait_until_up(address: &str, secret: &str) -> bool {
         std::thread::sleep(Duration::from_millis(100));
     }
     false
-}
-
-/// Writes the desktop entry and the icon to the user's data folder, so the
-/// Wayland compositor finds the icon of the window. An OS package installs the
-/// entry for every user, so then it does nothing.
-#[cfg(target_os = "linux")]
-fn install_entry(assets: &Assets) -> std::io::Result<()> {
-    let data_dirs =
-        std::env::var("XDG_DATA_DIRS").unwrap_or_else(|_| "/usr/local/share:/usr/share".to_owned());
-    let file = format!("{}.desktop", assets.identifier);
-    if data_dirs
-        .split(':')
-        .any(|dir| Path::new(dir).join("applications").join(&file).exists())
-    {
-        return Ok(());
-    }
-    let data_home = match std::env::var_os("XDG_DATA_HOME").map(std::path::PathBuf::from) {
-        Some(dir) if dir.is_absolute() => dir,
-        _ => std::env::var_os("HOME")
-            .map(|home| Path::new(&home).join(".local").join("share"))
-            .ok_or_else(|| std::io::Error::other("HOME is not set"))?,
-    };
-    let icon = data_home
-        .join("icons/hicolor/512x512/apps")
-        .join(format!("{}.png", assets.identifier));
-    std::fs::create_dir_all(icon.parent().unwrap_or(Path::new(".")))?;
-    std::fs::write(&icon, assets.icon)?;
-    let exec = std::env::current_exe()?;
-    let entry = render_entry(assets, &exec.to_string_lossy(), &icon.to_string_lossy());
-    let applications = data_home.join("applications");
-    std::fs::create_dir_all(&applications)?;
-    std::fs::write(applications.join(file), entry)
-}
-
-/// The desktop entry, in the same form as the Go runtime library writes.
-#[cfg(target_os = "linux")]
-fn render_entry(assets: &Assets, exec: &str, icon: &str) -> String {
-    let quoted = exec
-        .replace('\\', "\\\\")
-        .replace('"', "\\\"")
-        .replace('`', "\\`")
-        .replace('$', "\\$")
-        .replace('%', "%%");
-    let mut lines = vec![
-        "[Desktop Entry]".to_owned(),
-        "Type=Application".to_owned(),
-        format!("Name={}", assets.name),
-        format!("Exec=\"{quoted}\""),
-        format!("Icon={icon}"),
-        format!("StartupWMClass={}", assets.identifier),
-        "Terminal=false".to_owned(),
-    ];
-    if !assets.description.is_empty() {
-        lines.push(format!("Comment={}", assets.description));
-    }
-    if !assets.categories.is_empty() {
-        lines.push(format!("Categories={};", assets.categories.join(";")));
-    }
-    lines.join("\n") + "\n"
 }
