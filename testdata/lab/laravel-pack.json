@@ -1,0 +1,19 @@
+{
+  "$schema": "../../laravel-pack.schema.json",
+  "name": "No-port lab",
+  "slug": "laravel-pack-lab",
+  "version": "0.1.0",
+  "identifier": "dev.laravelpack.lab",
+  "icon": "resources/images/app-icon.png",
+  "assets": {
+    "command": []
+  },
+  "window": {
+    "port": false,
+    "localSocket": true
+  },
+  "deepLink": {
+    "scheme": "laravel-pack-lab"
+  },
+  "linux": {}
+}

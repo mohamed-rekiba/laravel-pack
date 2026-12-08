@@ -1,0 +1,10 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"></head>
+<body>
+<script>
+const ws = new WebSocket("ws://" + location.host + "/lab/ws/close");
+ws.onopen = () => parent.postMessage("socket-open", "*");
+</script>
+</body>
+</html>
