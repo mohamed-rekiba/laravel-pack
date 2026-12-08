@@ -6,9 +6,9 @@ An app in the no-port mode has no address that a browser can reach. So an OAuth 
 |---|---|
 | A redirect to a custom URL scheme | [A deep link with PKCE](#a-deep-link-with-pkce) |
 | No redirect at all, with a code that the end user types | [The device flow](#the-device-flow), such as GitHub's |
-| Only a redirect to `http://127.0.0.1:<port>`, such as Google and Microsoft Entra for a desktop app | [A loopback sign-in](#a-loopback-sign-in) |
+| A redirect to `http://127.0.0.1:<port>`, such as Google and Microsoft Entra for a desktop app | [A loopback sign-in](#a-loopback-sign-in) |
 
-Each way uses PKCE when the provider supports it: a desktop app can't keep a client secret, because any end user can read it out of the binary. Register the app with the provider as a public client, or as a desktop app, with no client secret.
+Each way uses PKCE when the provider supports it: a desktop app can't keep a client secret, because any end user can read it out of the binary. Register the app with the provider as a public client, or as a desktop app. Microsoft Entra refuses a secret from a public client. Google makes a client secret for a desktop app, but says that a desktop app can't keep it secret, and marks it optional in the token exchange.
 
 Each way ends the same: the window loads the app's own callback route, with the session cookie of the window. So the callback checks `state` and the PKCE verifier from the session, as a web app does.
 
@@ -26,28 +26,28 @@ The window loads a deep link once, even when the OS sends it twice: a code works
 
 A deep link works on any platform that registers the scheme. See [the protocol of the window](window-protocol.md#deep-links) for where each platform registers it.
 
-In a Rust app on Linux and Windows, a deep link reaches the app only when it starts the app. When the app is open, the second copy that the OS starts ends at once, and the open window does not load the link. So use the device flow in a Rust app there, or keep the port mode. See [the limits](no-port-limits.md#the-rust-runtime-library).
-
 ## The device flow
 
 The device flow needs no redirect, so it needs no deep link and no loopback. GitHub supports it for an OAuth app or a GitHub App once you turn on "Device Flow" in the app's settings.
 
 1. The app posts its client ID to the provider's device code URL, such as `https://github.com/login/device/code`. The answer has a `device_code`, a `user_code`, a `verification_uri`, and an `interval`.
 2. The app shows the `user_code` and a link to the `verification_uri`. The link opens in the browser, where the end user types the code.
-3. The app polls the token URL, such as `https://github.com/login/oauth/access_token`, with the `device_code` and `grant_type=urn:ietf:params:oauth:grant-type:device_code`, no more often than `interval`. The answer is `authorization_pending` until the end user is done, then the token.
+3. The app polls the token URL, such as `https://github.com/login/oauth/access_token`, with the `device_code` and `grant_type=urn:ietf:params:oauth:grant-type:device_code`, no more often than `interval`. The answer is `authorization_pending` until the end user is done, then the token. A `slow_down` answer adds 5 seconds to the interval.
 
 Poll from the server side of the app, such as from a queued job, and push the result to the page through a channel, or let the page poll a route of the app.
 
 ## A loopback sign-in
 
-Google and Microsoft Entra accept, for a desktop app, a redirect to a loopback address with any port, and not to a custom URL scheme. `pack.Loopback` opens such an address for one sign-in:
+Google accepts, for a desktop app, a redirect to a loopback address, and not to a custom URL scheme. Microsoft Entra accepts one too. `pack.Loopback` opens such an address, on a free port, for one sign-in:
 
 ```go
 redirect, err := pack.Loopback("/auth/google/callback")
 // redirect is such as http://127.0.0.1:53124/auth/google/callback
 ```
 
-1. Register `http://127.0.0.1/auth/google/callback` with the provider, as the redirect URI of a desktop app. The provider ignores the port of a loopback address.
+1. Register the redirect URI with the provider, as the redirect URI of a desktop app:
+   - Microsoft Entra ignores the port of a loopback redirect URI. `pack.Loopback` gives a `127.0.0.1` address, so register `http://127.0.0.1/auth/entra/callback`. The Azure portal does not take an `http` URI of `127.0.0.1`: add it to `replyUrlsWithType` in the app's manifest.
+   - Google's docs say that the redirect URI must match a registered one exactly, and do not say that Google ignores the port. Test the sign-in with your client before you ship it.
 2. The app's sign-in route calls `pack.Loopback` with the path of its callback route. It makes `state` and a PKCE verifier, keeps them and the redirect URI in the session, and redirects to the provider's authorize URL with `redirect_uri` set to the redirect URI.
 3. The provider redirects the browser to the loopback address. The address takes this one `GET`. It tells the browser that the end user can close the tab, loads `/auth/google/callback?code=…&state=…` in the window, and closes.
 4. The callback route checks `state`, and swaps the code for a token with the same redirect URI.

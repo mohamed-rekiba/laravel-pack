@@ -63,13 +63,55 @@ In desktop mode, check that:
 
 - the window shows the app;
 - the app icon shows in the taskbar;
-- when you start the app again while it is open, the second copy ends at once, and the first window stays.
+- when you start the app again while it is open, the second copy ends at once, and the first window comes to the front;
+- with `deepLink.scheme` set, a deep link to the open app loads its path in the first window.
 
 Do not commit the path dependency. Put back the release with:
 
 ```sh
 cargo add laravel-pack@<version> --optional
 ```
+
+## Check the Rust crate
+
+`make check` does not build the crate. Run its checks in `rust/`:
+
+```sh
+cargo fmt --check
+cargo clippy --all-targets --features desktop -- -D warnings
+cargo test --features desktop
+```
+
+### For Windows, from Linux
+
+The crate builds for Windows with the MinGW C compiler, and its tests run in Wine. You need:
+
+- the Rust target: `rustup target add x86_64-pc-windows-gnu`;
+- the MinGW C compiler and headers, which the `ring` crate needs: `mingw64-gcc` and `mingw64-headers` on Fedora, `gcc-mingw-w64-x86-64` on Debian and Ubuntu;
+- Wine, to run the tests.
+
+```sh
+cargo clippy --target x86_64-pc-windows-gnu --all-targets --features desktop -- -D warnings
+CARGO_TARGET_X86_64_PC_WINDOWS_GNU_RUNNER=wine cargo test --target x86_64-pc-windows-gnu --features desktop
+```
+
+The same tools run the Go tests for Windows: `GOOS=windows go test -exec wine ./...`.
+
+The window does not open in Wine, because Wine has no WebView2 runtime. A release builds for `x86_64-pc-windows-msvc`, which links the WebView2 loader into the app. A `-gnu` build needs `WebView2Loader.dll` next to the `.exe`. The build of `webview2-com-sys` writes it to `target/x86_64-pc-windows-gnu/debug/build/webview2-com-sys-*/out/x64/`.
+
+### In a real window
+
+`rust/examples/window.rs` opens the app in a real webview and runs its checks through the bridge. Its comment lists the checks. To keep the window off your desktop, run it in Xvfb, with X11:
+
+```sh
+mkdir -p /tmp/window-check
+echo "APP_KEY=base64:$(head -c32 /dev/urandom | base64)" > /tmp/window-check/.env
+env -u WAYLAND_DISPLAY GDK_BACKEND=x11 APP_BASE_PATH=/tmp/window-check \
+    XDG_DATA_HOME=/tmp/window-check/share \
+    xvfb-run -a cargo run --example window --features desktop
+```
+
+Without `env -u WAYLAND_DISPLAY`, GTK opens the window on your Wayland desktop. You need Xvfb (`xorg-x11-server-Xvfb` on Fedora, `xvfb` on Debian and Ubuntu). To close the window as a window manager does, or to answer the save dialog, you also need `xdotool`.
 
 ## Change the site
 
