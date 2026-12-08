@@ -13,8 +13,7 @@ import (
 
 func Options() laravel.Options {
 	return laravel.Options{
-		// The window with a port opens when /up answers.
-		Routes: laravel.Routes{Web: routes.Web, Health: "/up"},
+		Routes: laravel.Routes{Web: routes.Web},
 		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
 			m.Web.Append(inertia.Middleware{Share: share})
 		},

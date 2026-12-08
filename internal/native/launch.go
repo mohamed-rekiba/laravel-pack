@@ -18,6 +18,10 @@ const (
 	// window.
 	LaunchHeader = "X-Laravel-Pack-Secret"
 
+	// ReadyPath is the path that the window polls before it opens. The
+	// launch secret answers it, so the check needs no route of the app.
+	ReadyPath = "/_laravel-pack/ready"
+
 	openPath = "/_laravel-pack/open"
 )
 
@@ -48,7 +52,8 @@ func (l LaunchSecret) OpenPath(next string) string {
 
 // Handle answers 403 to a request without the launch secret. A request for
 // OpenPath with the secret gets the cookie and a redirect to its next path,
-// when that is a path of the app, else to /.
+// when that is a path of the app, else to /. A request for ReadyPath with
+// the secret in LaunchHeader gets 204.
 func (l LaunchSecret) Handle(r *web.Request, next web.Next) *web.Response {
 	if r.URL.Path == openPath {
 		if !l.matches(r.URL.Query().Get("secret")) {
@@ -61,6 +66,12 @@ func (l LaunchSecret) Handle(r *web.Request, next web.Next) *web.Response {
 			HttpOnly: true,
 			SameSite: http.SameSiteStrictMode,
 		})
+	}
+	if r.URL.Path == ReadyPath {
+		if !l.matches(r.Header.Get(LaunchHeader)) {
+			return web.Abort(http.StatusForbidden)
+		}
+		return web.NoContent()
 	}
 	if l.matches(r.Header.Get(LaunchHeader)) || l.matches(r.CookieValue(LaunchCookie)) {
 		return next(r)

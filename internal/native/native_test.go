@@ -99,16 +99,29 @@ func TestDefaultEnvSetsAMissingValue(t *testing.T) {
 }
 
 func TestWaitUntilUpReturnsOnceTheServerAnswers(t *testing.T) {
+	launch, err := NewLaunchSecret()
+	if err != nil {
+		t.Fatal(err)
+	}
 	calls := 0
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls++
-		if calls < 3 {
+		if r.Header.Get(LaunchHeader) != launch.Value() {
+			t.Error("the check did not send the launch secret")
+		}
+		switch calls {
+		case 1:
 			w.WriteHeader(http.StatusServiceUnavailable)
+		case 2:
+			// Another program on the port: not the app's server.
+			w.WriteHeader(http.StatusNotFound)
+		default:
+			w.WriteHeader(http.StatusNoContent)
 		}
 	}))
 	defer server.Close()
 
-	if err := WaitUntilUp(context.Background(), server.URL); err != nil {
+	if err := WaitUntilUp(context.Background(), server.URL, launch); err != nil {
 		t.Fatal(err)
 	}
 	if calls != 3 {

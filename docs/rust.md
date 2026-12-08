@@ -82,7 +82,7 @@ It does the steps of [Architecture: what `pack.Run` does](architecture.md#what-p
 4. In desktop mode, it sets `APP_BASE_PATH` to the data directory, so laravel-rust reads `public/`, `resources/`, and `storage/` from there.
 5. When the process has arguments, such as `migrate`, it runs them as a console command, as `run()` does.
 6. In embed mode, it runs the server, as `main` did before.
-7. In desktop mode, it adds the launch secret as the first global middleware, and serves the app on a free port of `127.0.0.1`. It opens the window at once, with wry and tao, and loads the open path of the launch secret when `/up` answers. The open path sets the secret cookie and redirects to the start path: `/`, or the path of a deep link. When `/up` does not answer in 60 seconds, the process ends with an error. When the end user closes the window, the process ends.
+7. In desktop mode, it adds the launch secret as the first global middleware, and serves the app on a free port of `127.0.0.1`. It opens the window at once, with wry and tao, and loads the open path of the launch secret when the server answers on `/_laravel-pack/ready`. The open path sets the secret cookie and redirects to the start path: `/`, or the path of a deep link. When the server does not answer in 60 seconds, the process ends with an error. When the end user closes the window, the process ends.
 
 With `port: false`, the window has no port: wry serves a custom scheme, and the bridge of [the protocol of the window](window-protocol.md) hands each request to the app's router, in the process. The library puts its own `serve` command, with ticks, in place of Laravel's, so the app's ticks run while the window is open. When the last window closes, the bridge ends the channels, gives the other requests `SERVER_SHUTDOWN_TIMEOUT`, and saves the cookies. A deep link that starts the app restarts it once with no argument, because Laravel would read the link as the name of a command. See [the limits](no-port-limits.md#the-rust-runtime-library).
 
@@ -90,7 +90,7 @@ One copy of the app runs at a time, in each mode. The first copy takes the lock 
 
 On Linux and macOS, only the user's programs reach the socket, because the data directory is private to the user. On Windows, any local user can list the names of pipes. The pipe's default access list lets only the user who made it, the administrators, and the system write to it, and the first copy makes it with a random name, so no other program can take the name first. The first copy takes only an empty message or a path of the app that starts with one `/`, of at most 8 KiB.
 
-laravel-rust answers `/up` before its middleware runs, so `/up` answers without the launch secret. It returns no data of the app.
+The launch secret middleware answers `/_laravel-pack/ready` itself, with 204, when the request carries the secret. So the ready check needs no route of the app, and learns only that this start's server runs.
 
 ## Building
 
@@ -143,7 +143,7 @@ The Windows and macOS builds of a Rust app are not tested yet: the CLI was run o
 
 ### Linux on Wayland
 
-On KDE Plasma on Fedora, the window shows the app on native Wayland. With no `DISPLAY` and no `GDK_BACKEND`, so that GTK can use only Wayland, the app starts, `/up` answers, and a request without the launch secret gets 403. Other Wayland desktops are not tested.
+On KDE Plasma on Fedora, the window shows the app on native Wayland. With no `DISPLAY` and no `GDK_BACKEND`, so that GTK can use only Wayland, the app starts, the server answers the ready check, and a request without the launch secret gets 403. Other Wayland desktops are not tested.
 
 The compositor takes the icon of a window from the desktop entry whose file name matches the Wayland app ID of the window. GTK3 sends the program name as the app ID, and the program name is the file name of the binary by default. So before GTK starts, the runtime library sets the program name to the identifier, and the window sends `<identifier>` to match `<identifier>.desktop`.
 

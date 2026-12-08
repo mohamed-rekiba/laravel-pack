@@ -4,6 +4,7 @@ package native
 
 import (
 	"context"
+	"fmt"
 	"net"
 	"net/http"
 	"os"
@@ -26,9 +27,10 @@ func FreePort() (int, error) {
 	return port, listener.Close()
 }
 
-// WaitUntilUp returns when url answers 200, or with an error after 30 seconds
-// or when ctx ends.
-func WaitUntilUp(ctx context.Context, url string) error {
+// WaitUntilUp returns when the server answers url with a 2xx status, or
+// with an error after 30 seconds or when ctx ends. url is the ReadyPath of
+// the server, which the launch secret answers, so it sends the secret.
+func WaitUntilUp(ctx context.Context, url string, launch LaunchSecret) error {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	for {
@@ -36,15 +38,16 @@ func WaitUntilUp(ctx context.Context, url string) error {
 		if err != nil {
 			return err
 		}
+		req.Header.Set(LaunchHeader, launch.Value())
 		if res, err := http.DefaultClient.Do(req); err == nil {
 			_ = res.Body.Close()
-			if res.StatusCode == http.StatusOK {
+			if res.StatusCode >= 200 && res.StatusCode < 300 {
 				return nil
 			}
 		}
 		select {
 		case <-ctx.Done():
-			return ctx.Err()
+			return fmt.Errorf("the server did not answer on %s: %w", url, ctx.Err())
 		case <-time.After(100 * time.Millisecond):
 		}
 	}

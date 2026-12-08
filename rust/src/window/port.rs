@@ -14,13 +14,13 @@ use wry::WebViewBuilder;
 
 use crate::{Assets, launch, platform};
 
-/// How long the window waits for the server to answer on `/up`.
+/// How long the window waits for the server to answer on its ready path.
 const START_TIMEOUT: Duration = Duration::from_secs(60);
 
 enum UserEvent {
-    /// The server answers on `/up`.
+    /// The server answers on its ready path.
     Ready,
-    /// The server did not answer on `/up` in START_TIMEOUT.
+    /// The server did not answer on its ready path in START_TIMEOUT.
     NotUp,
     /// The server stopped, with its exit code.
     Stopped(ExitCode),
@@ -109,7 +109,7 @@ where
             }
             Event::UserEvent(UserEvent::NotUp) => {
                 eprintln!(
-                    "laravel-pack: the server did not answer on /up in {} seconds",
+                    "laravel-pack: the server did not answer in {} seconds",
                     START_TIMEOUT.as_secs()
                 );
                 std::process::exit(1);
@@ -142,7 +142,7 @@ where
 }
 
 /// Starts the server on port, and a thread that tells the event loop when the
-/// server answers on `/up`.
+/// server answers on its ready path.
 fn start<F>(configure: F, proxy: EventLoopProxy<UserEvent>, port: u16, secret: &'static str)
 where
     F: FnOnce() -> ApplicationBuilder + Send + 'static,
@@ -178,21 +178,22 @@ fn open_window(
     Ok((window, webview))
 }
 
-/// Waits until the server answers 200 on `/up`, for at most START_TIMEOUT.
-/// It sends the secret, so the check works whether or not the app answers
-/// `/up` before its middleware.
+/// Waits until the server answers its ready path with a 2xx status, for at
+/// most START_TIMEOUT. The launch secret answers that path, so the check
+/// needs no route of the app.
 fn wait_until_up(address: &str, secret: &str) -> bool {
     let deadline = Instant::now() + START_TIMEOUT;
     while Instant::now() < deadline {
         if let Ok(mut stream) = TcpStream::connect(address) {
             let request = format!(
-                "GET /up HTTP/1.1\r\nHost: {address}\r\n{}: {secret}\r\nConnection: close\r\n\r\n",
+                "GET {} HTTP/1.1\r\nHost: {address}\r\n{}: {secret}\r\nConnection: close\r\n\r\n",
+                launch::READY_PATH,
                 launch::HEADER
             );
             let mut head = [0; 12];
             if stream.write_all(request.as_bytes()).is_ok()
                 && stream.read_exact(&mut head).is_ok()
-                && head.ends_with(b" 200")
+                && status(&head).is_some_and(|code| (200..300).contains(&code))
             {
                 return true;
             }
@@ -200,4 +201,41 @@ fn wait_until_up(address: &str, secret: &str) -> bool {
         std::thread::sleep(Duration::from_millis(100));
     }
     false
+}
+
+/// The status code in the first bytes of a response, `HTTP/1.1 200`.
+fn status(head: &[u8; 12]) -> Option<u16> {
+    head.starts_with(b"HTTP/1.")
+        .then(|| std::str::from_utf8(&head[9..]).ok()?.parse().ok())
+        .flatten()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_server_is_up_when_its_launch_secret_answers() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap().to_string();
+        let server = std::thread::spawn(move || {
+            let mut secrets = Vec::new();
+            // 404 comes from another program on the port, not the app.
+            for status in ["503 Service Unavailable", "404 Not Found", "204 No Content"] {
+                let (mut stream, _) = listener.accept().unwrap();
+                let mut request = [0; 1024];
+                let read = stream.read(&mut request).unwrap();
+                let request = String::from_utf8_lossy(&request[..read]);
+                secrets.push(
+                    request.starts_with(&format!("GET {} ", launch::READY_PATH))
+                        && request.contains(&format!("{}: secret", launch::HEADER)),
+                );
+                let response = format!("HTTP/1.1 {status}\r\nContent-Length: 0\r\n\r\n");
+                stream.write_all(response.as_bytes()).unwrap();
+            }
+            secrets
+        });
+        assert!(wait_until_up(&address, "secret"));
+        assert_eq!(server.join().unwrap(), [true, true, true]);
+    }
 }

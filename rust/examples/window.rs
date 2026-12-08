@@ -184,7 +184,7 @@ fn main() -> ExitCode {
         || {
             Application::configure()
                 .with_routing(|routing, _| {
-                    routing.web(web).health("/up");
+                    routing.web(web);
                 })
                 // The page reads and writes these two cookies as plain
                 // values.

@@ -10,6 +10,7 @@ import (
 	"os"
 	"slices"
 	"strconv"
+	"sync/atomic"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
@@ -91,6 +92,7 @@ func runPort(app *pack.App) int {
 	// command. newUI has taken the link already.
 	os.Args = os.Args[:1]
 	served := make(chan error, 1)
+	var notUp atomic.Bool
 	// Quit before the event loop runs does nothing, so the server starts only
 	// once the loop can take the Quit that follows a server that stops.
 	ui.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
@@ -99,9 +101,15 @@ func runPort(app *pack.App) int {
 			ui.Quit()
 		}()
 		go func() {
-			if native.WaitUntilUp(ctx, url+"/up") == nil {
-				h.openFirst()
+			if err := native.WaitUntilUp(ctx, url+native.ReadyPath, launch); err != nil {
+				if ctx.Err() == nil {
+					log.Print(err)
+					notUp.Store(true)
+					ui.Quit()
+				}
+				return
 			}
+			h.openFirst()
 		}()
 	})
 
@@ -110,7 +118,11 @@ func runPort(app *pack.App) int {
 		return 1
 	}
 	stop()
-	return exitCode(<-served)
+	code := exitCode(<-served)
+	if notUp.Load() {
+		return 1
+	}
+	return code
 }
 
 // windowOptions are the options of a window of the app on url.

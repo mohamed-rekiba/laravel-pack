@@ -97,6 +97,21 @@ func TestLaunchSecretAcceptsTheHeader(t *testing.T) {
 	}
 }
 
+func TestLaunchSecretAnswersTheReadyPathItself(t *testing.T) {
+	launch, err := NewLaunchSecret()
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := httptest.NewRequest(http.MethodGet, ReadyPath, nil)
+	req.Header.Set(LaunchHeader, launch.Value())
+	if res := answer(t, launch, req); res.Status != http.StatusNoContent || string(res.Body) == "app" {
+		t.Errorf("the ready path got %d %q, want 204 from the middleware", res.Status, res.Body)
+	}
+	if res := answer(t, launch, httptest.NewRequest(http.MethodGet, ReadyPath, nil)); res.Status != http.StatusForbidden {
+		t.Errorf("the ready path without the secret got %d, want 403", res.Status)
+	}
+}
+
 func TestEachLaunchSecretIsNew(t *testing.T) {
 	a, err := NewLaunchSecret()
 	if err != nil {

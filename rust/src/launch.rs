@@ -9,6 +9,9 @@ use laravel::prelude::*;
 pub(crate) const COOKIE: &str = "laravel_pack_launch";
 pub(crate) const HEADER: &str = "x-laravel-pack-secret";
 const OPEN_PATH: &str = "/_laravel-pack/open";
+/// The path that the window polls before it opens. This middleware answers
+/// it, so the check needs no route of the app.
+pub(crate) const READY_PATH: &str = "/_laravel-pack/ready";
 
 /// The secret of this start of the app. The window sets it once, before the
 /// server starts.
@@ -52,6 +55,14 @@ pub(crate) async fn check(request: Request, next: Next) -> Response {
     let header = request
         .header(HEADER)
         .is_some_and(|given| same(given, secret));
+    if request.path() == READY_PATH {
+        let status = if header {
+            StatusCode::NO_CONTENT
+        } else {
+            StatusCode::FORBIDDEN
+        };
+        return Response::new(status);
+    }
     let cookie = request
         .cookie(COOKIE)
         .is_some_and(|given| same(&given, secret));
