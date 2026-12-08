@@ -168,7 +168,7 @@ With `localSocket` on, the app also listens on:
 | Platform | Where | Who can connect |
 |---|---|---|
 | Linux, macOS | `run/app.sock` in the data directory | The user: the folder has mode `700`, and the socket `600`. |
-| Windows | `\\.\pipe\<identifier>` | The user: the pipe's ACL gives access to the user's SID alone. |
+| Windows | `\\.\pipe\<identifier>-<SID>`, with the user's SID, because pipe names are the same for each user | The user: the pipe's ACL gives access to the user's SID alone. |
 
 A request on the local socket goes to the app's handler with the host `localhost`, with no bridge. It carries no page secret, so it gets no `Sec-Fetch-Site`.
 

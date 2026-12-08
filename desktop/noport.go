@@ -83,11 +83,15 @@ func runNoPort(app *pack.App) int {
 	start := "/"
 	if len(os.Args) == 2 {
 		if path := deepLinkPath(cfg, os.Args[1]); path != "" {
-			start = path
+			start, h.startLink = path, os.Args[1]
 		}
 	}
 	h.ui.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
-		h.openWindow(start)
+		// On macOS the deep link comes as an event, which may have opened
+		// the window already.
+		if h.main() == nil {
+			h.openWindow(start)
+		}
 	})
 	h.ui.Event.OnApplicationEvent(events.Common.ApplicationLaunchedWithUrl, func(event *application.ApplicationEvent) {
 		h.deepLink(event.Context().URL())
@@ -188,6 +192,10 @@ type wailsHost struct {
 
 	mu    sync.Mutex
 	first application.Window
+	// startLink is the deep link that started the app. Wails also sends it
+	// as an event on Linux and Windows, and the window loads it only once:
+	// an OAuth code works once.
+	startLink string
 }
 
 func (h *wailsHost) exec(js string) {
@@ -234,6 +242,15 @@ func (h *wailsHost) main() application.Window {
 
 // deepLink loads the path of a deep link in the main window.
 func (h *wailsHost) deepLink(link string) {
+	h.mu.Lock()
+	started := link == h.startLink
+	if started {
+		h.startLink = ""
+	}
+	h.mu.Unlock()
+	if started {
+		return
+	}
 	path := deepLinkPath(h.cfg, link)
 	if path == "" {
 		return

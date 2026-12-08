@@ -110,7 +110,7 @@ These fields apply in desktop mode only.
 | `window.minWidth`, `window.minHeight` | `0`, `0` | The smallest size the end user can drag the window to. `0` means no limit. |
 | `window.resizable` | `true` | Whether the end user can resize the window. |
 | `window.port` | `true` | `true` is the port mode: the window loads the app from a local server on a port of `127.0.0.1`. `false` is the no-port mode: the window hands each request to the app in the same process. A platform block's `port` wins. See [The port](#the-port). |
-| `window.localSocket` | `false` | Also serve the app on a local socket, for programs on the same computer: `run/app.sock` in the data directory, or the named pipe `\\.\pipe\<identifier>` on Windows. Only the end user can connect. |
+| `window.localSocket` | `false` | Also serve the app on a local socket, for programs on the same computer: `run/app.sock` in the data directory, or the named pipe `\\.\pipe\<identifier>-<SID>` on Windows, with the user's SID. Only the end user can connect. |
 | `window.externalLinks` | `"browser"` | Where a link, a redirect, or `window.open` to another site goes in the no-port mode: `"browser"` opens the end user's browser, and `"window"` goes there in the window. |
 | `deepLink.scheme` | None | A URL scheme for the app, such as `notes`. The OS opens the app for a URL such as `notes://auth/callback?code=1`, and the window loads `/auth/callback?code=1`. See [Sign-in with OAuth](oauth.md). |
 

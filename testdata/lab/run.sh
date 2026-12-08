@@ -18,9 +18,11 @@ Darwin) platform=macos bindings=${LAB_BINDINGS:-stream message} ;;
 esac
 
 # A data directory of its own, with an app key, so the run leaves nothing in
-# the keychain or in the user's config folder.
+# the keychain or in the user's config folder. The desktop entry, with its
+# deep link scheme, goes there too, not to the user's data folder.
 data=$(mktemp -d)
 trap 'rm -rf "$data"' EXIT
+export XDG_DATA_HOME="$data/share"
 
 bin=${1:-}
 if [ -z "$bin" ]; then
