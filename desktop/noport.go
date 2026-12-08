@@ -118,10 +118,13 @@ func runNoPort(app *pack.App) int {
 	return exitCode(server.Call(context.Background(), console.New(nil, os.Stdout, os.Stderr), window.Name()))
 }
 
-// bindingOf returns the binding that LARAVEL_PACK_BINDING names. The
-// conformance suite sets it to run the message binding on Linux and macOS.
+// bindingOf returns the binding that LARAVEL_PACK_BINDING names, else the
+// platform's. The conformance suite sets it to run each binding.
 func bindingOf(name string) binding {
-	if name == "message" {
+	switch name {
+	case "stream":
+		return streamBinding{}
+	case "message":
 		return messageBinding{}
 	}
 	return defaultBinding

@@ -10,8 +10,9 @@ import (
 	"github.com/mohamed-rekiba/laravel-pack/internal/native"
 )
 
-// Linux: WebKitGTK serves the custom scheme as wails://localhost, and streams
-// a response to the page as the bridge writes it.
+// Linux: WebKitGTK serves the custom scheme as wails://localhost. It streams a
+// response to the page, but an open stream can stall after a large write, so
+// channels use the message binding.
 const (
 	thisPlatform = config.PlatformLinux
 	pageOrigin   = "wails://localhost"
@@ -20,7 +21,7 @@ const (
 	dropConditional = false
 )
 
-var defaultBinding binding = streamBinding{}
+var defaultBinding binding = messageBinding{}
 
 // prepare writes a desktop entry for a raw binary, so the window gets its
 // icon. An OS package installs the entry for every user, so then it does

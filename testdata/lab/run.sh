@@ -1,0 +1,71 @@
+#!/bin/sh
+# Runs the conformance suite of the window with no port: the lab app opens
+# its window once on each binding, its page runs the checks, and the app
+# writes each result to storage/logs/lab.log. The script fails when a check
+# fails, or when the suite does not end in time.
+#
+# Usage: testdata/lab/run.sh [binary]
+# With no binary, it builds the lab for this computer. It needs a display.
+set -eu
+
+lab=$(cd "$(dirname "$0")" && pwd)
+# Each platform runs the bindings it can use. WebKitGTK stalls an open stream
+# after a large write, so Linux uses the message binding only.
+case $(uname -s) in
+Linux) platform=linux bindings=${LAB_BINDINGS:-message} ;;
+Darwin) platform=macos bindings=${LAB_BINDINGS:-stream message} ;;
+*) echo "run.sh: runs on Linux and macOS" >&2; exit 2 ;;
+esac
+
+# A data directory of its own, with an app key, so the run leaves nothing in
+# the keychain or in the user's config folder.
+data=$(mktemp -d)
+trap 'rm -rf "$data"' EXIT
+
+bin=${1:-}
+if [ -z "$bin" ]; then
+	(cd "$lab/../.." && go build -o "$data/laravel-pack" ./cmd/laravel-pack)
+	(cd "$lab" && "$data/laravel-pack" build --platform "$platform" >/dev/null)
+	bin=$(ls "$lab"/dist/laravel-pack-lab-*-"$platform"-* | head -n 1)
+fi
+printf 'APP_KEY=base64:%s\n' "$(head -c 32 /dev/urandom | base64)" >"$data/.env"
+log="$data/storage/logs/lab.log"
+
+# Two starts at least, so the second can check the session of the first.
+set -- $bindings
+if [ "$#" -eq 1 ]; then
+	bindings="$1 $1"
+fi
+
+status=0
+for binding in $bindings; do
+	rm -f "$log"
+	APP_BASE_PATH="$data" LARAVEL_PACK_BINDING=$binding "$bin" &
+	pid=$!
+	waited=0
+	until grep -q '"name":"suite done"' "$log" 2>/dev/null; do
+		waited=$((waited + 1))
+		if [ "$waited" -gt 180 ]; then
+			echo "run.sh: the $binding suite did not end in 180 seconds" >&2
+			status=1
+			break
+		fi
+		sleep 1
+	done
+	kill -TERM "$pid" 2>/dev/null || true
+	wait "$pid" || true
+
+	echo "== $binding binding"
+	cat "$log" 2>/dev/null || true
+	if grep -q '"pass":false' "$log" 2>/dev/null; then
+		status=1
+	fi
+done
+
+# The second start has the session of the first: the jar saved the session
+# cookie, sealed, and opened it again.
+if ! grep -q '"name":"remember across starts".*an earlier start' "$log" 2>/dev/null; then
+	echo "run.sh: the second start lost the session of the first" >&2
+	status=1
+fi
+exit "$status"

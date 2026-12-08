@@ -259,3 +259,17 @@ func lab(line string) {
 		f.Close()
 	}
 }
+
+// Proto echoes each message, and picks the last subprotocol that the page
+// offers.
+var Proto = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	websocket.Server{
+		Handshake: func(cfg *websocket.Config, _ *http.Request) error {
+			if n := len(cfg.Protocol); n > 0 {
+				cfg.Protocol = cfg.Protocol[n-1:]
+			}
+			return nil
+		},
+		Handler: echo,
+	}.ServeHTTP(hijackable{w}, r)
+})

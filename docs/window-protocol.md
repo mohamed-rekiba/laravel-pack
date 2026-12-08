@@ -19,7 +19,8 @@ The page origin is the origin of the custom scheme. The app origin is the origin
 
 | Runtime and platform | Page origin | App origin | Binding |
 |---|---|---|---|
-| Go on Linux and macOS | `wails://localhost` | `http://localhost` | HTTP stream |
+| Go on Linux | `wails://localhost` | `http://localhost` | Messages |
+| Go on macOS | `wails://localhost` | `http://localhost` | HTTP stream |
 | Go on Windows | `http://wails.localhost` | `http://wails.localhost` | Messages |
 | Rust on Linux and macOS | `laravel-pack://localhost` | `http://localhost` | Messages |
 | Rust on Windows | `http://laravel-pack.localhost` | `http://laravel-pack.localhost` | Messages |
@@ -128,6 +129,8 @@ The bridge sends the page one JSON line for each event:
 The bridge joins a fragmented message before it sends the line.
 
 ### Bindings
+
+WebKitGTK streams a response from the custom scheme, but an open stream can stall after a large write, so Linux uses messages. `LARAVEL_PACK_BINDING=stream` or `message` picks a binding, for the conformance suite.
 
 - **HTTP stream.** The answer to `open` is a stream of the lines. The webview gives each line to the page as it comes. The page leaving cancels the request, and the WebSocket closes with `1001`.
 - **Messages.** The answer to `open` is the `open` line alone. The host sends each later line with a call into the page: `window.__laravelPack.deliver(id, line)`. A line can come before the page has read the `open` line, so the shim keeps it until then. When the page leaves, the shim sends `page/leave`, and the bridge closes the channels of that page with `1001`.

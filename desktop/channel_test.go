@@ -255,3 +255,45 @@ func TestAnEventStreamThatTheAppRefusesFails(t *testing.T) {
 		t.Errorf("open = %d, want 502", w.Code)
 	}
 }
+
+func TestALargeMessageGoesThroughOnBothBindings(t *testing.T) {
+	for _, size := range []int{16000, 32000, 100000} {
+		message := strings.Repeat("x", size)
+		send := `{"t":"text","d":"` + message + `"}` + "\n"
+
+		b, _ := newTestBridge(t, echoSocket(nil))
+		lines, server := streamChannel(t, b, "ws/open?path=/chat&page=p1")
+		id := next(t, lines)["id"].(string)
+		if code := post(t, server, b, "ws/send?id="+id, send); code != http.StatusNoContent {
+			t.Fatalf("stream, %d bytes: send = %d", size, code)
+		}
+		var got string
+		for len(got) < size {
+			got += next(t, lines)["d"].(string)
+		}
+		if got != message {
+			t.Errorf("stream, %d bytes: echo of %d bytes", size, len(got))
+		}
+
+		mb, h := newTestBridge(t, echoSocket(nil), func(o *options) { o.binding = messageBinding{} })
+		mserver := httptest.NewServer(mb)
+		t.Cleanup(mserver.Close)
+		w := serve(mb, fetch(mb, http.MethodPost, "/_laravel-pack/ws/open?path=/chat&page=p1", nil))
+		var open map[string]any
+		_ = json.Unmarshal(w.Body.Bytes(), &open)
+		if code := post(t, mserver, mb, "ws/send?id="+open["id"].(string), send); code != http.StatusNoContent {
+			t.Fatalf("message, %d bytes: send = %d", size, code)
+		}
+		deadline := time.Now().Add(5 * time.Second)
+		for got = ""; len(got) < size && time.Now().Before(deadline); {
+			got = ""
+			js, _, _ := h.calls()
+			for _, line := range deliveries(t, h, len(js)) {
+				got += line["d"].(string)
+			}
+		}
+		if got != message {
+			t.Errorf("message, %d bytes: echo of %d bytes", size, len(got))
+		}
+	}
+}

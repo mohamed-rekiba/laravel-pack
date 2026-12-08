@@ -56,7 +56,7 @@ func (h *fakeHost) calls() (js, windows, browsers []string) {
 	return append([]string(nil), h.js...), append([]string(nil), h.windows...), append([]string(nil), h.browsers...)
 }
 
-func newTestBridge(t *testing.T, app http.Handler, change ...func(*options)) (*bridge, *fakeHost) {
+func newTestBridge(t testing.TB, app http.Handler, change ...func(*options)) (*bridge, *fakeHost) {
 	t.Helper()
 	h := &fakeHost{}
 	opt := options{
@@ -436,5 +436,27 @@ func TestTheBridgeRoutesNeedThePageSecret(t *testing.T) {
 	}
 	if _, windows, browsers := h.calls(); len(windows)+len(browsers) != 0 {
 		t.Errorf("the host was called: %v %v", windows, browsers)
+	}
+}
+
+func BenchmarkAFetchThroughTheBridge(b *testing.B) {
+	br, _ := newTestBridge(b, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"ok":true}`)
+	}))
+	for b.Loop() {
+		serve(br, fetch(br, http.MethodGet, "/notes", nil))
+	}
+}
+
+func BenchmarkAPageWithTheShimThroughTheBridge(b *testing.B) {
+	page := "<!doctype html><html><head><title>t</title></head><body>" + strings.Repeat("<p>line of the page</p>", 2000) + "</body></html>"
+	br, _ := newTestBridge(b, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = io.WriteString(w, page)
+	}))
+	b.SetBytes(int64(len(page)))
+	for b.Loop() {
+		serve(br, pageLoad("/"))
 	}
 }

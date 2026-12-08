@@ -108,6 +108,19 @@ async function fetchChecks() {
 		ws.onerror = () => resolve([false, "error, class " + ws.constructor.name]);
 		setTimeout(() => resolve([false, "timeout, got " + got.join(" | ")]), 4000);
 	}));
+	await check("a large WebSocket message, subprotocol, and bufferedAmount", () => new Promise((resolve) => {
+		const ws = new WebSocket("ws://localhost/lab/ws/proto", ["v1", "v2"]);
+		let sent = 0, note = "";
+		ws.onopen = () => { ws.send("x".repeat(100000)); sent = ws.bufferedAmount; };
+		ws.onmessage = async (e) => {
+			await wait(200);
+			resolve([e.data.length === 100000 && ws.protocol === "v2" && sent === 100000 && ws.bufferedAmount === 0, "got " + e.data.length + ", protocol " + ws.protocol + ", buffered " + sent + " then " + ws.bufferedAmount]);
+			ws.close();
+		};
+		ws.onerror = () => { note += " error"; };
+		ws.onclose = (e) => { note += " close " + e.code; };
+		setTimeout(() => { resolve([false, "timeout, buffered " + ws.bufferedAmount + ", state " + ws.readyState + note]); ws.close(); }, 4000);
+	}));
 	await check("WebSocket close code from the app", () => new Promise((resolve) => {
 		const ws = new WebSocket("ws://localhost/lab/ws/close");
 		ws.onopen = () => ws.send("bye");

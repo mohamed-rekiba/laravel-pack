@@ -8,11 +8,10 @@ import (
 	"go.laravel.com/web"
 
 	"app/handlers/lab"
-	"app/handlers/welcome"
 )
 
 func Web(route *routing.Router, cfg *config.Config) {
-	route.Get("/", welcome.Show)
+	route.Get("/", func(*web.Request) *web.Response { return web.Redirect("/lab.html") })
 
 	route.Get("/lab/session/set", lab.SetSession)
 	route.Get("/lab/session/get", lab.GetSession)
@@ -37,6 +36,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 	route.Handle("GET /lab/scoped/echo", lab.Cookie)
 	route.Get("/lab/cookie/foreign", lab.SetForeign)
 	route.Handle("/lab/ws/close", lab.CloseEcho)
+	route.Handle("/lab/ws/proto", lab.Proto)
 	route.Get("/lab/ws/stats", lab.SocketStats)
 	route.Get("/lab/away", lab.Away)
 	route.Post("/lab/r307", lab.Redirect307)

@@ -9,7 +9,7 @@ import (
 
 func plain(s string) (string, error) { return s, nil }
 
-func newJar(t *testing.T) *jar {
+func newJar(t testing.TB) *jar {
 	t.Helper()
 	return openJar(filepath.Join(t.TempDir(), "cookies"), plain, plain)
 }

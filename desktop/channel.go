@@ -180,7 +180,13 @@ func (b *bridge) openSocket(w http.ResponseWriter, r *http.Request) {
 		defer s.close(1000, "")
 		for {
 			line, closed := receive(ws)
-			if out.send(line) != nil {
+			began := time.Now()
+			sendErr := out.send(line)
+			if debug {
+				d, _ := line["d"].(string)
+				log.Printf("bridge: socket line %v of %d bytes to the page: %v in %v", line["t"], len(d), sendErr, time.Since(began))
+			}
+			if sendErr != nil {
 				s.close(1001, "")
 				return
 			}
@@ -289,6 +295,9 @@ func (b *bridge) sendSocket(w http.ResponseWriter, r *http.Request) {
 		s.send.Lock()
 		err := frames.Send(s.ws, f)
 		s.send.Unlock()
+		if debug {
+			log.Printf("bridge: socket sent %d bytes to the app: %v", len(f.data), err)
+		}
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusGone)
 			return

@@ -45,13 +45,13 @@ Setting `document.cookie` sends a synchronous request to the bridge, so the next
 
 An error of the bridge itself is plain text, not the app's error page. For example: a body of more than 1 MiB that a `307` or `308` must send again gets `502` with the text "the request body is too large to send again after a redirect".
 
-## Streams on Windows and in Rust
+## Streams on Linux, on Windows, and in Rust
 
-WebView2 and wry give the page a response from a custom scheme only when it is whole.
+WebView2 and wry give the page a response from a custom scheme only when it is whole. WebKitGTK streams it, but an open stream can stall after a large write, until the response ends.
 
 - A WebSocket and an `EventSource` work, through the message binding.
-- A streamed response to `fetch` arrives whole, when the app ends it.
-- An HTML page arrives whole.
+- On Windows and in Rust, a streamed response to `fetch`, and an HTML page, arrive whole, when the app ends them.
+- On Linux, they stream, but a large part can wait until the response ends.
 
 ## Upload progress
 
