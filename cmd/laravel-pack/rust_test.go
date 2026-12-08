@@ -343,7 +343,7 @@ func tomlEscaped(path string) string {
 func fakeHomes(t *testing.T) (cargoHome, link string) {
 	t.Helper()
 	root := t.TempDir()
-	t.Setenv("HOME", filepath.Join(root, "home", "someone"))
+	setHome(t, filepath.Join(root, "home", "someone"))
 	cargoHome = filepath.Join(root, "home", "someone", ".cargo")
 	if err := os.MkdirAll(cargoHome, 0o755); err != nil {
 		t.Fatal(err)

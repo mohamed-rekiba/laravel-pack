@@ -371,11 +371,19 @@ func TestBuildMakesTheSameBytesTwice(t *testing.T) {
 	}
 }
 
+// setHome makes dir the home folder of one test. os.UserHomeDir reads HOME,
+// and USERPROFILE on Windows.
+func setHome(t *testing.T, dir string) {
+	t.Helper()
+	t.Setenv("HOME", dir)
+	t.Setenv("USERPROFILE", dir)
+}
+
 func TestBuildStopsWhenAGoBinaryHoldsTheHomeFolder(t *testing.T) {
 	fakeCommands(t)
 	setHost(t, "linux", "amd64")
 	home := filepath.Join(t.TempDir(), "home", "someone")
-	t.Setenv("HOME", home)
+	setHome(t, home)
 	dir := buildApp(t, "")
 	old := runCommand
 	runCommand = func(cmd *exec.Cmd) error {
