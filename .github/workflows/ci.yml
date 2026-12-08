@@ -75,7 +75,8 @@ jobs:
       - run: GOOS=android GOARCH=arm64 CGO_ENABLED=0 go vet ./...
       - run: GOOS=ios GOARCH=arm64 CGO_ENABLED=1 go vet . ./internal/...
 
-  # The conformance suite of the window with no port, in a real window.
+  # The conformance suite of the window, in a real window: with no port, then
+  # with a port.
   lab:
     runs-on: ubuntu-latest
     steps:
@@ -87,6 +88,7 @@ jobs:
           go-version-file: go.mod
       - run: sudo apt-get update && sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev xvfb dbus-x11
       - run: xvfb-run -a dbus-run-session -- testdata/lab/run.sh
+      - run: LAB_PORT=1 xvfb-run -a dbus-run-session -- testdata/lab/run.sh
 
   rust:
     runs-on: ubuntu-latest

@@ -15,7 +15,8 @@
 //! copy with `window-check://linked?from=second`, and the first copy prints
 //! the link and ends with 0. A deep link to `window-check://download`
 //! downloads a file, which opens the save dialog. `WINDOW_CHECK_PORT=1` runs
-//! the window with a port.
+//! the window with a port. `WINDOW_CHECK_AGAIN=1` checks that a cookie of an
+//! earlier start in the same data directory reaches the app.
 
 use std::process::ExitCode;
 use std::sync::Arc;
@@ -48,6 +49,28 @@ async function check(name, run) {
     document.cookie = "theme=dark; path=/";
     return (await (await fetch("/cookies")).text()).includes("theme=dark");
   });
+  await check("cookieStore sets and reads a cookie", async () => {
+    await cookieStore.set("store", "2");
+    const read = await cookieStore.get("store");
+    return read?.value === "2" && (await (await fetch("/cookies")).text()).includes("store=2");
+  });
+  const earlier = await (await fetch("/earlier")).json();
+  if (earlier.expect) {
+    await check("a cookie of an earlier start reaches the app", async () => earlier.had);
+  }
+  await check("a streamed fetch arrives in parts", async () => {
+    const reader = (await fetch("/slow")).body.getReader();
+    const times = [];
+    const start = performance.now();
+    let text = "";
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      times.push(performance.now() - start);
+      text += new TextDecoder().decode(value);
+    }
+    return text === "ab" && times.length >= 2 && times[times.length - 1] - times[0] > 500;
+  });
   await check("an event stream", () => new Promise((done) => {
     const events = new EventSource("/events");
     events.onmessage = (e) => { events.close(); done(e.data === "tick"); };
@@ -59,11 +82,31 @@ async function check(name, run) {
 })();
 </script></body></html>"#;
 
+/// Whether the first page load carried the cookie of an earlier start.
+static HAD_SEEN: AtomicBool = AtomicBool::new(false);
+
 fn web(route: &mut Router) {
-    route.get("/", || async {
+    route.get("/", |headers: laravel::axum::http::HeaderMap| async move {
+        let seen = headers
+            .get(header::COOKIE)
+            .and_then(|v| v.to_str().ok())
+            .is_some_and(|cookies| cookies.contains("seen=1"));
+        HAD_SEEN.fetch_or(seen, Ordering::SeqCst);
         (
             [(header::SET_COOKIE, "seen=1; Path=/; Max-Age=600")],
             Html(PAGE),
+        )
+    });
+    // WINDOW_CHECK_AGAIN=1 says that an earlier start ran in the same data
+    // directory, so its cookie must reach the app.
+    route.get("/earlier", || async {
+        (
+            [(header::CONTENT_TYPE, "application/json")],
+            format!(
+                r#"{{"expect":{},"had":{}}}"#,
+                std::env::var_os("WINDOW_CHECK_AGAIN").is_some(),
+                HAD_SEEN.load(Ordering::SeqCst)
+            ),
         )
     });
     route.get("/json", || async {
@@ -73,6 +116,20 @@ fn web(route: &mut Router) {
         )
     });
     route.get("/go", || async { Redirect::to("/json") });
+    // A body in two parts, a second apart.
+    route.get("/slow", || async {
+        let parts = futures_util::stream::unfold(0, |part| async move {
+            match part {
+                0 => Some((Ok::<_, std::io::Error>("a"), 1)),
+                1 => {
+                    tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+                    Some((Ok("b"), 2))
+                }
+                _ => None,
+            }
+        });
+        laravel::axum::body::Body::from_stream(parts)
+    });
     route.post("/echo", |body: String| async move { body });
     route.get(
         "/cookies",
@@ -122,6 +179,10 @@ fn web(route: &mut Router) {
                 query.get("detail").map_or("", String::as_str)
             );
             if std::env::var_os("WINDOW_CHECK_STAY").is_none() {
+                // end skips the clean stop, so wait until the jar of a window
+                // with no port saves the cookies of this start: it saves 2 s
+                // after a change.
+                tokio::time::sleep(std::time::Duration::from_millis(2500)).await;
                 end(if ok { 0 } else { 1 });
             }
             // A cookie that waits to be saved: the clean stop saves it.
@@ -186,8 +247,6 @@ fn main() -> ExitCode {
                 .with_routing(|routing, _| {
                     routing.web(web);
                 })
-                // The page reads and writes these two cookies as plain
-                // values.
                 .with_ticks(|ticks, _| {
                     let ran = Arc::new(AtomicBool::new(false));
                     ticks.every(1.seconds(), move || {
@@ -199,8 +258,9 @@ fn main() -> ExitCode {
                         }
                     });
                 })
+                // The page reads and writes these cookies as plain values.
                 .with_middleware(|middleware, _| {
-                    middleware.replace(EncryptCookies::except(["seen", "theme"]));
+                    middleware.replace(EncryptCookies::except(["seen", "theme", "store"]));
                 })
         },
         assets,

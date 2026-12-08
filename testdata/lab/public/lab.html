@@ -34,6 +34,9 @@ async function check(name, fn) {
 	try { const [pass, detail] = await fn(); await report(name, pass, detail); }
 	catch (e) { await report(name, false, "error " + e); }
 }
+// port says that the window loads the app over HTTP, on a port. A no-port
+// window has no port in its origin.
+const port = location.port !== "";
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const sent = async (path = "/lab/cookie") => (await fetch(path)).text();
 const stats = async () => (await fetch("/lab/ws/stats")).json();
@@ -174,17 +177,28 @@ async function fetchChecks() {
 			resolve([res.reached === 0, "requests that reached the handler: " + res.reached]);
 		}, 2500);
 	}));
+	// With a port, the frame goes to localhost, another origin of the same
+	// server, and its URL is unreadable as a cross-origin frame's.
 	await check("a page load that redirects to another origin goes there", () => new Promise((resolve) => {
 		const frame = document.createElement("iframe");
-		frame.src = "/lab/away";
+		frame.src = port ? "/lab/away?to=" + encodeURIComponent("http://localhost:" + location.port + "/lab/target") : "/lab/away";
 		frame.style.display = "none";
 		document.body.appendChild(frame);
-		setTimeout(() => {
-			let href;
-			try { href = frame.contentWindow.location.href; } catch (e) { href = "unreadable: " + e; }
+		// The frame may take a while on a slow computer: look again until
+		// it arrives, for at most 5 seconds.
+		const started = performance.now();
+		const look = () => {
+			let href, crossOrigin = false;
+			try { href = frame.contentWindow.location.href; } catch (e) {
+				href = "unreadable: " + e;
+				crossOrigin = e.name === "SecurityError" && !/sandbox/i.test(e.message);
+			}
+			const arrived = port ? crossOrigin : href === "about:blank#away";
+			if (!arrived && performance.now() - started < 5000) return setTimeout(look, 100);
 			frame.remove();
-			resolve([href === "about:blank#away", "frame at " + href]);
-		}, 1500);
+			resolve([arrived, "frame at " + href]);
+		};
+		setTimeout(look, 100);
 	}));
 	await check("document.cookie shows XSRF-TOKEN, hides the HttpOnly session", async () => {
 		const names = document.cookie.split("; ").map((c) => c.split("=")[0]);
@@ -231,10 +245,16 @@ async function fetchChecks() {
 		worker.postMessage("go");
 		setTimeout(() => resolve([false, "timeout"]), 4000);
 	}));
-	await check("a service worker fails with a clear error", async () => {
-		if (!navigator.serviceWorker) return [true, "no navigator.serviceWorker, so apps that test for it skip it"];
-		try { await navigator.serviceWorker.register("/sw.js"); return [false, "registered"]; }
-		catch (e) { return [e.name === "NotSupportedError", e.name + ": " + e.message]; }
+	// With a port, the window is a browser on HTTP, and a service worker runs.
+	await check(port ? "a service worker registers" : "a service worker fails with a clear error", async () => {
+		if (!navigator.serviceWorker) return [!port, "no navigator.serviceWorker, so apps that test for it skip it"];
+		try {
+			const registration = await navigator.serviceWorker.register("/sw.js");
+			const scope = registration.scope;
+			const removed = await registration.unregister();
+			return [port && scope === location.origin + "/" && removed, "registered, scope " + scope + ", unregistered " + removed];
+		}
+		catch (e) { return [!port && e.name === "NotSupportedError", e.name + ": " + e.message]; }
 	});
 	await check("ticks run", async () => {
 		const res = await (await fetch("/lab/ticks")).json();

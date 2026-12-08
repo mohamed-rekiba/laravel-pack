@@ -221,7 +221,15 @@ func closeEcho(ws *websocket.Conn) {
 }
 
 // Away redirects to another origin.
-func Away(*web.Request) *web.Response { return web.Redirect("about:blank#away") }
+// Away redirects to about:blank, or to the URL in "to". A port-mode window
+// refuses an HTTP redirect to about:, as a browser does, so its check sends
+// a URL of another origin.
+func Away(r *web.Request) *web.Response {
+	if to := r.URL.Query().Get("to"); to != "" {
+		return web.Redirect(to)
+	}
+	return web.Redirect("about:blank#away")
+}
 
 func Redirect307(*web.Request) *web.Response {
 	res := web.Redirect("/lab/body")

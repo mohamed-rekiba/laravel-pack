@@ -1,10 +1,10 @@
 #!/bin/sh
-# Runs the conformance suite of the window with no port: the lab app opens
-# its window once on each binding, its page runs the checks, and the app
-# writes each result to storage/logs/lab.log. The script fails when a check
-# fails, or when the suite does not end in time.
+# Runs the conformance suite of the window, with no port by default: the lab
+# app opens its window once on each binding, its page runs the checks, and
+# the app writes each result to storage/logs/lab.log. The script fails when a
+# check fails, or when the suite does not end in time.
 #
-# Usage: testdata/lab/run.sh [binary]
+# Usage: [LAB_PORT=1] testdata/lab/run.sh [binary]
 # With no binary, it builds the lab for this computer. It needs a display.
 set -eu
 
@@ -25,6 +25,18 @@ trap 'rm -rf "$data"' EXIT
 export XDG_DATA_HOME="$data/share"
 
 bin=${1:-}
+# LAB_PORT=1 builds the lab in port mode: the window loads the app over HTTP
+# on 127.0.0.1. A copy of the lab next to it, so its replace path still
+# works, sets "port": true.
+if [ -z "$bin" ] && [ "${LAB_PORT:-}" = 1 ]; then
+	copy=$(mktemp -d "$lab/../.lab-port.XXXXXX")
+	trap 'rm -rf "$data" "$copy"' EXIT
+	cp -R "$lab/." "$copy"
+	rm -rf "$copy/dist"
+	sed 's/"port": false/"port": true/' "$lab/laravel-pack.json" >"$copy/laravel-pack.json"
+	grep -q '"port": true' "$copy/laravel-pack.json"
+	lab=$copy
+fi
 if [ -z "$bin" ]; then
 	(cd "$lab/../.." && go build -o "$data/laravel-pack" ./cmd/laravel-pack)
 	(cd "$lab" && "$data/laravel-pack" build --platform "$platform" >/dev/null)
