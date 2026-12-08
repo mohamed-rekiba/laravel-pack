@@ -77,9 +77,10 @@ func TestTheSupportOfTheNoPortMode(t *testing.T) {
 		{Go, PlatformLinux, Verified},
 		{Go, PlatformMacOS, NotVerified},
 		{Go, PlatformWindows, NotVerified},
-		// The Rust runtime library has no bridge yet: its window always has a port.
-		{Rust, PlatformLinux, NotSupported},
-		{Rust, PlatformWindows, NotSupported},
+		// The Rust bridge is built, and the conformance suite has not run on it.
+		{Rust, PlatformLinux, NotVerified},
+		{Rust, PlatformMacOS, NotVerified},
+		{Rust, PlatformWindows, NotVerified},
 		{Go, PlatformAndroid, NotSupported},
 		{Rust, PlatformIOS, NotSupported},
 	} {
@@ -111,11 +112,26 @@ func TestNoPortProblems(t *testing.T) {
 
 func TestWindowPortFalseAloneIsChecked(t *testing.T) {
 	c := parse(t, `, "window": {"port": false}`)
-	if _, stop := c.NoPortProblems(Rust); stop == nil {
-		t.Error("Rust with window.port false and no platform block: want the build to stop")
+	warnings, stop := c.NoPortProblems(Rust)
+	if stop != nil || !strings.Contains(strings.Join(warnings, "\n"), "linux") {
+		t.Errorf("Rust: warnings %q, stop %v; want a warning for Linux, which is not verified, and no stop", warnings, stop)
 	}
-	warnings, stop := c.NoPortProblems(Go)
+	warnings, stop = c.NoPortProblems(Go)
 	if stop != nil || !strings.Contains(strings.Join(warnings, "\n"), "windows") {
 		t.Errorf("Go: warnings %q, stop %v; want a warning for Windows, which is not verified, and no stop", warnings, stop)
+	}
+}
+
+func TestTheRustWindowHasNoLocalSocketYet(t *testing.T) {
+	c := parse(t, `, "window": {"port": false, "localSocket": true}`)
+	if _, stop := c.NoPortProblems(Rust); stop == nil || !strings.Contains(stop.Error(), "localSocket") {
+		t.Errorf("Rust with localSocket: stop = %v, want the build to stop", stop)
+	}
+	if _, stop := c.NoPortProblems(Go); stop != nil {
+		t.Errorf("Go with localSocket: stop = %v, want none", stop)
+	}
+	c = parse(t, `, "window": {"localSocket": true}`)
+	if _, stop := c.NoPortProblems(Rust); stop != nil {
+		t.Errorf("Rust with localSocket and a port: stop = %v, want none: the port mode ignores it", stop)
 	}
 }

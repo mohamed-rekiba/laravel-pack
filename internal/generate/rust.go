@@ -33,7 +33,10 @@ pub const ASSETS: laravel_pack::Assets = laravel_pack::Assets {
         min_width: {{.Cfg.Window.MinWidth}},
         min_height: {{.Cfg.Window.MinHeight}},
         resizable: {{.Cfg.Window.IsResizable}},
+        port: laravel_pack::Ports { linux: {{.Cfg.Port "linux"}}, macos: {{.Cfg.Port "macos"}}, windows: {{.Cfg.Port "windows"}} },
+        external_links: laravel_pack::Links::{{.Links}},
     },
+    deep_link: {{str .DeepLink}},
     categories: &[{{range $i, $c := .Categories}}{{if $i}}, {{end}}{{str $c}}{{end}}],
     icon: include_bytes!({{str (printf "../%s" .Cfg.Icon)}}),
     files: &[{{range .Files}}
@@ -55,14 +58,24 @@ func RustSource(cfg config.Config, files []string) ([]byte, error) {
 	if cfg.Linux != nil && len(cfg.Linux.Categories) > 0 {
 		categories = cfg.Linux.Categories
 	}
+	links := "Browser"
+	if !cfg.Window.ExternalLinks.Browser() {
+		links = "Window"
+	}
+	deepLink := ""
+	if cfg.DeepLink != nil {
+		deepLink = cfg.DeepLink.Scheme
+	}
 	var out strings.Builder
 	err := rustSource.Execute(&out, struct {
 		Cfg        config.Config
 		Mode       string
+		Links      string
+		DeepLink   string
 		EnvNames   []string
 		Categories []string
 		Files      []string
-	}{cfg, mode, slices.Sorted(maps.Keys(cfg.Env)), categories, files})
+	}{cfg, mode, links, deepLink, slices.Sorted(maps.Keys(cfg.Env)), categories, files})
 	if err != nil {
 		return nil, err
 	}

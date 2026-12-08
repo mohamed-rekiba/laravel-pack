@@ -57,15 +57,15 @@ func NoPortSupport(runtime Runtime, platform Platform) Support {
 	switch {
 	case platform.Mobile():
 		return NotSupported
-	// The Rust runtime library has no bridge yet: its window always has a
-	// port. See docs/rust.md.
-	case runtime == Rust:
-		return NotSupported
 	case runtime == Go && platform == PlatformLinux:
 		return Verified
 	}
 	return NotVerified
 }
+
+// hasLocalSocket reports whether the window with no port of runtime can
+// serve the app on a local socket. The Rust runtime library has none yet.
+func hasLocalSocket(runtime Runtime) bool { return runtime == Go }
 
 // LinkPolicy says where a link to another site opens: in the end user's
 // browser, or in the app's window.
@@ -145,6 +145,7 @@ func (c Config) NoPortProblems(runtime Runtime) ([]string, error) {
 	}
 	var warnings []string
 	var stops []error
+	noPort := false
 	for _, platform := range Platforms {
 		// A desktop platform takes window.port with no block of its own. A
 		// mobile platform counts only when the config names it.
@@ -158,6 +159,7 @@ func (c Config) NoPortProblems(runtime Runtime) ([]string, error) {
 		if c.Port(platform) {
 			continue
 		}
+		noPort = noPort || !platform.Mobile()
 		switch support {
 		case NotSupported:
 			stops = append(stops, fmt.Errorf("%s: the %s runtime library has no window with no port on %s yet: set %s.port to true", platform, runtime, platform, platform))
@@ -165,6 +167,9 @@ func (c Config) NoPortProblems(runtime Runtime) ([]string, error) {
 		case NotVerified:
 			warnings = append(warnings, fmt.Sprintf("%s: the window with no port is %s for the %s runtime library: test the app there, or set %s.port to true", platform, support, runtime, platform))
 		}
+	}
+	if noPort && c.Window.LocalSocket && !hasLocalSocket(runtime) {
+		stops = append(stops, fmt.Errorf("window.localSocket: the %s runtime library has no local socket yet: set it to false", runtime))
 	}
 	return warnings, errors.Join(stops...)
 }

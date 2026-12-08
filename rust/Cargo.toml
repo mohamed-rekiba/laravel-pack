@@ -47,3 +47,7 @@ futures-util = { version = "0.3", default-features = false, features = ["sink"],
 [dev-dependencies]
 axum = { version = "0.8", features = ["ws"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
+
+[[example]]
+name = "window"
+required-features = ["desktop"]

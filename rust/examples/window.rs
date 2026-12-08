@@ -1,0 +1,138 @@
+//! A check of the window with no port, in a real webview. The page runs its
+//! checks through the bridge, then reports to /report, which prints the
+//! result and ends the process with 0 when each check passed.
+//!
+//! Run it with a data directory of its own, which holds a `.env` with
+//! `APP_KEY`, so it does not touch the keychain:
+//!
+//! ```text
+//! APP_BASE_PATH=/tmp/window-check XDG_DATA_HOME=/tmp/window-check/share \
+//!     cargo run --example window --features desktop
+//! ```
+
+use std::process::ExitCode;
+
+use laravel::Application;
+use laravel::axum::extract::Query;
+use laravel::axum::http::header;
+use laravel::axum::response::{Html, IntoResponse, Redirect};
+use laravel::cookie::EncryptCookies;
+use laravel::routing::Router;
+use laravel_pack::{Assets, Links, Mode, Ports, Window};
+
+const PAGE: &str = r#"<!doctype html>
+<html><head><meta charset="utf-8"><title>window check</title></head>
+<body><pre id="out"></pre><script>
+const results = {};
+async function check(name, run) {
+  try { results[name] = (await run()) === true ? "ok" : "failed"; }
+  catch (error) { results[name] = "error: " + error; }
+}
+(async () => {
+  await check("fetch", async () => (await (await fetch("/json")).json()).ok === true);
+  await check("a redirect is followed", async () => (await (await fetch("/go")).json()).ok === true);
+  await check("a POST body reaches the app", async () =>
+    (await (await fetch("/echo", {method: "POST", body: "hello"})).text()) === "hello");
+  await check("a cookie of the app is visible to JS", async () => document.cookie.includes("seen=1"));
+  await check("document.cookie reaches the app", async () => {
+    document.cookie = "theme=dark; path=/";
+    return (await (await fetch("/cookies")).text()).includes("theme=dark");
+  });
+  await check("an event stream", () => new Promise((done) => {
+    const events = new EventSource("/events");
+    events.onmessage = (e) => { events.close(); done(e.data === "tick"); };
+    setTimeout(() => done(false), 5000);
+  }));
+  const failed = Object.entries(results).filter(([, r]) => r !== "ok");
+  document.getElementById("out").textContent = JSON.stringify(results, null, 2);
+  location.href = "/report?ok=" + (failed.length === 0) + "&detail=" + encodeURIComponent(JSON.stringify(results));
+})();
+</script></body></html>"#;
+
+fn web(route: &mut Router) {
+    route.get("/", || async {
+        ([(header::SET_COOKIE, "seen=1; Path=/")], Html(PAGE))
+    });
+    route.get("/json", || async {
+        (
+            [(header::CONTENT_TYPE, "application/json")],
+            r#"{"ok":true}"#,
+        )
+    });
+    route.get("/go", || async { Redirect::to("/json") });
+    route.post("/echo", |body: String| async move { body });
+    route.get(
+        "/cookies",
+        |headers: laravel::axum::http::HeaderMap| async move {
+            headers
+                .get(header::COOKIE)
+                .and_then(|v| v.to_str().ok())
+                .unwrap_or_default()
+                .to_owned()
+        },
+    );
+    route.get("/events", || async {
+        (
+            [(header::CONTENT_TYPE, "text/event-stream")],
+            "data: tick\n\n",
+        )
+            .into_response()
+    });
+    route.get(
+        "/report",
+        |Query(query): Query<std::collections::HashMap<String, String>>| async move {
+            let ok = query.get("ok").is_some_and(|ok| ok == "true");
+            eprintln!(
+                "window check: {}",
+                query.get("detail").map_or("", String::as_str)
+            );
+            std::process::exit(if ok { 0 } else { 1 });
+            #[allow(unreachable_code)]
+            ""
+        },
+    );
+}
+
+const ASSETS: Assets = Assets {
+    name: "Window check",
+    slug: "window-check",
+    identifier: "dev.laravelpack.windowcheck",
+    description: "",
+    mode: Mode::Desktop,
+    env: &[("APP_ENV", "local"), ("LOG_CHANNEL", "stderr")],
+    window: Window {
+        title: "Window check",
+        width: 800,
+        height: 600,
+        min_width: 0,
+        min_height: 0,
+        resizable: true,
+        port: Ports {
+            linux: false,
+            macos: false,
+            windows: false,
+        },
+        external_links: Links::Browser,
+    },
+    deep_link: "",
+    categories: &["Utility"],
+    icon: &[],
+    files: &[],
+};
+
+fn main() -> ExitCode {
+    laravel_pack::run(
+        || {
+            Application::configure()
+                .with_routing(|routing, _| {
+                    routing.web(web);
+                })
+                // The page reads and writes these two cookies as plain
+                // values.
+                .with_middleware(|middleware, _| {
+                    middleware.replace(EncryptCookies::except(["seen", "theme"]));
+                })
+        },
+        ASSETS,
+    )
+}

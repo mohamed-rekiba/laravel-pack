@@ -12,7 +12,8 @@ func TestRustSourceEmbedsEachFileAndTheConfig(t *testing.T) {
 	cfg := parse(t, `{"name": "Notes \"Pro\" \\ ملاحظات", "slug": "notes", "version": "1.0.0",
 		"identifier": "com.example.notes", "icon": "resources/images/app-icon.png", "mode": "desktop",
 		"env": {"DB_CONNECTION": "sqlite", "APP_ENV": "production"},
-		"window": {"minWidth": 640, "resizable": false}}`)
+		"window": {"minWidth": 640, "resizable": false, "port": false, "externalLinks": "window"},
+		"macos": {"port": true}, "deepLink": {"scheme": "notes"}}`)
 	src, err := RustSource(cfg, []string{"public/build/manifest.json", "resources/views/app.html"})
 	if err != nil {
 		t.Fatal(err)
@@ -25,6 +26,9 @@ func TestRustSourceEmbedsEachFileAndTheConfig(t *testing.T) {
 		`env: &[("APP_ENV", "production"), ("DB_CONNECTION", "sqlite")],`,
 		`title: "Notes \"Pro\" \\ ملاحظات",`,
 		"width: 1280,", "height: 800,", "min_width: 640,", "min_height: 0,", "resizable: false,",
+		"port: laravel_pack::Ports { linux: false, macos: true, windows: false },",
+		"external_links: laravel_pack::Links::Window,",
+		`deep_link: "notes",`,
 		`categories: &["Utility"],`,
 		`icon: include_bytes!("../resources/images/app-icon.png"),`,
 		`("public/build/manifest.json", include_bytes!("../public/build/manifest.json")),`,
@@ -45,7 +49,9 @@ func TestRustSourceInEmbedModeTakesTheLinuxCategories(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for _, want := range []string{"mode: laravel_pack::Mode::Embed,", `categories: &["Office", "Utility"],`, "env: &[],", "files: &[],"} {
+	for _, want := range []string{"mode: laravel_pack::Mode::Embed,", `categories: &["Office", "Utility"],`, "env: &[],", "files: &[],",
+		"port: laravel_pack::Ports { linux: true, macos: true, windows: true },",
+		"external_links: laravel_pack::Links::Browser,", `deep_link: "",`} {
 		if !strings.Contains(string(src), want) {
 			t.Errorf("source = %s\nwant %s", src, want)
 		}
