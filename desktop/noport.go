@@ -93,6 +93,7 @@ func runNoPort(app *pack.App) int {
 			h.openWindow(start)
 		}
 	})
+	pack.UseLoader(h.load)
 	h.ui.Event.OnApplicationEvent(events.Common.ApplicationLaunchedWithUrl, func(event *application.ApplicationEvent) {
 		h.deepLink(event.Context().URL())
 	})
@@ -251,10 +252,14 @@ func (h *wailsHost) deepLink(link string) {
 	if started {
 		return
 	}
-	path := deepLinkPath(h.cfg, link)
-	if path == "" {
-		return
+	if path := deepLinkPath(h.cfg, link); path != "" {
+		h.load(path)
 	}
+}
+
+// load loads a path of the app in the main window, and brings the window
+// forward. A deep link and a loopback sign-in end here.
+func (h *wailsHost) load(path string) {
 	window := h.main()
 	if window == nil {
 		h.openWindow(path)

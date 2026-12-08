@@ -182,6 +182,12 @@ A request on the local socket goes to the app's handler with the host `localhost
 | macOS | `CFBundleURLTypes` in the app bundle's `Info.plist` |
 | Windows | `HKEY_CURRENT_USER\Software\Classes\<scheme>`, which the app writes on start |
 
+## Loopback sign-in
+
+`pack.Loopback(path)` opens an address on `127.0.0.1`, on a free port, and returns `http://127.0.0.1:<port><path>`. The address answers one `GET` of the path whose `Host` is the address. It answers the browser with a page that says to close the tab, loads the path and query in the main window as a page load, and closes. Any other request gets `404`. With no such request in 10 minutes, the address closes. See [Sign-in with OAuth](oauth.md).
+
+The window with no port gives `pack` the function that loads a path. In any other mode, `pack.Loopback` returns `pack.ErrNoWindow`.
+
 ## The life of the window
 
 The Go window runs inside the console command `laravel-pack:window`. The command is long-running and has ticks, so the framework runs the app's ticks while the window is open.

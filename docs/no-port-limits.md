@@ -20,7 +20,7 @@ A service worker can't run on a custom scheme in WebKit, and the bridge refuses 
 
 ## OAuth providers that need a loopback address
 
-Google and Microsoft Entra accept, for a desktop app, a redirect to `http://127.0.0.1:<port>` and not to a custom URL scheme. For these, the window opens a loopback address for one sign-in and closes it after the one request. See [Sign-in with OAuth](oauth.md).
+Google and Microsoft Entra accept, for a desktop app, a redirect to `http://127.0.0.1:<port>` and not to a custom URL scheme. For these, `pack.Loopback` opens a loopback address for one sign-in, and closes it after the one request. See [Sign-in with OAuth](oauth.md).
 
 ## The shim's reach
 

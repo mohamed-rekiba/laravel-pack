@@ -147,6 +147,14 @@ _Avoid_: tunnel, pipe
 A Unix socket, or a named pipe on Windows, where a program on the same computer reaches the app with no port.
 _Avoid_: IPC socket
 
+**Deep link**
+A URL of the app's own scheme, such as `notes://auth/callback`, which the OS gives to the app, and which the window loads as a page of the app.
+_Avoid_: custom URL, protocol handler
+
+**Loopback sign-in**
+An OAuth sign-in whose redirect goes to an address on `127.0.0.1` that the app opens for one request.
+_Avoid_: localhost server, callback server
+
 **Conformance suite**
 The lab app in `testdata/lab` and its checks, which say whether the no-port mode works on a platform.
 _Avoid_: lab tests, e2e
