@@ -70,4 +70,32 @@ if ! grep -q '"name":"remember across starts".*an earlier start' "$log" 2>/dev/n
 	echo "run.sh: the second start lost the session of the first" >&2
 	status=1
 fi
+# A deep link that starts the app opens the window on its path. A deep link to
+# the open app goes from the later copy to the first one, which loads it.
+rm -f "$log"
+APP_BASE_PATH="$data" "$bin" "laravel-pack-lab://lab/linked?from=start" &
+pid=$!
+waited=0
+until grep -q '"deep link","from":"start"' "$log" 2>/dev/null; do
+	waited=$((waited + 1))
+	if [ "$waited" -gt 60 ]; then break; fi
+	sleep 1
+done
+APP_BASE_PATH="$data" "$bin" "laravel-pack-lab://lab/linked?from=later" || true
+waited=0
+until grep -q '"deep link","from":"later"' "$log" 2>/dev/null; do
+	waited=$((waited + 1))
+	if [ "$waited" -gt 30 ]; then break; fi
+	sleep 1
+done
+kill -TERM "$pid" 2>/dev/null || true
+wait "$pid" || true
+echo "== deep links"
+cat "$log" 2>/dev/null || true
+for from in start later; do
+	if ! grep -q "\"deep link\",\"from\":\"$from\"" "$log" 2>/dev/null; then
+		echo "run.sh: the deep link from the $from did not load in the window" >&2
+		status=1
+	fi
+done
 exit "$status"

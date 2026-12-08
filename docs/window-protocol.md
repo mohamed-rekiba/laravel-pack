@@ -181,6 +181,8 @@ A request on the local socket goes to the app's handler with the host `localhost
 
 `deepLink.scheme` in the config registers a URL scheme for the app, such as `notes`. The OS starts the app, or sends the URL to the copy that runs, for a URL such as `notes://auth/callback?code=1`. The window loads the path and query, `/auth/callback?code=1`, as a page load. See [Sign-in with OAuth](oauth.md).
 
+This holds in each mode, with a port or without, in both runtime libraries. One copy of the app runs at a time: a later copy gives its deep link to the first one and ends. Go uses the single-instance lock of Wails. Rust uses a lock file and a local socket or named pipe in the data directory: see [the Rust runtime library](rust.md). With a port, the first window opens on `/_laravel-pack/open`, which sets the launch cookie and then redirects to the path of the deep link.
+
 | Platform | Where the scheme is registered |
 |---|---|
 | Linux | `MimeType=x-scheme-handler/<scheme>` in the desktop entry |

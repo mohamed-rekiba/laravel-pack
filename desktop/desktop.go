@@ -81,14 +81,15 @@ func runPort(app *pack.App) int {
 	ctx, stop := context.WithCancel(context.Background())
 	defer stop()
 
-	cfg := app.Config
-	ui := application.New(application.Options{
-		Name: cfg.Name,
-		Icon: app.Icon,
-		// GTK uses the app ID as the Wayland app ID, which must match the file
-		// name of the desktop entry.
-		Linux: application.LinuxOptions{ApplicationID: cfg.Identifier},
-	})
+	h := &wailsHost{
+		cfg:     app.Config,
+		openURL: func(path string) string { return url + launch.OpenPath(path) },
+		pageURL: func(path string) string { return url + path },
+	}
+	ui := newUI(app, h, nil)
+	// server.Run reads os.Args, and would take a deep link for the name of a
+	// command. newUI has taken the link already.
+	os.Args = os.Args[:1]
 	served := make(chan error, 1)
 	// Quit before the event loop runs does nothing, so the server starts only
 	// once the loop can take the Quit that follows a server that stops.
@@ -99,7 +100,7 @@ func runPort(app *pack.App) int {
 		}()
 		go func() {
 			if native.WaitUntilUp(ctx, url+"/up") == nil {
-				ui.Window.NewWithOptions(windowOptions(cfg, url+launch.OpenPath()))
+				h.openFirst()
 			}
 		}()
 	})

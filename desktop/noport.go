@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log"
+	"net/http"
 	"net/url"
 	"os"
 	"os/signal"
@@ -60,7 +61,8 @@ func runNoPort(app *pack.App) int {
 	cookies := openJar(filepath.Join(app.DataDir, "storage", "window-cookies"), seal, open)
 
 	cfg := app.Config
-	h := &wailsHost{cfg: cfg}
+	samePath := func(path string) string { return path }
+	h := &wailsHost{cfg: cfg, openURL: samePath, pageURL: samePath}
 	b := newBridge(server, cookies, h, options{
 		appOrigin:       appOrigin,
 		pageOrigin:      pageOrigin,
@@ -68,35 +70,11 @@ func runNoPort(app *pack.App) int {
 		dropConditional: dropConditional,
 		externalLinks:   cfg.Window.ExternalLinks,
 	})
-	h.ui = application.New(application.Options{
-		Name:   cfg.Name,
-		Icon:   app.Icon,
-		Linux:  application.LinuxOptions{ApplicationID: cfg.Identifier},
-		Assets: application.AssetOptions{Handler: b, DisableLogging: !debug},
-		// One copy of the app at a time: two would write the same cookie
-		// file. A second start gives its deep link to the first.
-		SingleInstance: &application.SingleInstanceOptions{
-			UniqueID:               cfg.Identifier,
-			OnSecondInstanceLaunch: h.secondLaunch,
-		},
-	})
-	start := "/"
-	if len(os.Args) == 2 {
-		if path := deepLinkPath(cfg, os.Args[1]); path != "" {
-			start, h.startLink = path, os.Args[1]
-		}
-	}
+	newUI(app, h, b)
 	h.ui.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
-		// On macOS the deep link comes as an event, which may have opened
-		// the window already.
-		if h.main() == nil {
-			h.openWindow(start)
-		}
+		h.openFirst()
 	})
 	pack.UseLoader(h.load)
-	h.ui.Event.OnApplicationEvent(events.Common.ApplicationLaunchedWithUrl, func(event *application.ApplicationEvent) {
-		h.deepLink(event.Context().URL())
-	})
 
 	window.run = func(ctx context.Context) error {
 		// Ctrl+C or SIGTERM closes the window, and the app stops cleanly.
@@ -161,6 +139,38 @@ func deepLinkPath(cfg config.Config, link string) string {
 	return target.RequestURI()
 }
 
+// newUI makes the Wails app of the window, for each mode. One copy of the
+// app runs at a time: a later start gives its deep link to the first copy,
+// or brings its window to the front. The first window opens on the path of
+// the deep link that started the app, else on /.
+func newUI(app *pack.App, h *wailsHost, assets http.Handler) *application.App {
+	cfg := app.Config
+	h.start = "/"
+	if len(os.Args) == 2 {
+		if path := deepLinkPath(cfg, os.Args[1]); path != "" {
+			h.start, h.startLink = path, os.Args[1]
+		}
+	}
+	h.ui = application.New(application.Options{
+		Name: cfg.Name,
+		Icon: app.Icon,
+		// GTK uses the app ID as the Wayland app ID, which must match the file
+		// name of the desktop entry.
+		Linux:  application.LinuxOptions{ApplicationID: cfg.Identifier},
+		Assets: application.AssetOptions{Handler: assets, DisableLogging: !debug},
+		SingleInstance: &application.SingleInstanceOptions{
+			UniqueID:               cfg.Identifier,
+			OnSecondInstanceLaunch: h.secondLaunch,
+		},
+	})
+	// On macOS a deep link comes as an event, also the one that starts the
+	// app.
+	h.ui.Event.OnApplicationEvent(events.Common.ApplicationLaunchedWithUrl, func(event *application.ApplicationEvent) {
+		h.deepLink(event.Context().URL())
+	})
+	return h.ui
+}
+
 // windowCommand runs the window. It is long-running and has ticks, so the
 // framework runs the app's ticks while the window is open.
 type windowCommand struct {
@@ -190,9 +200,17 @@ func (p windowPackage) Register(app *laravel.Registrar) error {
 type wailsHost struct {
 	ui  *application.App
 	cfg config.Config
+	// openURL is the URL of a new window on a path of the app, and pageURL
+	// the URL of the path in an open window. With a port, a new window first
+	// gets the launch secret.
+	openURL, pageURL func(path string) string
 
 	mu    sync.Mutex
 	first application.Window
+	// opened says that the first window opened. Until then, a deep link
+	// changes start, the path that the first window opens on.
+	opened bool
+	start  string
 	// startLink is the deep link that started the app. Wails also sends it
 	// as an event on Linux and Windows, and the window loads it only once:
 	// an OAuth code works once.
@@ -205,8 +223,19 @@ func (h *wailsHost) exec(js string) {
 	}
 }
 
+// openFirst opens the first window, on start.
+func (h *wailsHost) openFirst() {
+	h.mu.Lock()
+	h.opened = true
+	start := h.start
+	h.mu.Unlock()
+	if h.main() == nil {
+		h.openWindow(start)
+	}
+}
+
 func (h *wailsHost) openWindow(path string) {
-	window := h.ui.Window.NewWithOptions(windowOptions(h.cfg, path))
+	window := h.ui.Window.NewWithOptions(windowOptions(h.cfg, h.openURL(path)))
 	h.mu.Lock()
 	if h.first == nil {
 		h.first = window
@@ -260,12 +289,19 @@ func (h *wailsHost) deepLink(link string) {
 // load loads a path of the app in the main window, and brings the window
 // forward. A deep link and a loopback sign-in end here.
 func (h *wailsHost) load(path string) {
+	h.mu.Lock()
+	if !h.opened {
+		h.start = path
+		h.mu.Unlock()
+		return
+	}
+	h.mu.Unlock()
 	window := h.main()
 	if window == nil {
 		h.openWindow(path)
 		return
 	}
-	window.SetURL(path)
+	window.SetURL(h.pageURL(path))
 	window.UnMinimise()
 	window.Show()
 	window.Focus()

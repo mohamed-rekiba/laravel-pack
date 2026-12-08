@@ -42,6 +42,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 	route.Post("/lab/r307", lab.Redirect307)
 	route.Handle("POST /lab/body", lab.Body)
 	route.Get("/lab/ticks", lab.Ticks)
+	route.Get("/lab/linked", lab.Linked)
 
 	route.Fallback(func(*web.Request) *web.Response {
 		return web.Abort(http.StatusNotFound)

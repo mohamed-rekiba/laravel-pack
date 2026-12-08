@@ -5,6 +5,8 @@ import (
 	"crypto/subtle"
 	"encoding/hex"
 	"net/http"
+	"net/url"
+	"strings"
 
 	"go.laravel.com/web"
 )
@@ -38,17 +40,21 @@ func NewLaunchSecret() (LaunchSecret, error) {
 // Value is the launch secret.
 func (l LaunchSecret) Value() string { return l.secret }
 
-// OpenPath is the first path that the window loads. It holds the secret.
-func (l LaunchSecret) OpenPath() string { return openPath + "?secret=" + l.secret }
+// OpenPath is the first path that the window loads. It holds the secret,
+// and next, the path of the app that the window goes to.
+func (l LaunchSecret) OpenPath(next string) string {
+	return openPath + "?" + url.Values{"secret": {l.secret}, "next": {next}}.Encode()
+}
 
 // Handle answers 403 to a request without the launch secret. A request for
-// OpenPath with the secret gets the cookie and a redirect to /.
+// OpenPath with the secret gets the cookie and a redirect to its next path,
+// when that is a path of the app, else to /.
 func (l LaunchSecret) Handle(r *web.Request, next web.Next) *web.Response {
 	if r.URL.Path == openPath {
 		if !l.matches(r.URL.Query().Get("secret")) {
 			return web.Abort(http.StatusForbidden)
 		}
-		return web.Redirect("/").WithCookie(&http.Cookie{
+		return web.Redirect(appPath(r.URL.Query().Get("next"))).WithCookie(&http.Cookie{
 			Name:     LaunchCookie,
 			Value:    l.secret,
 			Path:     "/",
@@ -60,6 +66,15 @@ func (l LaunchSecret) Handle(r *web.Request, next web.Next) *web.Response {
 		return next(r)
 	}
 	return web.Abort(http.StatusForbidden)
+}
+
+// appPath returns next when it is a path of the app, which starts with one
+// "/", so the redirect stays on the app's origin. Else it returns "/".
+func appPath(next string) string {
+	if !strings.HasPrefix(next, "/") || strings.HasPrefix(next, "//") || strings.HasPrefix(next, `/\`) {
+		return "/"
+	}
+	return next
 }
 
 func (l LaunchSecret) matches(value string) bool {

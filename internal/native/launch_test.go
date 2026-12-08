@@ -38,7 +38,7 @@ func TestLaunchSecretOpensTheWindowOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	res := answer(t, launch, httptest.NewRequest(http.MethodGet, launch.OpenPath(), nil))
+	res := answer(t, launch, httptest.NewRequest(http.MethodGet, launch.OpenPath("/"), nil))
 	if res.Status != http.StatusFound && res.Status != http.StatusSeeOther {
 		t.Fatalf("status = %d, want a redirect", res.Status)
 	}
@@ -61,9 +61,27 @@ func TestLaunchSecretOpensTheWindowOnce(t *testing.T) {
 		t.Errorf("a request with the cookie got %d %q, want the app", res.Status, res.Body)
 	}
 
-	wrongOpen := httptest.NewRequest(http.MethodGet, strings.Replace(launch.OpenPath(), "secret=", "secret=x", 1), nil)
+	wrongOpen := httptest.NewRequest(http.MethodGet, strings.Replace(launch.OpenPath("/"), "secret=", "secret=x", 1), nil)
 	if res := answer(t, launch, wrongOpen); res.Status != http.StatusForbidden {
 		t.Errorf("open with a wrong secret = %d, want 403", res.Status)
+	}
+}
+
+func TestLaunchSecretOpensTheWindowOnThePathOfTheApp(t *testing.T) {
+	launch, err := NewLaunchSecret()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for next, want := range map[string]string{
+		"/auth/callback?code=1&state=a b": "/auth/callback?code=1&state=a b",
+		"//example.com/":                  "/",
+		`/\example.com/`:                  "/",
+		"https://example.com/":            "/",
+	} {
+		res := answer(t, launch, httptest.NewRequest(http.MethodGet, launch.OpenPath(next), nil))
+		if got := res.Header.Get("Location"); got != want {
+			t.Errorf("open on %q: Location = %q, want %q", next, got, want)
+		}
 	}
 }
 

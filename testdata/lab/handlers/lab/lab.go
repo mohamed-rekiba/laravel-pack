@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -248,6 +249,13 @@ var Tick = laravel.Tick{
 		line := fmt.Sprintf("tick %d at %s, host kind %d, command %s\n", n, time.Now().Format(time.TimeOnly), host.Kind, host.Command)
 		return os.WriteFile("storage/logs/ticks.log", []byte(line), 0o600)
 	},
+}
+
+// Linked is the target of the lab's deep links. It writes where the link
+// came from: the start of the app, or a later copy.
+func Linked(r *web.Request) *web.Response {
+	lab(`{"name":"deep link","from":` + strconv.Quote(r.URL.Query().Get("from")) + `}`)
+	return web.Text("linked")
 }
 
 func Ticks(*web.Request) *web.Response { return web.JSON(map[string]any{"ticks": ticks.Load()}) }
