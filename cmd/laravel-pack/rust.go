@@ -290,11 +290,16 @@ func planRustRuntime(dir string, dep *cargoDependency) (step, string) {
 	return step{"keep", "Cargo.toml", "it has the optional " + rustCrate + " dependency", nil}, ""
 }
 
-// rustFiles lists the files that the binary of a Rust app embeds: the assets
-// folder and the views, as paths with slashes from the root of the app.
+// rustFiles lists the files that the binary of a Rust app embeds: the views,
+// and the assets folder when the config embeds it, as paths with slashes from
+// the root of the app.
 func rustFiles(dir string, cfg config.Config) ([]string, error) {
 	var list []string
-	for _, root := range []string{cfg.Assets.Dir, rustViews} {
+	roots := []string{rustViews}
+	if cfg.Assets.Embed {
+		roots = []string{cfg.Assets.Dir, rustViews}
+	}
+	for _, root := range roots {
 		err := filepath.WalkDir(filepath.Join(dir, filepath.FromSlash(root)), func(path string, d fs.DirEntry, err error) error {
 			if errors.Is(err, fs.ErrNotExist) && root == rustViews {
 				return fs.SkipAll

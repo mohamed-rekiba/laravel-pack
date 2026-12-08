@@ -41,10 +41,15 @@ func init() {
 }
 `))
 
-// Source returns the generated file for cfg: it embeds the assets folder, the
-// config, and the app icon, and in desktop mode turns on the window.
+// Source returns the generated file for cfg: it embeds the config, the app
+// icon and the env file when there are, and the assets folder when
+// cfg.Assets.Embed is true. For a desktop app it turns on the window.
 func Source(cfg config.Config) ([]byte, error) {
-	patterns := []string{embedPattern("all:" + cfg.Assets.Dir), embedPattern(config.File)}
+	var patterns []string
+	if cfg.Assets.Embed {
+		patterns = append(patterns, embedPattern("all:"+cfg.Assets.Dir))
+	}
+	patterns = append(patterns, embedPattern(config.File))
 	if cfg.Icon != "" {
 		patterns = append(patterns, embedPattern(cfg.Icon))
 	}

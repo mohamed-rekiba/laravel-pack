@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/mohamed-rekiba/laravel-pack/internal/config"
 	"github.com/mohamed-rekiba/laravel-pack/internal/generate"
 )
 
@@ -260,7 +261,7 @@ func TestBuildBuildsARustApp(t *testing.T) {
 	unsetEnv(t, "RUSTFLAGS")
 	unsetEnv(t, "CARGO_ENCODED_RUSTFLAGS")
 	fakeCargo(t, &cargoDependency{Name: "laravel-pack", Req: "^0.3.0", Optional: true}, "x86_64-unknown-linux-gnu")
-	dir := rustBuildApp(t, `, "window": {}, "publisher": "Example <dev@example.com>", "linux": {"targets": ["binary", "rpm"]}`)
+	dir := rustBuildApp(t, `, "window": {}, "assets": {"embed": true}, "publisher": "Example <dev@example.com>", "linux": {"targets": ["binary", "rpm"]}`)
 
 	code, stdout, stderr := runCLI(t, dir, "build")
 	if code != 0 {
@@ -517,4 +518,33 @@ func TestSetsBuildRustflags(t *testing.T) {
 			t.Errorf("%s: setsBuildRustflags = %v, want %v", name, got, tc.want)
 		}
 	}
+}
+
+func TestTheRustFileEmbedsTheAssetsFolderOnlyWhenTheConfigSaysSo(t *testing.T) {
+	dir := rustBuildApp(t, `, "window": {}`)
+	if err := os.MkdirAll(filepath.Join(dir, "resources", "views"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "resources", "views", "app.html"), []byte("<html>"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := config.Parse(must(os.ReadFile(filepath.Join(dir, config.File))))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := writeRustSource(dir, cfg); err != nil {
+		t.Fatal(err)
+	}
+	gen := string(must(os.ReadFile(filepath.Join(dir, filepath.FromSlash(generate.RustFile)))))
+	if strings.Contains(gen, `"public/`) || !strings.Contains(gen, `("resources/views/app.html", include_bytes!(`) {
+		t.Errorf("generated file = %s\nwant the views, and no file of public/", gen)
+	}
+}
+
+// must returns v, or panics on err. For test setup only.
+func must[T any](v T, err error) T {
+	if err != nil {
+		panic(err)
+	}
+	return v
 }
