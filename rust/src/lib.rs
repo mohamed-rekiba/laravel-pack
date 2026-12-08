@@ -44,6 +44,30 @@ pub struct Window {
     pub min_width: u32,
     pub min_height: u32,
     pub resizable: bool,
+    /// Whether the window reaches the app on a port of 127.0.0.1, for each
+    /// desktop OS. With no port, the window loads a custom scheme, and a
+    /// bridge in the process hands each request to the app. See
+    /// docs/window-protocol.md.
+    pub port: Ports,
+    /// Where a link to another site opens, in the window with no port.
+    pub external_links: Links,
+}
+
+/// A value for each desktop OS. The OS that runs the app picks its own.
+#[derive(Clone, Copy, Debug)]
+pub struct Ports {
+    pub linux: bool,
+    pub macos: bool,
+    pub windows: bool,
+}
+
+/// Where a link to another site opens.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Links {
+    /// In the end user's browser. The window stays on the app.
+    Browser,
+    /// In the window.
+    Window,
 }
 
 /// The config and the embedded files of the app. The CLI writes one in
@@ -59,6 +83,9 @@ pub struct Assets {
     /// nor `.env` in the data directory sets it.
     pub env: &'static [(&'static str, &'static str)],
     pub window: Window,
+    /// The URL scheme of the app's deep links, such as `notes`, or "" for
+    /// none.
+    pub deep_link: &'static str,
     /// The Linux desktop entry categories.
     pub categories: &'static [&'static str],
     /// The app icon, a square PNG.
@@ -89,22 +116,45 @@ where
             return ExitCode::FAILURE;
         }
     };
-    if !desktop || std::env::args_os().len() > 1 {
+    if !desktop || !opens_window(&assets) {
         return configure().run();
     }
-    desktop_run(configure, assets, &dir)
+    // Laravel would read a deep link argument as the name of a command. So
+    // the app starts again with no argument, and the path in START_PATH.
+    if let Some(link) = std::env::args().nth(1) {
+        let path = deep_link_path(assets.deep_link, &link).unwrap_or_else(|| "/".to_owned());
+        return platform::restart(START_PATH, &path);
+    }
+    let start = take_start_path();
+    desktop_run(configure, assets, &dir, start)
+}
+
+/// The variable that carries the start path of a deep link to the app's
+/// second start.
+const START_PATH: &str = "LARAVEL_PACK_START_PATH";
+
+/// The start path that the first start of the app passed, or `/`. It removes
+/// the variable, so the app does not see it.
+fn take_start_path() -> String {
+    let path = std::env::var(START_PATH)
+        .ok()
+        .filter(|path| path.starts_with('/'));
+    // SAFETY: `run` calls this before any thread of its own starts, as its
+    // docs ask of the caller.
+    unsafe { std::env::remove_var(START_PATH) };
+    path.unwrap_or_else(|| "/".to_owned())
 }
 
 #[cfg(feature = "desktop")]
-fn desktop_run<F>(configure: F, assets: Assets, dir: &Path) -> ExitCode
+fn desktop_run<F>(configure: F, assets: Assets, dir: &Path, start: String) -> ExitCode
 where
     F: FnOnce() -> ApplicationBuilder + Send + 'static,
 {
-    window::run(configure, assets, dir)
+    window::run(configure, assets, dir, start)
 }
 
 #[cfg(not(feature = "desktop"))]
-fn desktop_run<F>(_: F, _: Assets, _: &Path) -> ExitCode
+fn desktop_run<F>(_: F, _: Assets, _: &Path, _: String) -> ExitCode
 where
     F: FnOnce() -> ApplicationBuilder + Send + 'static,
 {
@@ -112,6 +162,39 @@ where
         "laravel-pack: the config is in desktop mode, but the app was built without the desktop feature: build it with laravel-pack build"
     );
     ExitCode::FAILURE
+}
+
+/// Whether the process opens the window: it has no argument, or only a deep
+/// link of the app, which the OS passes when the end user opens one. Any other
+/// argument runs a console command.
+fn opens_window(assets: &Assets) -> bool {
+    let mut args = std::env::args().skip(1);
+    match (args.next(), args.next()) {
+        (None, _) => true,
+        (Some(link), None) => deep_link_path(assets.deep_link, &link).is_some(),
+        _ => false,
+    }
+}
+
+/// The path in the app of a URL of the deep link scheme, or None.
+/// `notes://auth/callback?code=1` is `/auth/callback?code=1`.
+pub(crate) fn deep_link_path(scheme: &str, link: &str) -> Option<String> {
+    let (given, rest) = link.split_once(':')?;
+    if scheme.is_empty() || !given.eq_ignore_ascii_case(scheme) {
+        return None;
+    }
+    let rest = rest.trim_start_matches('/');
+    let (path, query) = match rest.split_once('?') {
+        Some((path, query)) => (path, Some(query)),
+        None => (rest, None),
+    };
+    let path = path.split('#').next().unwrap_or_default();
+    let mut out = format!("/{path}");
+    if let Some(query) = query {
+        out.push('?');
+        out.push_str(query.split('#').next().unwrap_or_default());
+    }
+    Some(out)
 }
 
 /// Finds the data directory, writes the embedded files to it, and sets the
@@ -168,5 +251,25 @@ mod tests {
         // SAFETY: this test is the only one that reads APP_BASE_PATH.
         unsafe { std::env::remove_var("APP_BASE_PATH") };
         assert_eq!(dir, PathBuf::from("/srv/notes"));
+    }
+
+    #[test]
+    fn a_deep_link_is_a_path_of_the_app() {
+        for (link, want) in [
+            (
+                "notes://auth/callback?code=1",
+                Some("/auth/callback?code=1"),
+            ),
+            ("NOTES://auth/callback", Some("/auth/callback")),
+            ("notes:auth", Some("/auth")),
+            ("notes:///settings", Some("/settings")),
+            ("notes://", Some("/")),
+            ("notes://a/b?x=1#top", Some("/a/b?x=1")),
+            ("other://auth", None),
+            ("migrate", None),
+        ] {
+            assert_eq!(deep_link_path("notes", link).as_deref(), want, "{link}");
+        }
+        assert_eq!(deep_link_path("", "notes://auth"), None);
     }
 }

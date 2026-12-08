@@ -25,7 +25,24 @@ mod desktop {
     use tao::platform::unix::{EventLoopBuilderExtUnix, WindowExtUnix};
     use wry::{WebView, WebViewBuilder, WebViewBuilderExtUnix};
 
-    use crate::Assets;
+    use crate::{Assets, Ports};
+
+    /// WebKitGTK serves the custom scheme on this origin.
+    pub(crate) const PAGE_ORIGIN: &str = "laravel-pack://localhost";
+    /// The origin of the app's requests through the bridge.
+    pub(crate) const APP_ORIGIN: &str = "http://localhost";
+
+    /// Whether the bridge removes If-None-Match and If-Modified-Since. WebKitGTK takes a 304 from the custom scheme.
+    pub(crate) const DROP_CONDITIONAL: bool = false;
+
+    pub(crate) fn port(ports: &Ports) -> bool {
+        ports.linux
+    }
+
+    /// Opens url in the end user's browser.
+    pub(crate) fn open_browser(url: &str) -> std::io::Result<()> {
+        crate::platform::spawn_detached(std::process::Command::new("xdg-open").arg(url))
+    }
 
     /// Writes the desktop entry, so the Wayland compositor finds the icon of
     /// the window.
@@ -93,6 +110,7 @@ mod desktop {
         std::fs::write(&icon, assets.icon)?;
         let exec = std::env::current_exe()?;
         let entry = render_entry(assets, &exec.to_string_lossy(), &icon.to_string_lossy());
+        // The entry may name the deep link scheme now, so write it again.
         let applications = data_home.join("applications");
         std::fs::create_dir_all(&applications)?;
         std::fs::write(applications.join(file), entry)
@@ -110,7 +128,11 @@ mod desktop {
             "[Desktop Entry]".to_owned(),
             "Type=Application".to_owned(),
             format!("Name={}", assets.name),
-            format!("Exec=\"{quoted}\""),
+            if assets.deep_link.is_empty() {
+                format!("Exec=\"{quoted}\"")
+            } else {
+                format!("Exec=\"{quoted}\" %u")
+            },
             format!("Icon={icon}"),
             format!("StartupWMClass={}", assets.identifier),
             "Terminal=false".to_owned(),
@@ -120,6 +142,9 @@ mod desktop {
         }
         if !assets.categories.is_empty() {
             lines.push(format!("Categories={};", assets.categories.join(";")));
+        }
+        if !assets.deep_link.is_empty() {
+            lines.push(format!("MimeType=x-scheme-handler/{};", assets.deep_link));
         }
         lines.join("\n") + "\n"
     }

@@ -1,0 +1,1 @@
+../../../desktop/worker.js

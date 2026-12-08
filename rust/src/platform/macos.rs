@@ -23,9 +23,27 @@ mod desktop {
     use tao::event_loop::EventLoopBuilder;
     use wry::{WebView, WebViewBuilder};
 
-    use crate::Assets;
+    use crate::{Assets, Ports};
 
-    /// Nothing to prepare: the app bundle holds the icon.
+    /// WKWebView serves the custom scheme on this origin.
+    pub(crate) const PAGE_ORIGIN: &str = "laravel-pack://localhost";
+    /// The origin of the app's requests through the bridge.
+    pub(crate) const APP_ORIGIN: &str = "http://localhost";
+
+    /// Whether the bridge removes If-None-Match and If-Modified-Since. WKWebView takes a 304 from the custom scheme.
+    pub(crate) const DROP_CONDITIONAL: bool = false;
+
+    pub(crate) fn port(ports: &Ports) -> bool {
+        ports.macos
+    }
+
+    /// Opens url in the end user's browser.
+    pub(crate) fn open_browser(url: &str) -> std::io::Result<()> {
+        crate::platform::spawn_detached(std::process::Command::new("open").arg(url))
+    }
+
+    /// Nothing to prepare: the app bundle holds the icon, and its Info.plist
+    /// registers the deep link scheme.
     pub(crate) fn prepare(_: &Assets, _: &Path) {}
 
     pub(crate) fn event_loop<T: 'static>(_: &str) -> EventLoopBuilder<T> {

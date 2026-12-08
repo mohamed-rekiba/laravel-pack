@@ -8,10 +8,8 @@ use std::process::ExitCode;
 use std::time::{Duration, Instant};
 
 use laravel::foundation::ApplicationBuilder;
-use tao::dpi::LogicalSize;
 use tao::event::{Event, StartCause, WindowEvent};
 use tao::event_loop::{ControlFlow, EventLoopProxy, EventLoopWindowTarget};
-use tao::window::WindowBuilder;
 use wry::WebViewBuilder;
 
 use crate::{Assets, launch, platform};
@@ -142,15 +140,7 @@ fn open_window(
     target: &EventLoopWindowTarget<UserEvent>,
     assets: &Assets,
 ) -> Result<(tao::window::Window, wry::WebView), Box<dyn std::error::Error>> {
-    let w = assets.window;
-    let mut builder = WindowBuilder::new()
-        .with_title(w.title)
-        .with_inner_size(LogicalSize::new(w.width, w.height))
-        .with_resizable(w.resizable);
-    if w.min_width > 0 || w.min_height > 0 {
-        builder = builder.with_min_inner_size(LogicalSize::new(w.min_width, w.min_height));
-    }
-    let window = builder.build(target)?;
+    let window = super::build_window(target, assets)?;
     let webview = platform::build_webview(WebViewBuilder::new(), &window)?;
     Ok((window, webview))
 }

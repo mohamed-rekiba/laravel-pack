@@ -12,10 +12,38 @@ categories = ["gui", "web-programming"]
 
 [features]
 # Opens the app in a native window, with wry and tao.
-desktop = ["dep:wry", "dep:tao"]
+desktop = [
+    "dep:wry",
+    "dep:tao",
+    "dep:rfd",
+    "dep:tokio",
+    "dep:tower-service",
+    "dep:tokio-tungstenite",
+    "dep:rand",
+    "dep:serde_json",
+    "dep:cookie",
+    "dep:url",
+    "dep:base64",
+    "dep:futures-util",
+]
 
 [dependencies]
 keyring = "4.2"
 laravel = { package = "laravel-rust", version = "0.2" }
 tao = { version = "0.38", optional = true }
-wry = { version = "0.58", optional = true }
+# linux-body gives the app the body of a request on WebKitGTK 2.40 or later.
+wry = { version = "0.58", features = ["linux-body"], optional = true }
+rfd = { version = "0.18", optional = true }
+tokio = { version = "1", features = ["rt", "sync", "time", "io-util", "macros"], optional = true }
+tower-service = { version = "0.3", optional = true }
+tokio-tungstenite = { version = "0.29", default-features = false, features = ["handshake"], optional = true }
+rand = { version = "0.9", optional = true }
+serde_json = { version = "1", optional = true }
+cookie = { version = "0.18", optional = true }
+url = { version = "2", optional = true }
+base64 = { version = "0.23", optional = true }
+futures-util = { version = "0.3", default-features = false, features = ["sink"], optional = true }
+
+[dev-dependencies]
+axum = { version = "0.8", features = ["ws"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
