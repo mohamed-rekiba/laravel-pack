@@ -1,0 +1,92 @@
+/* The theme of every page: it gives Zensical the colors and fonts of
+   tokens.css. home.css styles the home page. No rule here names a color of
+   its own. */
+
+[data-md-color-scheme="slate"],
+[data-md-color-scheme="default"] {
+	--md-text-font-family: var(--text);
+	--md-code-font-family: var(--mono);
+
+	--md-default-bg-color: var(--bg);
+	--md-default-bg-color--light: color-mix(in srgb, var(--bg) 70%, transparent);
+	--md-default-fg-color: var(--fg);
+	--md-default-fg-color--light: var(--muted);
+	--md-default-fg-color--lighter: color-mix(in srgb, var(--muted) 60%, transparent);
+	--md-default-fg-color--lightest: var(--line);
+
+	--md-primary-fg-color: var(--bg);
+	--md-primary-fg-color--light: var(--panel);
+	--md-primary-fg-color--dark: var(--bg);
+	--md-primary-bg-color: var(--fg);
+	--md-primary-bg-color--light: var(--muted);
+
+	--md-accent-fg-color: var(--dev);
+	--md-accent-fg-color--transparent: color-mix(in srgb, var(--dev) 12%, transparent);
+	--md-accent-bg-color: var(--bg);
+
+	--md-typeset-a-color: var(--tool);
+	--md-code-bg-color: var(--panel);
+	--md-code-fg-color: var(--fg);
+
+	--md-footer-bg-color: var(--bg);
+	--md-footer-bg-color--dark: var(--bg);
+	--md-footer-fg-color: var(--fg);
+	--md-footer-fg-color--light: var(--muted);
+	--md-footer-fg-color--lighter: var(--muted);
+}
+
+/* The header and the footer are part of the sheet, with a line to mark
+   them off. */
+.md-header,
+.md-tabs {
+	border-block-end: 1px solid var(--line);
+	box-shadow: none;
+}
+
+.md-footer,
+.md-footer-meta {
+	border-block-start: 1px solid var(--line);
+	background: var(--bg);
+}
+
+.md-header__title,
+.md-nav__title,
+.md-typeset h1,
+.md-typeset h2,
+.md-typeset h3,
+.md-typeset h4,
+.md-tabs,
+.md-nav {
+	font-family: var(--ui);
+}
+
+.md-typeset h1 {
+	color: var(--fg);
+	font-weight: 700;
+}
+
+/* A path such as public/ keeps its order in Arabic text. */
+[dir="rtl"] .md-typeset code {
+	direction: ltr;
+	unicode-bidi: isolate;
+}
+
+/* Arabic: Kufi for headings, Naskh for text, and a looser line. */
+[lang="ar"] .md-typeset {
+	line-height: 1.8;
+}
+
+[lang="ar"] .md-typeset h1,
+[lang="ar"] .md-typeset h2,
+[lang="ar"] .md-typeset h3 {
+	letter-spacing: 0;
+}
+
+/* An image for one scheme: the suffix that GitHub reads, so the same
+   markdown works there. The theme hides a dark image in the light scheme
+   only, and a rule of a page can show the image again, so this rule wins
+   over both. */
+[data-md-color-scheme="slate"] img[src$="#gh-light-mode-only"],
+[data-md-color-scheme="default"] img[src$="#gh-dark-mode-only"] {
+	display: none !important; /* wins over each display rule of a page */
+}

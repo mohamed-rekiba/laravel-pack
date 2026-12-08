@@ -1,0 +1,104 @@
+# The site of laravel-pack, in English: the home page, the guide, and the
+# reference. zensical.ar.toml builds the Arabic site into dist/site/ar.
+# Build both with `make site`. docs/design.md describes the theme.
+
+[project]
+site_name = "laravel pack"
+site_description = "Build a Laravel for Go or Laravel for Rust app into a server binary or a desktop app, for Linux, Windows, and macOS."
+site_url = "https://mohamed-rekiba.github.io/laravel-pack/"
+docs_dir = "docs"
+site_dir = "dist/site"
+copyright = "© 2026 laravel pack"
+
+# The Arabic pages are a site of their own. The diagram specs and the design
+# notes are for contributors.
+exclude_docs = """
+/ar/
+/diagrams/src/
+/design.md
+"""
+
+extra_css = ["assets/fonts/fonts.css", "assets/tokens.css", "assets/theme.css", "assets/home.css"]
+extra_javascript = ["assets/home.js"]
+
+nav = [
+  { "Home" = "index.md" },
+  { "Guide" = [
+    { "Overview" = "guide/index.md" },
+    { "Getting started" = "guide/getting-started.md" },
+    { "Servers" = "guide/servers.md" },
+    { "Desktop apps" = "guide/desktop-apps.md" },
+    { "The assets folder" = "guide/assets.md" },
+    { "Configuration" = "guide/configuration.md" },
+    { "Targets" = "guide/targets.md" },
+    { "The CLI" = "guide/cli.md" },
+    { "Security" = "guide/security.md" },
+    { "Sign-in with OAuth" = "guide/oauth.md" },
+    { "Rust apps" = "guide/rust.md" },
+    { "Limits and help" = "guide/limits.md" },
+  ] },
+  { "Reference" = [
+    { "Architecture" = "architecture.md" },
+    { "Protocol of the window" = "window-protocol.md" },
+    { "Decisions" = [
+      "adr/0001-a-generated-file-joins-the-app.md",
+      "adr/0002-the-assets-folder-ships-beside-the-binary.md",
+      "adr/0003-the-runtime-library-writes-the-assets-to-disk.md",
+      "adr/0004-a-window-block-makes-a-desktop-app.md",
+      "adr/0005-settings-and-secrets.md",
+      "adr/0006-build-and-sign-every-target-in-go.md",
+      "adr/0007-wails-and-gtk4-for-the-go-window.md",
+      "adr/0008-a-window-with-a-port-or-with-none.md",
+      "adr/0009-a-rust-runtime-library-behind-a-feature.md",
+    ] },
+  ] },
+]
+
+[project.theme]
+language = "en"
+logo = "assets/favicon.svg"
+favicon = "assets/favicon.svg"
+# The fonts are served from this site, by assets/fonts/fonts.css. With
+# false, Zensical loads no font from Google.
+font = false
+features = [
+  "content.code.copy",
+  "navigation.tabs",
+  "navigation.top",
+  "navigation.footer",
+  "search.highlight",
+]
+
+# Dark is the default, as on the system of most developers. Each scheme
+# takes its colors from assets/tokens.css.
+[[project.theme.palette]]
+media = "(prefers-color-scheme: dark)"
+scheme = "slate"
+toggle.icon = "lucide/sun"
+toggle.name = "Switch to light"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: light)"
+scheme = "default"
+toggle.icon = "lucide/moon"
+toggle.name = "Switch to dark"
+
+[project.extra]
+generator = false
+alternate = [
+  { name = "English", link = "/laravel-pack/", lang = "en" },
+  { name = "العربية", link = "/laravel-pack/ar/", lang = "ar" },
+]
+
+[[project.extra.social]]
+icon = "fontawesome/brands/github"
+link = "https://github.com/mohamed-rekiba/laravel-pack"
+name = "laravel pack on GitHub"
+
+[project.markdown_extensions.attr_list]
+[project.markdown_extensions.md_in_html]
+[project.markdown_extensions.toc]
+permalink = true
+[project.markdown_extensions.pymdownx.highlight]
+[project.markdown_extensions.pymdownx.inlinehilite]
+[project.markdown_extensions.pymdownx.superfences]
