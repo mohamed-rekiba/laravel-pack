@@ -77,7 +77,9 @@ func TestTheSupportOfTheNoPortMode(t *testing.T) {
 		{Go, PlatformLinux, Verified},
 		{Go, PlatformMacOS, NotVerified},
 		{Go, PlatformWindows, NotVerified},
-		{Rust, PlatformLinux, NotVerified},
+		// The Rust runtime library has no bridge yet: its window always has a port.
+		{Rust, PlatformLinux, NotSupported},
+		{Rust, PlatformWindows, NotSupported},
 		{Go, PlatformAndroid, NotSupported},
 		{Rust, PlatformIOS, NotSupported},
 	} {

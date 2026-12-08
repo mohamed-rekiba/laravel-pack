@@ -22,8 +22,8 @@ The page origin is the origin of the custom scheme. The app origin is the origin
 | Go on Linux | `wails://localhost` | `http://localhost` | Messages |
 | Go on macOS | `wails://localhost` | `http://localhost` | HTTP stream |
 | Go on Windows | `http://wails.localhost` | `http://wails.localhost` | Messages |
-| Rust on Linux and macOS | `laravel-pack://localhost` | `http://localhost` | Messages |
-| Rust on Windows | `http://laravel-pack.localhost` | `http://laravel-pack.localhost` | Messages |
+| Rust on Linux and macOS (planned) | `laravel-pack://localhost` | `http://localhost` | Messages |
+| Rust on Windows (planned) | `http://laravel-pack.localhost` | `http://laravel-pack.localhost` | Messages |
 | Android, iOS | Not built yet | | |
 
 The runtime library sets `APP_URL` to the app origin. The framework builds absolute URLs from the host of the request, so an absolute URL in a page names the app origin. Where the two origins differ, the shim treats a URL of the app origin as a URL of the page origin. See [Absolute URLs](#absolute-urls).
@@ -159,7 +159,12 @@ A link of the page origin with `target="_blank"`, or `window.open` of the page o
 
 ## Downloads
 
-A response with `Content-Disposition: attachment` to a page load saves a file. The host asks the end user where to save it, with the file name of the header, and writes the body there.
+The bridge saves a file, and the page stays where it is, in two cases:
+
+- A page load gets a `2xx` response with `Content-Disposition: attachment`. The file name is the `filename` of the header, else the last part of the path.
+- A link with the `download` attribute is clicked. The webview does not save a response of a custom scheme, so the shim posts the link's path to `/_laravel-pack/download`. The bridge sends the app a `GET` of that path, and saves any `2xx` answer. The file name is the value of the `download` attribute, else the `filename` of the header, else the last part of the path.
+
+The host asks the end user where to save the file, and the bridge writes the body there. When the end user cancels, the bridge drops the body.
 
 ## Local socket
 
@@ -204,9 +209,9 @@ When the window closes, or the process gets `SIGINT` or `SIGTERM`:
 
 | Platform | Go runtime | Rust runtime |
 |---|---|---|
-| Linux | Tested: the conformance suite passes. | Built, not verified. |
-| macOS | Built, not verified. | Built, not verified. |
-| Windows | Built, not verified. | Built, not verified. |
+| Linux | Tested: the conformance suite passes. | Not built: `port: false` stops the build. |
+| macOS | Built, not verified. | Not built: `port: false` stops the build. |
+| Windows | Built, not verified. | Not built: `port: false` stops the build. |
 | Android | A placeholder: `port: false` stops the build. | A placeholder. |
 | iOS | A placeholder: `port: false` stops the build. | A placeholder. |
 

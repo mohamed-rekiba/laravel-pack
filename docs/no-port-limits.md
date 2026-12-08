@@ -2,6 +2,8 @@
 
 The no-port mode shows the app in the window with no TCP port. See [decision 0013](adr/0013-a-window-with-no-port.md) and [the protocol of the window](window-protocol.md). This page lists what the mode can't do, and what to do instead. Set `port: true` for an app that needs one of these.
 
+Only the Go runtime library has the no-port mode today. The lines about the Rust host say what its planned port will do. See [the support of each platform](window-protocol.md#each-platform).
+
 ## Nothing outside the computer reaches the app
 
 The app has no port, so no other computer, and no browser, can call it.

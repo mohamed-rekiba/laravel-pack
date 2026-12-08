@@ -57,6 +57,10 @@ func NoPortSupport(runtime Runtime, platform Platform) Support {
 	switch {
 	case platform.Mobile():
 		return NotSupported
+	// The Rust runtime library has no bridge yet: its window always has a
+	// port. See docs/rust.md.
+	case runtime == Rust:
+		return NotSupported
 	case runtime == Go && platform == PlatformLinux:
 		return Verified
 	}

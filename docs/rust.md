@@ -84,6 +84,8 @@ It does the steps of [Architecture: what `pack.Run` does](architecture.md#what-p
 6. In embed mode, it runs the server, as `main` did before.
 7. In desktop mode, it adds the launch secret as the first global middleware, and serves the app on a free port of `127.0.0.1`. It opens the window at once, with wry and tao, and loads the open path of the launch secret when `/up` answers. When `/up` does not answer in 60 seconds, the process ends with an error. When the end user closes the window, the process ends.
 
+The Rust runtime library has no window with no port yet, so its window always has a port. `check` and `build` stop a Rust app whose config sets `port: false`.
+
 On Linux, when the end user starts the app while it is open, the second copy ends at once, and the open window asks for focus. GTK sends the start of the second copy to the first one over D-Bus. The compositor can refuse the focus.
 
 laravel-rust answers `/up` before its middleware runs, so `/up` answers without the launch secret. It returns no data of the app.
