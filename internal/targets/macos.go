@@ -39,6 +39,14 @@ func infoPlist(cfg config.Config) []byte {
 	entry("CFBundleVersion", cfg.Version)
 	entry("LSMinimumSystemVersion", cfg.MacOS.MinimumSystemVersion)
 	b.WriteString("\t<key>NSHighResolutionCapable</key>\n\t<true/>\n")
+	if cfg.DeepLink != nil {
+		// macOS opens the app for a URL of the scheme, and sends the URL to
+		// it as an event.
+		b.WriteString("\t<key>CFBundleURLTypes</key>\n\t<array>\n\t\t<dict>\n")
+		fmt.Fprintf(&b, "\t\t\t<key>CFBundleURLName</key>\n\t\t\t<string>%s</string>\n", escape(cfg.Identifier))
+		fmt.Fprintf(&b, "\t\t\t<key>CFBundleURLSchemes</key>\n\t\t\t<array>\n\t\t\t\t<string>%s</string>\n\t\t\t</array>\n", escape(cfg.DeepLink.Scheme))
+		b.WriteString("\t\t</dict>\n\t</array>\n")
+	}
 	b.WriteString("</dict>\n</plist>\n")
 	return b.Bytes()
 }

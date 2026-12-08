@@ -52,6 +52,31 @@ func TestAppBundleHoldsTheAppTheIconAndInfoPlist(t *testing.T) {
 	}
 }
 
+func TestAppBundleRegistersTheDeepLinkScheme(t *testing.T) {
+	plistOf := func(cfg config.Config) string {
+		for _, f := range AppBundle(cfg, "Notes.app", nil, nil) {
+			if strings.HasSuffix(f.Name, "/Info.plist") {
+				return string(f.Data)
+			}
+		}
+		t.Fatal("no Info.plist")
+		return ""
+	}
+	cfg := testConfig(t, config.Desktop)
+	if plist := plistOf(cfg); strings.Contains(plist, "CFBundleURLTypes") {
+		t.Errorf("with no deepLink, Info.plist has CFBundleURLTypes:\n%s", plist)
+	}
+
+	cfg.DeepLink = &config.DeepLink{Scheme: "notes"}
+	want := "\t<key>CFBundleURLTypes</key>\n\t<array>\n\t\t<dict>\n" +
+		"\t\t\t<key>CFBundleURLName</key>\n\t\t\t<string>com.example.notes</string>\n" +
+		"\t\t\t<key>CFBundleURLSchemes</key>\n\t\t\t<array>\n\t\t\t\t<string>notes</string>\n\t\t\t</array>\n" +
+		"\t\t</dict>\n\t</array>\n"
+	if plist := plistOf(cfg); !strings.Contains(plist, want) {
+		t.Errorf("Info.plist lacks the scheme notes:\n%s", plist)
+	}
+}
+
 func TestResourcesAreTheSameForTheSameInput(t *testing.T) {
 	cfg := testConfig(t, config.Desktop)
 	icon, err := icons.Windows(image.NewNRGBA(image.Rect(0, 0, 256, 256)))
