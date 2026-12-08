@@ -98,7 +98,20 @@ CARGO_TARGET_X86_64_PC_WINDOWS_GNU_RUNNER=wine cargo test --target x86_64-pc-win
 
 The same tools run the Go tests for Windows: `GOOS=windows go test -exec wine ./...`.
 
-The window does not open in Wine, because Wine has no WebView2 runtime. A release builds for `x86_64-pc-windows-msvc`, which links the WebView2 loader into the app. A `-gnu` build needs `WebView2Loader.dll` next to the `.exe`. The build of `webview2-com-sys` writes it to `target/x86_64-pc-windows-gnu/debug/build/webview2-com-sys-*/out/x64/`.
+A release builds for `x86_64-pc-windows-msvc`, which links the WebView2 loader into the app. A `-gnu` build needs `WebView2Loader.dll` next to the `.exe`. The build of `webview2-com-sys` writes it to `target/x86_64-pc-windows-gnu/debug/build/webview2-com-sys-*/out/x64/`.
+
+The window opens in Wine when the WebView2 runtime is in the Wine folder. Install it in a separate Wine folder, so your own Wine setup stays as it is. `MicrosoftEdgeWebview2Setup.exe` is Microsoft's small setup program, from `https://go.microsoft.com/fwlink/p/?LinkId=2124703`. It downloads the runtime, about 200 MB, while it installs.
+
+```sh
+export WINEPREFIX=/tmp/wine-webview2
+wine MicrosoftEdgeWebview2Setup.exe /silent /install
+cargo build --example window --features desktop --target x86_64-pc-windows-gnu
+cp target/x86_64-pc-windows-gnu/debug/examples/window.exe path/to/WebView2Loader.dll /tmp/window-check-windows/
+cd /tmp/window-check-windows
+env -u WAYLAND_DISPLAY APP_BASE_PATH='Z:\tmp\window-check' xvfb-run -a wine window.exe
+```
+
+The Go lab runs the same way: build it with `--platform windows`, and add `"windows": {}` to its config. Under Wine, the WebView2 browser process sometimes ends during a page load. Wails then builds the webview again and loads `/`, so the lab starts its suite again. The app logs nothing for this. A run on a real Windows computer is the test for the support table.
 
 ### In a real window
 
