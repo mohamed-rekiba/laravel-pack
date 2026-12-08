@@ -13,7 +13,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"slices"
 	"strings"
 
@@ -76,25 +75,6 @@ var installedTargets = func() ([]string, error) {
 		return nil, fmt.Errorf("rustup target list: %w", err)
 	}
 	return strings.Fields(string(out)), nil
-}
-
-// isRust reports whether the app in dir is a Rust app: it has a Cargo.toml and
-// no go.mod.
-func isRust(dir string) bool {
-	if _, err := os.Stat(filepath.Join(dir, "go.mod")); err == nil {
-		return false
-	}
-	_, err := os.Stat(filepath.Join(dir, "Cargo.toml"))
-	return err == nil
-}
-
-// cliCommand is how the developer runs the CLI for the app in dir. A Go app
-// has it as a tool. A Rust app uses the CLI that the install script installs.
-func cliCommand(dir string) string {
-	if isRust(dir) {
-		return "laravel-pack"
-	}
-	return "go tool laravel-pack"
 }
 
 // readRustApp reads the package of the Rust app in dir with cargo metadata.
@@ -169,7 +149,7 @@ func checkRustRuntime(dep *cargoDependency) error {
 
 // checkRustBuild runs the checks of a Rust app before a build: the runtime
 // dependency, main, and the Rust target of each platform.
-func checkRustBuild(dir string, app rustApp, platforms []platform) error {
+func checkRustBuild(dir string, app rustApp, platforms []platformBuild) error {
 	if err := checkRustRuntime(app.runtime); err != nil {
 		return err
 	}
@@ -359,35 +339,16 @@ var rustTriples = map[string]string{
 	"darwin/arm64":  "aarch64-apple-darwin",
 }
 
-// checkRustPlatform stops a Rust build for a platform that the CLI cannot
-// build here. Cargo builds for the OS of this computer only, because each OS
-// needs its own linker and SDK. A desktop app also needs the GTK and WebKitGTK
-// libraries of its architecture on Linux.
-func checkRustPlatform(mode config.Mode, p platform) error {
-	if p.goos != hostOS {
-		return fmt.Errorf("a Rust app builds for %s only on %s: build it there, or use --platform", p.name, p.name)
-	}
-	if mode != config.Desktop || p.name != "linux" {
-		return nil
-	}
-	for _, arch := range p.arch {
-		if arch != hostArch {
-			return fmt.Errorf("linux.arch: a Rust desktop app builds for %s only on a %s computer, because it links GTK and WebKitGTK", arch, arch)
-		}
-	}
-	return nil
-}
-
 // checkRustTargets stops a build when rustup did not install the Rust target
 // of a platform.
-func checkRustTargets(platforms []platform) error {
+func checkRustTargets(platforms []platformBuild) error {
 	installed, err := installedTargets()
 	if err != nil {
 		return err
 	}
 	for _, p := range platforms {
 		for _, arch := range p.arch {
-			triple := rustTriples[p.goos+"/"+arch]
+			triple := rustTriples[p.goos()+"/"+arch]
 			if !strings.Contains(" "+strings.Join(installed, " ")+" ", " "+triple+" ") {
 				return fmt.Errorf("the Rust target %s is not installed: run rustup target add %s", triple, triple)
 			}
@@ -399,16 +360,15 @@ func checkRustTargets(platforms []platform) error {
 // cargoBuild is the cargo build command for one platform and architecture.
 // The rustflags take out the paths of this computer. Strip takes out the
 // symbol table and the debug data.
-func cargoBuild(dir string, cfg config.Config, app rustApp, p platform, arch, cargoHome string) *exec.Cmd {
-	triple := rustTriples[p.goos+"/"+arch]
+func cargoBuild(dir string, cfg config.Config, app rustApp, p platformBuild, arch, cargoHome string) *exec.Cmd {
+	triple := rustTriples[p.goos()+"/"+arch]
 	features := rustCrate
 	if cfg.Mode == config.Desktop {
 		features += "," + rustCrate + "/desktop"
 	}
 	flags := remapFlags(dir, app.targetDir, cargoHome)
-	if cfg.Mode == config.Desktop && p.goos == "windows" {
-		// A GUI program starts with no console window.
-		flags = append(flags, "-Clink-arg=/SUBSYSTEM:WINDOWS", "-Clink-arg=/ENTRY:mainCRTStartup")
+	if cfg.Mode == config.Desktop {
+		flags = append(flags, p.desktopRustFlags()...)
 	}
 
 	args := []string{"build", "--release", "--target", triple, "--bin", app.bin, "--features", features,
@@ -495,12 +455,7 @@ func realCargoHome() string {
 // cargoLinkFolder returns the folder of the cargo home link. Its path holds
 // the user ID and not the user name, so it is the same for each builder
 // with the same user ID.
-var cargoLinkFolder = func() string {
-	if runtime.GOOS == "windows" {
-		return filepath.Join(os.Getenv("SystemDrive")+`\`, "laravel-pack")
-	}
-	return fmt.Sprintf("/tmp/laravel-pack-%d", os.Getuid())
-}
+var cargoLinkFolder = defaultCargoLinkFolder
 
 // cargoHomeLink makes a symlink to the cargo home of the developer, outside
 // the home folder, and returns its path. Cargo keeps the path of the link in

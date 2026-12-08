@@ -21,7 +21,7 @@ func checkCommand(args []string, dir string, stdout, stderr io.Writer) int {
 		say(stderr, "laravel-pack check: takes no arguments\n")
 		return 2
 	}
-	_, warnings, err := checkApp(dir)
+	_, warnings, err := checkApp(dir, detect(dir))
 	for _, warning := range warnings {
 		say(stderr, "warning: %s\n", warning)
 	}
@@ -35,10 +35,10 @@ func checkCommand(args []string, dir string, stdout, stderr io.Writer) int {
 
 // checkApp reads the config of the app in dir and checks it and the app icon.
 // An error stops a build. A warning does not.
-func checkApp(dir string) (config.Config, []string, error) {
+func checkApp(dir string, rt appRuntime) (config.Config, []string, error) {
 	raw, err := os.ReadFile(filepath.Join(dir, config.File))
 	if errors.Is(err, os.ErrNotExist) {
-		return config.Config{}, nil, fmt.Errorf("%s is not there: run %s init", config.File, cliCommand(dir))
+		return config.Config{}, nil, fmt.Errorf("%s is not there: run %s init", config.File, rt.cliCommand())
 	}
 	if err != nil {
 		return config.Config{}, nil, err
@@ -51,18 +51,11 @@ func checkApp(dir string) (config.Config, []string, error) {
 		return config.Config{}, nil, fmt.Errorf("%s: icon: %w", config.File, err)
 	}
 	warnings := schemaWarnings(cfg.Schema, moduleVersion())
-	if isRust(dir) {
-		app, err := readRustApp(dir)
-		if err != nil {
-			return config.Config{}, nil, err
-		}
-		return cfg, append(warnings, rustRuntimeWarnings(app.runtime, moduleVersion())...), nil
-	}
-	goMod, err := os.ReadFile(filepath.Join(dir, "go.mod"))
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
+	more, err := rt.warnings()
+	if err != nil {
 		return config.Config{}, nil, err
 	}
-	return cfg, append(warnings, runtimeWarnings(goMod, moduleVersion())...), nil
+	return cfg, append(warnings, more...), nil
 }
 
 // runtimeWarnings warns when the app's go.mod requires a release of the

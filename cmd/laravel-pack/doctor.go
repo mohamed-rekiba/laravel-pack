@@ -6,7 +6,6 @@ import (
 	"io"
 	"os"
 	"os/exec"
-	"slices"
 	"strings"
 
 	"github.com/mohamed-rekiba/laravel-pack/internal/config"
@@ -71,19 +70,12 @@ func (d *doctor) check(name string, err error) bool {
 }
 
 func (d *doctor) diagnose(dir string) {
-	rust := isRust(dir)
-	tools := []string{"go"}
-	if rust {
-		tools = []string{"cargo", "rustup"}
-	}
-	for _, tool := range tools {
-		// A Rust app needs cargo to read Cargo.toml.
-		if !d.check(tool, toolOnPath(tool)) && tool == "cargo" {
-			return
-		}
+	rt := detect(dir)
+	if !rt.doctorTools(d) {
+		return
 	}
 
-	cfg, warnings, err := checkApp(dir)
+	cfg, warnings, err := checkApp(dir, rt)
 	for _, warning := range warnings {
 		say(d.out, "warning %s\n", warning)
 	}
@@ -104,40 +96,20 @@ func (d *doctor) diagnose(dir string) {
 		d.check("the GPG key in "+gpgKeyEnv, err)
 	}
 
-	if rust {
-		app, err := readRustApp(dir)
-		if !d.check("Cargo.toml", err) {
-			return
-		}
-		d.check("Cargo.toml depends on "+rustCrate, checkRustRuntime(app.runtime))
-		d.check(rustMain+" calls laravel_pack::run", checkRustMain(dir))
-	} else {
-		d.check("main.go calls pack.Run", checkMain(dir))
-		d.check("no .syso file", checkSyso(dir))
+	if !rt.doctorApp(d) {
+		return
 	}
 
-	platforms, err := platformsOf(cfg, "", rust)
+	platforms, err := platformsOf(cfg, "", rt)
 	if !d.check("the platforms of "+config.File, err) {
 		return
 	}
-	if rust {
-		d.check("the Rust target of each platform", checkRustTargets(platforms))
-	}
-	linux := slices.ContainsFunc(platforms, func(p platform) bool { return p.name == "linux" })
-	if cfg.Mode != config.Desktop || !linux || hostOS != "linux" {
+	rt.doctorPlatforms(d, platforms)
+	if cfg.Mode != config.Desktop {
 		return
 	}
-	modules := []string{"gtk4", "webkitgtk-6.0"}
-	if rust {
-		modules = []string{"gtk+-3.0", "webkit2gtk-4.1"}
-	} else {
-		d.check("a C compiler, for CGO", cCompiler())
-	}
-	if !d.check("pkg-config", toolOnPath("pkg-config")) {
-		return
-	}
-	for _, module := range modules {
-		d.check("the "+module+" headers", moduleHeaders(module))
+	for _, p := range platforms {
+		p.doctor(d, rt)
 	}
 }
 

@@ -32,10 +32,9 @@ type packer struct {
 	icon        image.Image
 	mtime       time.Time
 	// staging holds each compiled binary before it becomes the targets.
-	staging string
-	gpgKey  string
-	// rust is the Rust app, or nil for a Go app.
-	rust           *rustApp
+	staging        string
+	gpgKey         string
+	runtime        appRuntime
 	stdout, stderr io.Writer
 	// made lists the files for SHA256SUMS.
 	made []string
@@ -85,64 +84,10 @@ func checkGPGKey() (string, error) {
 }
 
 // compile builds the binary for one platform and architecture into the
-// staging folder, with the Windows resources linked into a Windows binary,
-// and returns its path.
-func (pk *packer) compile(p platform, arch string) (string, error) {
-	name := binaryName(pk.cfg, p, arch)
-	out := filepath.Join(pk.staging, name)
-	if pk.rust != nil {
-		return out, pk.compileRust(p, arch, out)
-	}
-	if p.goos == "windows" {
-		syso := filepath.Join(pk.dir, "laravelpack_windows_"+arch+".syso")
-		if err := pk.writeResources(syso, arch, name); err != nil {
-			return "", err
-		}
-		// The file must not stay in the app: go build would link it into
-		// every later Windows build of the app.
-		defer func() { _ = os.Remove(syso) }()
-	}
-	say(pk.stdout, "build   %s/%s\n", p.name, arch)
-	cmd := goBuild(pk.dir, pk.cfg, p, arch, out)
-	cmd.Stdout, cmd.Stderr = pk.stdout, pk.stderr
-	if err := runCommand(cmd); err != nil {
-		return "", fmt.Errorf("go build for %s/%s: %w", p.name, arch, err)
-	}
-	data, err := os.ReadFile(out)
-	if err != nil {
-		return "", err
-	}
-	if err := checkLocalPaths(data); err != nil {
-		return "", fmt.Errorf("%s/%s: %w", p.name, arch, err)
-	}
-	return out, nil
-}
-
-// compileRust builds the binary of a Rust app with cargo, and copies it to
-// out. The binary has no Windows resources: no icon and no version.
-func (pk *packer) compileRust(p platform, arch, out string) error {
-	link, err := cargoHomeLink()
-	if err != nil {
-		return err
-	}
-	say(pk.stdout, "build   %s/%s\n", p.name, arch)
-	cmd := cargoBuild(pk.dir, pk.cfg, *pk.rust, p, arch, link)
-	cmd.Stdout, cmd.Stderr = pk.stdout, pk.stderr
-	if err := runCommand(cmd); err != nil {
-		return fmt.Errorf("cargo build for %s/%s: %w", p.name, arch, err)
-	}
-	bin := pk.rust.bin
-	if p.goos == "windows" {
-		bin += ".exe"
-	}
-	data, err := os.ReadFile(filepath.Join(pk.rust.targetDir, rustTriples[p.goos+"/"+arch], "release", bin))
-	if err != nil {
-		return err
-	}
-	if err := checkLocalPaths(data); err != nil {
-		return fmt.Errorf("%s/%s: %w", p.name, arch, err)
-	}
-	return os.WriteFile(out, data, 0o755)
+// staging folder, and returns its path.
+func (pk *packer) compile(p platformBuild, arch string) (string, error) {
+	out := filepath.Join(pk.staging, binaryName(pk.cfg, p, arch))
+	return out, pk.runtime.compile(pk, p, arch, out)
 }
 
 func (pk *packer) writeResources(path, arch, fileName string) error {
@@ -188,23 +133,15 @@ func (pk *packer) write(name string, data []byte, mode os.FileMode) error {
 
 // makeTargets compiles the binary for one platform and architecture, and
 // makes each target of the platform from it.
-func (pk *packer) makeTargets(p platform, arch string) error {
+func (pk *packer) makeTargets(p platformBuild, arch string) error {
 	binPath, err := pk.compile(p, arch)
 	if err != nil {
 		return err
 	}
-	name := binaryName(pk.cfg, p, arch)
-	switch p.name {
-	case "linux":
-		return pk.linux(p, arch, binPath, name)
-	case "windows":
-		return pk.windows(p, binPath, name)
-	default:
-		return pk.macos(p, arch, binPath, name)
-	}
+	return p.pack(pk, p, arch, binPath, binaryName(pk.cfg, p, arch))
 }
 
-func (pk *packer) linux(p platform, arch, binPath, name string) error {
+func (pk *packer) linux(p platformBuild, arch, binPath, name string) error {
 	binary, err := os.ReadFile(binPath)
 	if err != nil {
 		return err
@@ -228,9 +165,10 @@ func (pk *packer) linux(p platform, arch, binPath, name string) error {
 			continue
 		}
 		pkg := targets.Package{
-			Format: format, Arch: arch, Binary: binary, MTime: pk.mtime, Rust: pk.rust != nil,
+			Format: format, Arch: arch, Binary: binary, MTime: pk.mtime,
 			Key: pk.gpgKey, Passphrase: os.Getenv(gpgPassphraseEnv),
 		}
+		pk.runtime.linuxPackage(&pkg)
 		if pk.cfg.Mode == config.Desktop {
 			if pkg.Icons, err = pk.linuxIcons(); err != nil {
 				return err
@@ -273,7 +211,7 @@ func (pk *packer) linuxIcons() (map[int][]byte, error) {
 	return sizes, nil
 }
 
-func (pk *packer) windows(p platform, binPath, name string) error {
+func (pk *packer) windows(p platformBuild, binPath, name string) error {
 	var sign []string
 	if pk.cfg.Windows != nil {
 		sign = pk.cfg.Windows.Sign
@@ -303,7 +241,7 @@ func (pk *packer) windows(p platform, binPath, name string) error {
 	return nil
 }
 
-func (pk *packer) macos(p platform, arch, binPath, name string) error {
+func (pk *packer) macos(p platformBuild, arch, binPath, name string) error {
 	binary, err := os.ReadFile(binPath)
 	if err != nil {
 		return err

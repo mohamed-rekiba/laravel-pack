@@ -20,7 +20,6 @@ import (
 
 	"github.com/mohamed-rekiba/laravel-pack/internal/config"
 	"github.com/mohamed-rekiba/laravel-pack/internal/files"
-	"github.com/mohamed-rekiba/laravel-pack/internal/generate"
 )
 
 // starter is the config that init writes: the required fields, and the mode.
@@ -67,7 +66,8 @@ func initCommand(args []string, dir string, stdout, stderr io.Writer) int {
 	modeSet := false
 	flags.Visit(func(f *flag.Flag) { modeSet = modeSet || f.Name == "mode" })
 
-	steps, todo, err := plan(dir, config.Mode(*mode), modeSet)
+	rt := detect(dir)
+	steps, todo, err := plan(dir, rt, config.Mode(*mode), modeSet)
 	if err != nil {
 		say(stderr, "laravel-pack init: %v\n", err)
 		return 1
@@ -107,13 +107,13 @@ func initCommand(args []string, dir string, stdout, stderr io.Writer) int {
 		}
 		return 1
 	}
-	say(stdout, "\nNext: set the name, the identifier, and the app icon in %s, then run %s check\n", config.File, cliCommand(dir))
+	say(stdout, "\nNext: set the name, the identifier, and the app icon in %s, then run %s check\n", config.File, rt.cliCommand())
 	return 0
 }
 
 // plan lists the changes that make the app in dir ready to build, and what
 // is left for the developer to do by hand. It changes nothing.
-func plan(dir string, mode config.Mode, modeSet bool) ([]step, []string, error) {
+func plan(dir string, rt appRuntime, mode config.Mode, modeSet bool) ([]step, []string, error) {
 	var steps []step
 	var todo []string
 
@@ -130,52 +130,13 @@ func plan(dir string, mode config.Mode, modeSet bool) ([]step, []string, error) 
 		}})
 	}
 
-	ignore := []string{cfg.Output}
-	if isRust(dir) {
-		app, err := readRustApp(dir)
-		if err != nil {
-			return nil, nil, err
-		}
-		runtimeStep, left := planRustRuntime(dir, app.runtime)
-		if left != "" {
-			todo = append(todo, left)
-		} else {
-			steps = append(steps, runtimeStep)
-		}
-		mainStep, err := planRustMain(dir)
-		if err != nil {
-			todo = append(todo, fmt.Sprintf("%s: %v. Add `#[cfg(feature = \"laravel-pack\")] mod laravelpack_gen;`, and with that feature call laravel_pack::run(app::configure, laravelpack_gen::ASSETS) in place of app::configure().run()", rustMain, err))
-		} else {
-			steps = append(steps, mainStep)
-		}
-		// Build writes the file again each time, because it lists each
-		// file of the frontend build.
-		ignore = append(ignore, generate.RustFile)
-		steps = append(steps, planGitignore(dir, ignore...))
-		return steps, todo, nil
-	}
-
-	mainStep, err := planMain(dir)
-	if err != nil {
-		todo = append(todo, fmt.Sprintf("main.go: %v. Call pack.Run(options) from %s in place of laravel.Run(options)", err, config.Module))
-	} else {
-		steps = append(steps, mainStep)
-	}
-
-	gen, err := generate.Source(cfg)
+	runtimeSteps, left, ignore, err := rt.planInit(cfg)
 	if err != nil {
 		return nil, nil, err
 	}
-	genPath := filepath.Join(dir, generate.File)
-	if old, err := os.ReadFile(genPath); err == nil && bytes.Equal(old, gen) {
-		steps = append(steps, step{"keep", generate.File, "", nil})
-	} else {
-		steps = append(steps, step{"write", generate.File, "commit it with the app", func(io.Writer) error {
-			return files.WriteIfChanged(genPath, gen, 0o644)
-		}})
-	}
-
-	steps = append(steps, planGitignore(dir, ignore...))
+	steps = append(steps, runtimeSteps...)
+	todo = append(todo, left...)
+	steps = append(steps, planGitignore(dir, append([]string{cfg.Output}, ignore...)...))
 	return steps, todo, nil
 }
 

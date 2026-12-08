@@ -16,7 +16,6 @@ import (
 
 	"github.com/mohamed-rekiba/laravel-pack/internal/config"
 	"github.com/mohamed-rekiba/laravel-pack/internal/files"
-	"github.com/mohamed-rekiba/laravel-pack/internal/generate"
 	"github.com/mohamed-rekiba/laravel-pack/internal/icons"
 )
 
@@ -30,19 +29,6 @@ var (
 // runCommand runs the frontend build and go build. Tests replace it, so that
 // they run without Node and without a full go build.
 var runCommand = (*exec.Cmd).Run
-
-// platform is one platform that build makes targets for.
-type platform struct {
-	// name is the name in the config and in the file names: linux, windows,
-	// or macos.
-	name    string
-	goos    string
-	targets []string
-	arch    []string
-}
-
-// binaryTargets are the targets that are the binary itself, for each platform.
-var binaryTargets = map[string]string{"linux": "binary", "windows": "exe", "macos": "binary"}
 
 func buildCommand(args []string, dir string, stdout, stderr io.Writer) int {
 	flags := flag.NewFlagSet("build", flag.ContinueOnError)
@@ -67,39 +53,24 @@ func buildCommand(args []string, dir string, stdout, stderr io.Writer) int {
 // build checks the app in dir, builds its frontend, writes the generated
 // file, and makes each target into the output folder.
 func build(dir, only string, skipAssets bool, stdout, stderr io.Writer) error {
-	cfg, warnings, err := checkApp(dir)
+	rt := detect(dir)
+	cfg, warnings, err := checkApp(dir, rt)
 	for _, warning := range warnings {
 		say(stderr, "warning: %s\n", warning)
 	}
 	if err != nil {
 		return err
 	}
-	var rust *rustApp
-	if isRust(dir) {
-		app, err := readRustApp(dir)
-		if err != nil {
-			return err
-		}
-		rust = &app
-	}
-	platforms, err := platformsOf(cfg, only, rust != nil)
+	platforms, err := platformsOf(cfg, only, rt)
 	if err != nil {
 		return err
 	}
-	if rust != nil {
-		if err := checkRustBuild(dir, *rust, platforms); err != nil {
-			return err
-		}
-		for _, warning := range buildRustflagsWarnings(dir) {
-			say(stderr, "warning: %s\n", warning)
-		}
-	} else {
-		if err := checkMain(dir); err != nil {
-			return err
-		}
-		if err := checkSyso(dir); err != nil {
-			return err
-		}
+	buildWarnings, err := rt.checkBuild(platforms)
+	if err != nil {
+		return err
+	}
+	for _, warning := range buildWarnings {
+		say(stderr, "warning: %s\n", warning)
 	}
 	gpgKey, err := checkGPGKey()
 	if err != nil {
@@ -118,18 +89,8 @@ func build(dir, only string, skipAssets bool, stdout, stderr io.Writer) error {
 		return fmt.Errorf("%s is not there: build the frontend, or check assets.dir in %s", manifest, config.File)
 	}
 
-	if rust != nil {
-		if err := writeRustSource(dir, cfg); err != nil {
-			return err
-		}
-	} else {
-		gen, err := generate.Source(cfg)
-		if err != nil {
-			return err
-		}
-		if err := files.WriteIfChanged(filepath.Join(dir, generate.File), gen, 0o644); err != nil {
-			return err
-		}
+	if err := rt.writeSource(cfg); err != nil {
+		return err
 	}
 
 	output := filepath.Join(dir, filepath.FromSlash(cfg.Output))
@@ -152,7 +113,7 @@ func build(dir, only string, skipAssets bool, stdout, stderr io.Writer) error {
 
 	pk := &packer{
 		dir: dir, output: output, cfg: cfg, icon: icon, mtime: mtime,
-		staging: staging, gpgKey: gpgKey, rust: rust, stdout: stdout, stderr: stderr,
+		staging: staging, gpgKey: gpgKey, runtime: rt, stdout: stdout, stderr: stderr,
 	}
 	for _, p := range platforms {
 		for _, arch := range p.arch {
@@ -165,85 +126,6 @@ func build(dir, only string, skipAssets bool, stdout, stderr io.Writer) error {
 		return err
 	}
 	say(stdout, "write   %s\n", filepath.ToSlash(filepath.Join(cfg.Output, "SHA256SUMS")))
-	return nil
-}
-
-// platformsOf returns the platforms to build: the one that only names, or each
-// platform of the config. When the config names none, it is the platform and
-// the architecture of this computer.
-func platformsOf(cfg config.Config, only string, rust bool) ([]platform, error) {
-	var named []platform
-	if cfg.Linux != nil {
-		named = append(named, platform{"linux", "linux", cfg.Linux.Targets, cfg.Linux.Arch})
-	}
-	if cfg.Windows != nil {
-		named = append(named, platform{"windows", "windows", cfg.Windows.Targets, cfg.Windows.Arch})
-	}
-	if cfg.MacOS != nil {
-		named = append(named, platform{"macos", "darwin", cfg.MacOS.Targets, cfg.MacOS.Arch})
-	}
-
-	if len(named) == 0 {
-		host, err := hostPlatform()
-		if err != nil {
-			return nil, err
-		}
-		named = []platform{host}
-	}
-	if only != "" {
-		if _, ok := binaryTargets[only]; !ok {
-			return nil, fmt.Errorf("--platform is linux, windows, or macos, not %q", only)
-		}
-		i := slices.IndexFunc(named, func(p platform) bool { return p.name == only })
-		if i < 0 {
-			return nil, fmt.Errorf("%s names no %s platform: add \"%s\": {} to it", config.File, only, only)
-		}
-		named = named[i : i+1]
-	}
-
-	for _, p := range named {
-		check := checkCgo
-		if rust {
-			check = checkRustPlatform
-		}
-		if err := check(cfg.Mode, p); err != nil {
-			return nil, err
-		}
-	}
-	return named, nil
-}
-
-// hostPlatform is the platform and the architecture of this computer, with
-// the binary target.
-func hostPlatform() (platform, error) {
-	if hostArch != "amd64" && hostArch != "arm64" {
-		return platform{}, fmt.Errorf("this computer is %s, and the CLI builds amd64 and arm64: name a platform in %s", hostArch, config.File)
-	}
-	switch hostOS {
-	case "linux":
-		return platform{"linux", "linux", []string{"binary"}, []string{hostArch}}, nil
-	case "windows":
-		return platform{"windows", "windows", []string{"exe"}, []string{hostArch}}, nil
-	case "darwin":
-		return platform{"macos", "darwin", []string{"binary"}, []string{hostArch}}, nil
-	}
-	return platform{}, fmt.Errorf("this computer runs %s, and the CLI builds for linux, windows, and macos: name a platform in %s", hostOS, config.File)
-}
-
-// checkCgo stops a desktop build for Linux that CGO cannot make here: it needs
-// Linux, and a C compiler for each architecture.
-func checkCgo(mode config.Mode, p platform) error {
-	if mode != config.Desktop || p.name != "linux" {
-		return nil
-	}
-	if hostOS != "linux" {
-		return errors.New("desktop mode builds for Linux only on Linux, because it needs CGO and the GTK4 headers: build linux on a Linux computer, or use --platform")
-	}
-	for _, arch := range p.arch {
-		if arch != hostArch && os.Getenv("CC") == "" {
-			return fmt.Errorf("linux.arch: %s needs a C compiler for %s in CC, because desktop mode builds with CGO", arch, arch)
-		}
-	}
 	return nil
 }
 
@@ -290,18 +172,14 @@ func buildAssets(dir string, cfg config.Config, stdout, stderr io.Writer) error 
 
 // binaryName is the file name of a binary target, such as
 // notes-1.2.0-linux-amd64.
-func binaryName(cfg config.Config, p platform, arch string) string {
-	name := fmt.Sprintf("%s-%s-%s-%s", cfg.Slug, cfg.Version, p.name, arch)
-	if p.goos == "windows" {
-		name += ".exe"
-	}
-	return name
+func binaryName(cfg config.Config, p platformBuild, arch string) string {
+	return fmt.Sprintf("%s-%s-%s-%s", cfg.Slug, cfg.Version, p.name(), arch) + p.exe()
 }
 
 // goBuild is the go build command for one platform and architecture. The
 // flags take out the paths of this computer, the symbol table, the debug
 // data, and the build IDs of Go and of the C linker.
-func goBuild(dir string, cfg config.Config, p platform, arch, out string) *exec.Cmd {
+func goBuild(dir string, cfg config.Config, p platformBuild, arch, out string) *exec.Cmd {
 	tags := []string{"laravelpack"}
 	ldflags := []string{"-s", "-w", "-buildid=", "-B", "none"}
 	cgo := "0"
@@ -311,17 +189,12 @@ func goBuild(dir string, cfg config.Config, p platform, arch, out string) *exec.
 		// webview, and loads the frontend from a dev server that the
 		// environment names.
 		tags = append(tags, "production")
-		switch p.goos {
-		case "linux":
+		settings := p.desktopGo()
+		tags = append(tags, settings.tags...)
+		ldflags = append(ldflags, settings.ldflags...)
+		extra = append(extra, settings.env...)
+		if settings.cgo {
 			cgo = "1"
-			// The C code of Wails calls X11 functions that GTK4 marks
-			// deprecated. The warnings are not about the app.
-			extra = append(extra, "CGO_CFLAGS="+strings.TrimSpace(os.Getenv("CGO_CFLAGS")+" -Wno-deprecated-declarations"))
-		case "windows":
-			// A GUI program starts with no console window.
-			ldflags = append(ldflags, "-H=windowsgui")
-		case "darwin":
-			tags = append(tags, "purego")
 		}
 	}
 
@@ -330,7 +203,7 @@ func goBuild(dir string, cfg config.Config, p platform, arch, out string) *exec.
 		"-ldflags", strings.Join(ldflags, " "),
 		"-o", out, ".")
 	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "GOOS="+p.goos, "GOARCH="+arch, "CGO_ENABLED="+cgo)
+	cmd.Env = append(os.Environ(), "GOOS="+p.goos(), "GOARCH="+arch, "CGO_ENABLED="+cgo)
 	cmd.Env = append(cmd.Env, extra...)
 	return cmd
 }
