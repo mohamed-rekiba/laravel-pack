@@ -86,6 +86,7 @@ func runPort(app *pack.App) int {
 		cfg:     app.Config,
 		openURL: func(path string) string { return url + launch.OpenPath(path) },
 		pageURL: func(path string) string { return url + path },
+		port:    true,
 	}
 	ui := newUI(app, h, nil)
 	// server.Run reads os.Args, and would take a deep link for the name of a

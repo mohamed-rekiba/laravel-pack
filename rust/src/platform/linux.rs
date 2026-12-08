@@ -23,7 +23,7 @@ mod desktop {
 
     use tao::event_loop::EventLoopBuilder;
     use tao::platform::unix::{EventLoopBuilderExtUnix, WindowExtUnix};
-    use wry::{WebView, WebViewBuilder, WebViewBuilderExtUnix};
+    use wry::{WebContext, WebView, WebViewBuilder, WebViewBuilderExtUnix};
 
     use crate::{Assets, Ports};
 
@@ -63,6 +63,44 @@ mod desktop {
         builder
     }
 
+    /// The user's data folder: XDG_DATA_HOME, or ~/.local/share.
+    fn data_home() -> std::io::Result<std::path::PathBuf> {
+        match std::env::var_os("XDG_DATA_HOME").map(std::path::PathBuf::from) {
+            Some(dir) if dir.is_absolute() => Ok(dir),
+            _ => std::env::var_os("HOME")
+                .map(|home| Path::new(&home).join(".local").join("share"))
+                .ok_or_else(|| std::io::Error::other("HOME is not set")),
+        }
+    }
+
+    /// The web context of a port-mode window. Its folder is the one WebKit
+    /// uses by default, the program name in the user's data folder, so the
+    /// local storage stays where it was. With a folder, WebKit keeps its
+    /// cookies in the file "cookies" there, the file that the Go runtime
+    /// library uses too. With no folder, it keeps them in memory only, and
+    /// the window loses the session of the app on each start.
+    /// The folder is private: the cookie file holds the app's session.
+    pub(crate) fn web_context(identifier: &str) -> Option<WebContext> {
+        let folder = data_home().and_then(|home| {
+            let folder = home.join(identifier);
+            std::fs::create_dir_all(&folder)?;
+            crate::platform::make_private(&folder)?;
+            Ok(folder)
+        });
+        match folder {
+            Ok(folder) => Some(WebContext::new(Some(folder))),
+            Err(error) => {
+                eprintln!("laravel-pack: the window keeps its cookies in memory only: {error}");
+                None
+            }
+        }
+    }
+
+    /// The script at the start of each document of a port-mode window.
+    /// WebKitGTK's own cookieStore resolves set() and stores nothing, so this
+    /// cookieStore reads and writes document.cookie.
+    pub(crate) const PORT_SCRIPT: &str = include_str!("../window/cookiestore.js");
+
     pub(crate) fn build_webview(
         builder: WebViewBuilder,
         window: &tao::window::Window,
@@ -97,12 +135,7 @@ mod desktop {
         {
             return Ok(());
         }
-        let data_home = match std::env::var_os("XDG_DATA_HOME").map(std::path::PathBuf::from) {
-            Some(dir) if dir.is_absolute() => dir,
-            _ => std::env::var_os("HOME")
-                .map(|home| Path::new(&home).join(".local").join("share"))
-                .ok_or_else(|| std::io::Error::other("HOME is not set"))?,
-        };
+        let data_home = data_home()?;
         let icon = data_home
             .join("icons/hicolor/512x512/apps")
             .join(format!("{}.png", assets.identifier));

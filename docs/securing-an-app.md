@@ -88,4 +88,6 @@ The install scripts on the site, `install.sh` and `install.ps1`, download the CL
 
 ## The running app
 
-In desktop mode, the app's server listens on `127.0.0.1` and answers only the window. On each start, the runtime library makes a launch secret that only the window knows, and the server answers 403 to every request without it. See [decision 0008](adr/0008-a-launch-secret-for-the-window.md).
+In desktop mode, the app's server listens on `127.0.0.1` and answers only the window. On each start, the runtime library makes a launch secret that only the window knows, and the server answers 403 to every request without it. See [decision 0014](adr/0014-the-launch-secret-answers-the-ready-check.md).
+
+In the port mode, the webview keeps the app's cookies, among them the session cookie. On Linux, WebKitGTK keeps them as plain text in `~/.local/share/<identifier>/cookies`. The runtime library makes that folder private, mode `700`, so only the user can read the file. The no-port mode keeps the cookies encrypted with the app's key: see [the protocol of the window](window-protocol.md).

@@ -50,6 +50,14 @@ mod desktop {
         EventLoopBuilder::<T>::with_user_event()
     }
 
+    /// The web context of a port-mode window: the default one. WKWebView keeps its cookies on disk, and its cookieStore works.
+    pub(crate) fn web_context(_: &str) -> Option<wry::WebContext> {
+        None
+    }
+
+    /// No script: wry adds no empty script.
+    pub(crate) const PORT_SCRIPT: &str = "";
+
     pub(crate) fn build_webview(
         builder: WebViewBuilder,
         window: &tao::window::Window,

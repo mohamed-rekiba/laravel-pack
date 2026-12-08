@@ -77,6 +77,8 @@ where
     let _lock = lock;
     let mut configure = Some(configure);
     let mut opened: Option<(tao::window::Window, wry::WebView)> = None;
+    // The webview needs its context as long as it lives.
+    let mut context = platform::web_context(assets.identifier);
     // The path to load when the server is up, until it is.
     let mut waiting = Some(path);
     event_loop.run(move |event, target, control_flow| {
@@ -90,7 +92,7 @@ where
                 start(configure, proxy.clone(), port, secret);
                 // The window opens at once, and loads the app when the server
                 // is up.
-                match open_window(target, &assets) {
+                match open_window(target, &assets, context.as_mut()) {
                     Ok(window) => opened = Some(window),
                     Err(error) => {
                         eprintln!("laravel-pack: the window did not open: {error}");
@@ -172,9 +174,15 @@ where
 fn open_window(
     target: &EventLoopWindowTarget<UserEvent>,
     assets: &Assets,
+    context: Option<&mut wry::WebContext>,
 ) -> Result<(tao::window::Window, wry::WebView), Box<dyn std::error::Error>> {
     let window = super::build_window(target, assets)?;
-    let webview = platform::build_webview(WebViewBuilder::new(), &window)?;
+    let builder = match context {
+        Some(context) => WebViewBuilder::new_with_web_context(context),
+        None => WebViewBuilder::new(),
+    }
+    .with_initialization_script_for_main_only(platform::PORT_SCRIPT, false);
+    let webview = platform::build_webview(builder, &window)?;
     Ok((window, webview))
 }
 

@@ -204,6 +204,8 @@ type wailsHost struct {
 	// the URL of the path in an open window. With a port, a new window first
 	// gets the launch secret.
 	openURL, pageURL func(path string) string
+	// port says that the window loads the app over HTTP, on a port.
+	port bool
 
 	mu    sync.Mutex
 	first application.Window
@@ -229,6 +231,9 @@ func (h *wailsHost) openFirst() {
 	h.opened = true
 	start := h.start
 	h.mu.Unlock()
+	if h.port {
+		preparePort(h.cfg.Identifier)
+	}
 	if h.main() == nil {
 		h.openWindow(start)
 	}
