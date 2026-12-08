@@ -77,7 +77,7 @@ A response with a `3xx` status and a `Location`:
 
 | Target | Page load | `fetch` or XHR |
 |---|---|---|
-| The page origin or the app origin | The bridge answers a small page that calls `location.replace` with the target, so the address of the page is the target. | The bridge follows it, up to 10 hops. `301`, `302`, and `303` send a `GET` with no body. `307` and `308` send the body again, when it is 1 MiB or less, and else answer `502`. |
+| The page origin or the app origin | The bridge answers a small page that calls `location.replace` with the target, so the address of the page is the target. | The bridge follows it, up to 10 hops, and then answers `502`. `301`, `302`, and `303` send a `GET` with no body. `307` and `308` send the body again, when it is 1 MiB or less, and else answer `502`. |
 | Another origin | The link policy applies. See [Links that leave the app](#links-that-leave-the-app). | The response goes to the page as it is. |
 
 The bridge changes `Location` and `X-Inertia-Location` of the app origin to a path, so Inertia stays in the window.
@@ -155,7 +155,7 @@ A script that sets `location` to an absolute URL of the app origin is outside th
 | `"browser"` (default) | The host opens the URL in the end user's browser. A page load answers `204`, so the window stays on its page. |
 | `"window"` | The window goes to the URL. |
 
-A link of the page origin with `target="_blank"`, or `window.open` of the page origin, opens a new window of the app.
+A link of the page origin with `target="_blank"`, a click on such a link with Ctrl, Cmd, or Shift held, or `window.open` of the page origin, opens a new window of the app.
 
 ## Downloads
 

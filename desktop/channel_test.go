@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"crypto/sha1"
 	"encoding/base64"
+	"encoding/binary"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -295,5 +296,99 @@ func TestALargeMessageGoesThroughOnBothBindings(t *testing.T) {
 		if got != message {
 			t.Errorf("message, %d bytes: echo of %d bytes", size, len(got))
 		}
+	}
+}
+
+// stalledSocket accepts a socket, then reads nothing until stop closes. It
+// gives the code of the first close frame that the bridge sends, if any.
+func stalledSocket(stop <-chan struct{}, codes chan<- int) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		sum := sha1.Sum([]byte(r.Header.Get("Sec-WebSocket-Key") + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"))
+		conn, buf, err := w.(http.Hijacker).Hijack()
+		if err != nil {
+			return
+		}
+		defer func() { _ = conn.Close() }()
+		_, _ = buf.WriteString("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: " + base64.StdEncoding.EncodeToString(sum[:]) + "\r\n\r\n")
+		_ = buf.Flush()
+		<-stop
+		if codes == nil {
+			return
+		}
+		// A client frame is masked: 2 bytes, an extended length when the
+		// length byte is 126 or 127, a 4-byte mask, then the payload.
+		for {
+			head := make([]byte, 2)
+			if _, err := io.ReadFull(buf, head); err != nil {
+				return
+			}
+			n := int(head[1] & 0x7f)
+			switch n {
+			case 126:
+				ext := make([]byte, 2)
+				_, _ = io.ReadFull(buf, ext)
+				n = int(binary.BigEndian.Uint16(ext))
+			case 127:
+				ext := make([]byte, 8)
+				_, _ = io.ReadFull(buf, ext)
+				n = int(binary.BigEndian.Uint64(ext))
+			}
+			mask := make([]byte, 4)
+			payload := make([]byte, n)
+			_, _ = io.ReadFull(buf, mask)
+			if _, err := io.ReadFull(buf, payload); err != nil {
+				return
+			}
+			if head[0]&0x0f == 0x8 {
+				for i := range payload {
+					payload[i] ^= mask[i%4]
+				}
+				codes <- int(binary.BigEndian.Uint16(payload))
+				return
+			}
+		}
+	})
+}
+
+func TestClosingASocketDoesNotWaitForAnAppThatStoppedReading(t *testing.T) {
+	stop := make(chan struct{})
+	t.Cleanup(func() { close(stop) })
+	b, _ := newTestBridge(t, stalledSocket(stop, nil))
+	lines, server := streamChannel(t, b, "ws/open?path=/stalled&page=p1")
+	id := next(t, lines)["id"].(string)
+
+	// A send that the app never reads blocks in the pipe.
+	big := `{"t":"text","d":"` + strings.Repeat("x", 1<<20) + `"}` + "\n"
+	go func() { post(t, server, b, "ws/send?id="+id, big) }()
+	time.Sleep(200 * time.Millisecond)
+
+	closed := make(chan struct{})
+	go func() {
+		post(t, server, b, "ws/close?id="+id+"&code=1000", "")
+		close(closed)
+	}()
+	select {
+	case <-closed:
+	case <-time.After(5 * time.Second):
+		t.Fatal("ws/close still waits for the blocked send")
+	}
+}
+
+func TestACloseCodeOutOfRangeIsSentAs1000(t *testing.T) {
+	stop := make(chan struct{})
+	codes := make(chan int, 1)
+	b, _ := newTestBridge(t, stalledSocket(stop, codes))
+	lines, server := streamChannel(t, b, "ws/open?path=/stalled&page=p1")
+	id := next(t, lines)["id"].(string)
+	close(stop)
+
+	post(t, server, b, "ws/close?id="+id+"&code=69536", "")
+	select {
+	case code := <-codes:
+		if code != 1000 {
+			t.Errorf("close code = %d, want 1000", code)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the app got no close frame")
 	}
 }

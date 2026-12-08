@@ -150,6 +150,12 @@ func (b *bridge) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	defer context.AfterFunc(b.ending, cancel)()
 	r = r.WithContext(ctx)
 
+	// A service worker can't run on a custom scheme in WebKit. In WebView2 it
+	// could, and would serve the page from its cache, past the bridge.
+	if r.Header.Get("Service-Worker") != "" {
+		http.Error(w, "service workers can't run in this app's window", http.StatusForbidden)
+		return
+	}
 	rest, ours := strings.CutPrefix(r.URL.Path, bridgePath)
 	if !ours {
 		b.serveApp(w, r, cancel)
@@ -204,19 +210,13 @@ func web(target string) bool {
 }
 
 func (b *bridge) serveApp(w http.ResponseWriter, r *http.Request, cancel context.CancelFunc) {
-	// A service worker can't run on a custom scheme in WebKit. In WebView2 it
-	// could, and would serve the page from its cache, past the bridge.
-	if r.Header.Get("Service-Worker") != "" {
-		http.Error(w, "service workers can't run in this app's window", http.StatusForbidden)
-		return
-	}
 	fromPage := b.fromPage(r)
 	page := isPageLoad(r)
 	query := r.URL.Query()
 	worker := b.takeToken(query.Get(workerMark), workerToken)
 	query.Del(workerMark)
 	if debug {
-		log.Printf("bridge: %s %s origin=%q accept=%q page=%v worker=%v", r.Method, r.URL.RequestURI(), r.Header.Get("Origin"), r.Header.Get("Accept"), page, worker)
+		log.Printf("bridge: %s %s origin=%q accept=%q page=%v worker=%v", r.Method, r.URL.Path, r.Header.Get("Origin"), r.Header.Get("Accept"), page, worker)
 	}
 
 	body := &replay{body: r.Body}
@@ -231,7 +231,7 @@ func (b *bridge) serveApp(w http.ResponseWriter, r *http.Request, cancel context
 		b.app.ServeHTTP(out, req)
 		out.finish()
 		if debug {
-			log.Printf("bridge: %s %s -> %d", method, target.RequestURI(), out.status)
+			log.Printf("bridge: %s %s -> %d", method, target.Path, out.status)
 		}
 
 		switch {
@@ -241,7 +241,11 @@ func (b *bridge) serveApp(w http.ResponseWriter, r *http.Request, cancel context
 		case out.redirect == nil:
 			return
 		}
-		if page || hop == maxHops {
+		if !page && hop == maxHops {
+			http.Error(w, "too many redirects", http.StatusBadGateway)
+			return
+		}
+		if page {
 			// The page loads the target itself, so its address is the target.
 			goTo(w, out.redirect.RequestURI())
 			return

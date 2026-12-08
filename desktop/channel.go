@@ -45,7 +45,7 @@ func closeLine(code int, reason string) map[string]any {
 
 func (b *bridge) serveChannel(w http.ResponseWriter, r *http.Request, rest string) {
 	if debug {
-		log.Printf("bridge: channel %s", r.URL.RequestURI())
+		log.Printf("bridge: channel %s", r.URL.Path)
 	}
 	query := r.URL.Query()
 	switch rest {
@@ -57,8 +57,10 @@ func (b *bridge) serveChannel(w http.ResponseWriter, r *http.Request, rest strin
 		b.sendSocket(w, r)
 	case "ws/close", "events/close":
 		if c, ok := b.channels.Load(query.Get("id")); ok {
+			// The page may send 1000, or a code from 3000 to 4999, as in a
+			// browser.
 			code, err := strconv.Atoi(query.Get("code"))
-			if err != nil {
+			if err != nil || code != 1000 && (code < 3000 || code > 4999) {
 				code = 1000
 			}
 			c.(*channel).end(code, query.Get("reason"))
@@ -104,10 +106,10 @@ type socket struct {
 // 1005 and 1006 are never sent: they mean no code, and no close frame.
 func (s *socket) close(code int, reason string) {
 	s.once.Do(func() {
-		s.send.Lock()
 		// A pipe write waits for the reader: don't wait for an app that no
-		// longer reads.
+		// longer reads. The deadline also ends a send that holds the lock.
 		_ = s.pipe.SetWriteDeadline(time.Now().Add(time.Second))
+		s.send.Lock()
 		if code != 1005 && code != 1006 {
 			payload := binary.BigEndian.AppendUint16(nil, uint16(code))
 			_ = frames.Send(s.ws, frame{kind: websocket.CloseFrame, data: append(payload, reason...)})
@@ -164,7 +166,7 @@ func (b *bridge) openSocket(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		_ = srv.Close()
 		if debug {
-			log.Printf("bridge: socket %s: %v", target, err)
+			log.Printf("bridge: socket %s: %v", target.Path, err)
 		}
 		http.Error(w, err.Error(), http.StatusBadGateway)
 		return

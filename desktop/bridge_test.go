@@ -509,3 +509,22 @@ func BenchmarkAPageWithTheShimThroughTheBridge(b *testing.B) {
 		serve(br, pageLoad("/"))
 	}
 }
+
+func TestAFetchStopsAfterTenRedirects(t *testing.T) {
+	b, _ := newTestBridge(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/loop", http.StatusFound)
+	}))
+	if w := serve(b, fetch(b, http.MethodGet, "/loop", nil)); w.Code != http.StatusBadGateway {
+		t.Errorf("fetch of a redirect loop = %d %q, want 502", w.Code, w.Body)
+	}
+}
+
+func TestAServiceWorkerCannotReachTheBridgeRoutes(t *testing.T) {
+	b, _ := newTestBridge(t, htmlApp())
+	r := httptest.NewRequest(http.MethodPost, "wails://localhost/_laravel-pack/worker", nil)
+	r.Header.Set(secretHeader, b.secret)
+	r.Header.Set("Service-Worker", "script")
+	if w := serve(b, r); w.Code != http.StatusForbidden {
+		t.Errorf("worker route from a service worker = %d, want 403", w.Code)
+	}
+}

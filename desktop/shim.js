@@ -224,7 +224,13 @@
 	window.open = (input, target, features) => {
 		if (input === undefined || input === "") return nativeWindowOpen(input, target, features);
 		const url = pageURL(input);
-		if (!ours(url)) return leave(url) ? null : nativeWindowOpen(url.href, target, features);
+		if (!ours(url)) {
+			if (!web(url)) return nativeWindowOpen(url.href, target, features);
+			// By the window policy, the window goes there: a webview has no
+			// popups of another site.
+			if (!leave(url)) location.assign(url.href);
+			return null;
+		}
 		if (target === "_self" || target === "_parent" || target === "_top") {
 			return nativeWindowOpen(url.href, target, features);
 		}
