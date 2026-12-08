@@ -38,8 +38,50 @@ type packer struct {
 	gpgKey         string
 	runtime        appRuntime
 	stdout, stderr io.Writer
+	// assets are the files of the assets folder, named from its parent, or
+	// nil when the binary embeds them.
+	assets []targets.File
 	// made lists the files for SHA256SUMS.
 	made []string
+}
+
+// readAssets reads the assets folder of the app, which ships next to the
+// binary.
+func readAssets(dir string, cfg config.Config) ([]targets.File, error) {
+	assets, err := targets.ReadTree(filepath.Join(dir, filepath.FromSlash(cfg.Assets.Dir)), cfg.Assets.Dir)
+	for i := range assets {
+		// The same mode on each build computer, so two builds match.
+		assets[i].Mode = 0o644
+	}
+	return assets, err
+}
+
+// folder returns the files of a target folder named name: the binary, as
+// file, and the assets folder next to it.
+func (pk *packer) folder(name, file string, binary []byte) []targets.File {
+	files := []targets.File{{Name: name + "/" + file, Mode: 0o755, Data: binary}}
+	for _, f := range pk.assets {
+		files = append(files, targets.File{Name: name + "/" + f.Name, Mode: f.Mode, Data: f.Data})
+	}
+	return files
+}
+
+// writeBinary writes the binary target name: the binary alone when it embeds
+// the assets, else the folder name, which holds the binary, as file, and the
+// assets folder.
+func (pk *packer) writeBinary(name, file string, binary []byte) error {
+	if err := os.RemoveAll(filepath.Join(pk.output, name)); err != nil {
+		return err
+	}
+	if pk.assets == nil {
+		return pk.write(name, binary, 0o755)
+	}
+	say(pk.stdout, "write   %s/\n", filepath.ToSlash(filepath.Join(pk.cfg.Output, name)))
+	if err := targets.WriteTree(pk.output, pk.folder(name, file, binary)); err != nil {
+		return err
+	}
+	pk.made = append(pk.made, name+"/"+file)
+	return nil
 }
 
 // sourceTime is the time of the files in the archives and the packages:
@@ -152,12 +194,12 @@ func (pk *packer) linux(p platformBuild, arch, binPath, name string) error {
 		return err
 	}
 	if slices.Contains(p.targets, "binary") {
-		if err := pk.write(name, binary, 0o755); err != nil {
+		if err := pk.writeBinary(name, pk.cfg.Slug, binary); err != nil {
 			return err
 		}
 	}
 	if slices.Contains(p.targets, "tar.gz") {
-		archive, err := targets.TarGz([]targets.File{{Name: name + "/" + pk.cfg.Slug, Mode: 0o755, Data: binary}}, pk.mtime)
+		archive, err := targets.TarGz(pk.folder(name, pk.cfg.Slug, binary), pk.mtime)
 		if err != nil {
 			return err
 		}
@@ -170,7 +212,7 @@ func (pk *packer) linux(p platformBuild, arch, binPath, name string) error {
 			continue
 		}
 		pkg := targets.Package{
-			Format: format, Arch: arch, Binary: binary, MTime: pk.mtime,
+			Format: format, Arch: arch, Binary: binary, Assets: pk.assets, MTime: pk.mtime,
 			Key: pk.gpgKey, Passphrase: os.Getenv(gpgPassphraseEnv),
 		}
 		pk.runtime.linuxPackage(&pkg)
@@ -231,14 +273,18 @@ func (pk *packer) windows(p platformBuild, binPath, name string) error {
 	if err != nil {
 		return err
 	}
+	base := strings.TrimSuffix(name, ".exe")
 	if slices.Contains(p.targets, "exe") {
-		if err := pk.write(name, binary, 0o755); err != nil {
+		target := name
+		if pk.assets != nil {
+			target = base
+		}
+		if err := pk.writeBinary(target, pk.cfg.Slug+".exe", binary); err != nil {
 			return err
 		}
 	}
 	if slices.Contains(p.targets, "zip") {
-		base := strings.TrimSuffix(name, ".exe")
-		archive, err := targets.Zip([]targets.File{{Name: base + "/" + pk.cfg.Slug + ".exe", Mode: 0o755, Data: binary}}, pk.mtime)
+		archive, err := targets.Zip(pk.folder(base, pk.cfg.Slug+".exe", binary), pk.mtime)
 		if err != nil {
 			return err
 		}
@@ -255,7 +301,7 @@ func (pk *packer) macos(p platformBuild, arch, binPath, name string) error {
 		return err
 	}
 	if slices.Contains(p.targets, "binary") {
-		if err := pk.write(name, binary, 0o755); err != nil {
+		if err := pk.writeBinary(name, pk.cfg.Slug, binary); err != nil {
 			return err
 		}
 	}
@@ -263,7 +309,7 @@ func (pk *packer) macos(p platformBuild, arch, binPath, name string) error {
 	wantZip := slices.Contains(p.targets, "zip")
 	if !pk.cfg.IsDesktop() {
 		if wantZip {
-			archive, err := targets.Zip([]targets.File{{Name: name + "/" + pk.cfg.Slug, Mode: 0o755, Data: binary}}, pk.mtime)
+			archive, err := targets.Zip(pk.folder(name, pk.cfg.Slug, binary), pk.mtime)
 			if err != nil {
 				return err
 			}
@@ -293,7 +339,7 @@ func (pk *packer) macos(p platformBuild, arch, binPath, name string) error {
 	if wantApp {
 		say(pk.stdout, "write   %s\n", filepath.ToSlash(filepath.Join(pk.cfg.Output, bundleName)))
 	}
-	if err := targets.WriteTree(root, targets.AppBundle(pk.cfg, bundleName, binary, icns)); err != nil {
+	if err := targets.WriteTree(root, targets.AppBundle(pk.cfg, bundleName, binary, icns, pk.assets)); err != nil {
 		return err
 	}
 	if err := pk.sign(pk.cfg.MacOS.Sign, bundle); err != nil {

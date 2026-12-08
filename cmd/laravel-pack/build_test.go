@@ -1,9 +1,13 @@
 package main
 
 import (
+	"archive/tar"
+	"archive/zip"
 	"bytes"
+	"compress/gzip"
 	"crypto/sha256"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -99,13 +103,100 @@ func buildApp(t *testing.T, fields string) string {
 	if err := os.WriteFile(filepath.Join(dir, "laravel-pack.json"), []byte(config), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	writeAssets(t, dir)
 	return dir
+}
+
+// writeAssets writes a built assets folder at public in dir, as npm run build
+// would.
+func writeAssets(t *testing.T, dir string) {
+	t.Helper()
+	for name, data := range map[string]string{"public/build/manifest.json": "{}", "public/favicon.ico": "icon"} {
+		path := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(data), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// archiveNames lists the file names in a tar.gz or zip archive.
+func archiveNames(path string) ([]string, error) {
+	var names []string
+	if strings.HasSuffix(path, ".zip") {
+		r, err := zip.OpenReader(path)
+		if err != nil {
+			return nil, err
+		}
+		defer func() { _ = r.Close() }()
+		for _, f := range r.File {
+			names = append(names, f.Name)
+		}
+		return names, nil
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = f.Close() }()
+	gz, err := gzip.NewReader(f)
+	if err != nil {
+		return nil, err
+	}
+	tr := tar.NewReader(gz)
+	for {
+		h, err := tr.Next()
+		if err == io.EOF {
+			return names, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		names = append(names, h.Name)
+	}
+}
+
+func TestBuildShipsTheAssetsFolderNextToTheBinary(t *testing.T) {
+	fakeCommands(t)
+	setHost(t, "linux", "amd64")
+	sourceDate(t)
+	dir := buildApp(t, `, "linux": {"targets": ["binary", "tar.gz"]}, "windows": {"targets": ["exe", "zip"]}, "macos": {"targets": ["binary", "zip"]}`)
+
+	if code, stdout, stderr := runCLI(t, dir, "build"); code != 0 {
+		t.Fatalf("build = %d, want 0\nstdout: %s\nstderr: %s", code, stdout, stderr)
+	}
+	dist := filepath.Join(dir, "dist")
+	for _, name := range []string{
+		"notes-1.2.0-linux-amd64/notes", "notes-1.2.0-linux-amd64/public/build/manifest.json", "notes-1.2.0-linux-amd64/public/favicon.ico",
+		"notes-1.2.0-windows-amd64/notes.exe", "notes-1.2.0-windows-amd64/public/favicon.ico",
+		"notes-1.2.0-macos-arm64/notes", "notes-1.2.0-macos-arm64/public/favicon.ico",
+	} {
+		if _, err := os.Stat(filepath.Join(dist, filepath.FromSlash(name))); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	for archive, want := range map[string]string{
+		"notes-1.2.0-linux-amd64.tar.gz": "notes-1.2.0-linux-amd64/public/favicon.ico",
+		"notes-1.2.0-windows-amd64.zip":  "notes-1.2.0-windows-amd64/public/favicon.ico",
+		"notes-1.2.0-macos-arm64.zip":    "notes-1.2.0-macos-arm64/public/favicon.ico",
+	} {
+		names, err := archiveNames(filepath.Join(dist, archive))
+		if err != nil || !slices.Contains(names, want) {
+			t.Errorf("%s = %v, %v, want it to hold %s", archive, names, err, want)
+		}
+	}
+	sums, err := os.ReadFile(filepath.Join(dist, "SHA256SUMS"))
+	if err != nil || !strings.Contains(string(sums), "  notes-1.2.0-linux-amd64/notes\n") || !strings.Contains(string(sums), "  notes-1.2.0-windows-amd64/notes.exe\n") {
+		t.Errorf("SHA256SUMS = %s, %v, want the binary in each folder", sums, err)
+	}
 }
 
 func TestBuildMakesEachBinaryTarget(t *testing.T) {
 	ran := fakeCommands(t)
 	setHost(t, "linux", "amd64")
-	dir := buildApp(t, `, "linux": {"arch": ["amd64", "arm64"]}, "windows": {}, "macos": {}`)
+	dir := buildApp(t, `, "assets": {"embed": true}, "linux": {"arch": ["amd64", "arm64"]}, "windows": {}, "macos": {}`)
 
 	code, stdout, stderr := runCLI(t, dir, "build")
 	if code != 0 {
@@ -192,7 +283,7 @@ func TestBuildMakesTheArchivesAndThePackages(t *testing.T) {
 	fakeCommands(t)
 	setHost(t, "linux", "amd64")
 	sourceDate(t)
-	dir := buildApp(t, `, "publisher": "Example <dev@example.com>",
+	dir := buildApp(t, `, "assets": {"embed": true}, "publisher": "Example <dev@example.com>",
 		"linux": {"targets": ["binary", "tar.gz", "deb", "rpm"]},
 		"windows": {"targets": ["exe", "zip"]},
 		"macos": {"targets": ["zip"]}`)
@@ -356,7 +447,7 @@ func TestBuildStopsWhenTheGPGKeyIsNotThere(t *testing.T) {
 func TestBuildBuildsThisComputerWhenTheConfigNamesNoPlatform(t *testing.T) {
 	fakeCommands(t)
 	setHost(t, "windows", "arm64")
-	dir := buildApp(t, "")
+	dir := buildApp(t, `, "assets": {"embed": true}`)
 
 	if code, stdout, stderr := runCLI(t, dir, "build"); code != 0 {
 		t.Fatalf("build = %d, want 0\nstdout: %s\nstderr: %s", code, stdout, stderr)
@@ -369,7 +460,10 @@ func TestBuildBuildsThisComputerWhenTheConfigNamesNoPlatform(t *testing.T) {
 func TestBuildBuildsOnlyThePlatformOfTheFlag(t *testing.T) {
 	ran := fakeCommands(t)
 	setHost(t, "linux", "amd64")
-	dir := buildApp(t, `, "linux": {}, "windows": {}`)
+	dir := buildApp(t, `, "assets": {"embed": true}, "linux": {}, "windows": {}`)
+	if err := os.Remove(filepath.Join(dir, "public", "build", "manifest.json")); err != nil {
+		t.Fatal(err)
+	}
 
 	if code, _, stderr := runCLI(t, dir, "build", "--platform", "windows", "--skip-assets"); code != 1 {
 		t.Fatalf("build without a frontend build = %d, want 1: %s", code, stderr)

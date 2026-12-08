@@ -37,6 +37,10 @@ type Package struct {
 	// Arch is the Go architecture, such as amd64.
 	Arch   string
 	Binary []byte
+	// Assets are the files of the assets folder, named from the folder's
+	// parent, such as public/build/manifest.json, or nil when the binary
+	// embeds them.
+	Assets []File
 	// Entry is the desktop entry, and Icons the app icon for each size. Both
 	// are empty for a server.
 	Entry []byte
@@ -50,8 +54,10 @@ type Package struct {
 }
 
 // LinuxPackage returns the file name and the bytes of a .deb or .rpm that
-// installs the app at /usr/bin, and in desktop mode its desktop entry and
-// its icon in each size.
+// installs the app at /usr/bin, and for a desktop app its desktop entry and
+// its icon in each size. With an assets folder, the app and the folder go to
+// /usr/lib/<slug>, and /usr/bin/<slug> is a symlink to the app, so the app
+// finds the folder next to itself.
 func LinuxPackage(cfg config.Config, p Package) (string, []byte, error) {
 	staging, err := os.MkdirTemp("", "laravel-pack-"+p.Format+"-")
 	if err != nil {
@@ -71,8 +77,24 @@ func LinuxPackage(cfg config.Config, p Package) (string, []byte, error) {
 		})
 		return nil
 	}
-	if err := add("/usr/bin/"+cfg.Slug, 0o755, p.Binary); err != nil {
-		return "", nil, err
+	if p.Assets == nil {
+		if err := add("/usr/bin/"+cfg.Slug, 0o755, p.Binary); err != nil {
+			return "", nil, err
+		}
+	} else {
+		lib := "/usr/lib/" + cfg.Slug + "/"
+		if err := add(lib+cfg.Slug, 0o755, p.Binary); err != nil {
+			return "", nil, err
+		}
+		for _, f := range sorted(p.Assets) {
+			if err := add(lib+f.Name, 0o644, f.Data); err != nil {
+				return "", nil, err
+			}
+		}
+		contents = append(contents, &files.Content{
+			Type: files.TypeSymlink, Source: lib + cfg.Slug, Destination: "/usr/bin/" + cfg.Slug,
+			FileInfo: &files.ContentFileInfo{Owner: "root", Group: "root", MTime: p.MTime},
+		})
 	}
 	var depends []string
 	if cfg.IsDesktop() {

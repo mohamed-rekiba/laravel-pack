@@ -43,7 +43,7 @@ func windowBlock(desktop bool) string {
 
 func TestAppBundleHoldsTheAppTheIconAndInfoPlist(t *testing.T) {
 	cfg := testConfig(t, true)
-	bundle := AppBundle(cfg, "Notes-1.2.0-macos-arm64.app", []byte("binary"), []byte("icns"))
+	bundle := AppBundle(cfg, "Notes-1.2.0-macos-arm64.app", []byte("binary"), []byte("icns"), nil)
 
 	byName := map[string]File{}
 	for _, f := range bundle {
@@ -68,7 +68,7 @@ func TestAppBundleHoldsTheAppTheIconAndInfoPlist(t *testing.T) {
 func TestTheZipOfAnAppBundleKeepsTheAppExecutable(t *testing.T) {
 	cfg := testConfig(t, true)
 	root := t.TempDir()
-	if err := WriteTree(root, AppBundle(cfg, "Notes.app", []byte("binary"), []byte("icns"))); err != nil {
+	if err := WriteTree(root, AppBundle(cfg, "Notes.app", []byte("binary"), []byte("icns"), nil)); err != nil {
 		t.Fatal(err)
 	}
 	// A file system with no modes, as on Windows, reads the app as a plain
@@ -96,7 +96,7 @@ func TestTheZipOfAnAppBundleKeepsTheAppExecutable(t *testing.T) {
 
 func TestAppBundleRegistersTheDeepLinkScheme(t *testing.T) {
 	plistOf := func(cfg config.Config) string {
-		for _, f := range AppBundle(cfg, "Notes.app", nil, nil) {
+		for _, f := range AppBundle(cfg, "Notes.app", nil, nil, nil) {
 			if strings.HasSuffix(f.Name, "/Info.plist") {
 				return string(f.Data)
 			}
@@ -301,4 +301,41 @@ func debControl(t *testing.T, deb []byte) string {
 	}
 	t.Fatal("no control.tar.gz")
 	return ""
+}
+
+// assetFiles are the files of an assets folder named public.
+var assetFiles = []File{
+	{Name: "public/build/manifest.json", Mode: 0o644, Data: []byte("{}")},
+	{Name: "public/favicon.ico", Mode: 0o644, Data: []byte("icon")},
+}
+
+func TestALinuxPackageInstallsTheAssetsFolderNextToTheApp(t *testing.T) {
+	if _, _, err := LinuxPackage(testConfig(t, true), Package{
+		Format: "deb", Arch: "amd64", Binary: []byte("binary"), Assets: assetFiles, MTime: mtime,
+	}); err != nil {
+		t.Fatalf("deb: %v", err)
+	}
+	_, data, err := LinuxPackage(testConfig(t, true), Package{
+		Format: "rpm", Arch: "amd64", Binary: []byte("binary"), Assets: assetFiles, MTime: mtime,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// An rpm keeps the folders and the base names of its files apart, and
+	// the target of a symlink as it is.
+	for _, want := range []string{"/usr/lib/notes/", "/usr/lib/notes/public/build/", "favicon.ico", "manifest.json", "/usr/lib/notes/notes"} {
+		if !bytes.Contains(data, []byte(want)) {
+			t.Errorf("the rpm lacks %s", want)
+		}
+	}
+}
+
+func TestAnAppBundleHoldsTheAssetsFolderInResources(t *testing.T) {
+	byName := map[string]File{}
+	for _, f := range AppBundle(testConfig(t, true), "Notes.app", []byte("binary"), []byte("icns"), assetFiles) {
+		byName[f.Name] = f
+	}
+	if f, ok := byName["Notes.app/Contents/Resources/public/favicon.ico"]; !ok || f.Mode != 0o644 {
+		t.Errorf("the bundle = %v, want public/favicon.ico in Contents/Resources", byName)
+	}
 }

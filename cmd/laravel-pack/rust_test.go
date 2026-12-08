@@ -303,6 +303,34 @@ func TestBuildBuildsARustApp(t *testing.T) {
 	}
 }
 
+func TestBuildShipsTheAssetsFolderNextToARustBinary(t *testing.T) {
+	fakeCommands(t)
+	setHost(t, "linux", "amd64")
+	unsetEnv(t, "RUSTFLAGS")
+	unsetEnv(t, "CARGO_ENCODED_RUSTFLAGS")
+	fakeCargo(t, &cargoDependency{Name: "laravel-pack", Req: "^0.3.0", Optional: true}, "x86_64-unknown-linux-gnu")
+	dir := rustBuildApp(t, `, "window": {}, "linux": {"targets": ["binary"]}`)
+
+	if code, stdout, stderr := runCLI(t, dir, "build"); code != 0 {
+		t.Fatalf("build = %d, want 0\nstdout: %s\nstderr: %s", code, stdout, stderr)
+	}
+	folder := filepath.Join(dir, "dist", "notes-1.2.0-linux-amd64")
+	binary, err := os.ReadFile(filepath.Join(folder, "notes"))
+	if err != nil || string(binary) != "binary for x86_64-unknown-linux-gnu" {
+		t.Errorf("binary = %q, %v, want the cargo binary in the target folder", binary, err)
+	}
+	if _, err := os.Stat(filepath.Join(folder, "public", "build", "manifest.json")); err != nil {
+		t.Errorf("the assets folder is not next to the binary: %v", err)
+	}
+	gen, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(generate.RustFile)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(gen), `("public/`) || !strings.Contains(string(gen), `("resources/views/app.html", include_bytes!(`) {
+		t.Errorf("generated file = %s\nwant the views, and no file of the assets folder", gen)
+	}
+}
+
 // tomlEscaped is path as it shows in a TOML basic string: a backslash of a
 // Windows path is doubled.
 func tomlEscaped(path string) string {

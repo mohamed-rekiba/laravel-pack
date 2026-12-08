@@ -10,14 +10,20 @@ import (
 )
 
 // AppBundle returns the files of the macOS app bundle, under the folder
-// name, such as Notes-1.2.0-macos-arm64.app.
-func AppBundle(cfg config.Config, name string, binary, icns []byte) []File {
+// name, such as Notes-1.2.0-macos-arm64.app. The assets, named from the
+// assets folder's parent, go to Contents/Resources, where the app looks for
+// them; they are nil when the binary embeds them.
+func AppBundle(cfg config.Config, name string, binary, icns []byte, assets []File) []File {
 	contents := name + "/Contents/"
-	return []File{
+	bundle := []File{
 		{Name: contents + "Info.plist", Mode: 0o644, Data: infoPlist(cfg)},
 		{Name: contents + "MacOS/" + cfg.Slug, Mode: 0o755, Data: binary},
 		{Name: contents + "Resources/AppIcon.icns", Mode: 0o644, Data: icns},
 	}
+	for _, f := range assets {
+		bundle = append(bundle, File{Name: contents + "Resources/" + f.Name, Mode: 0o644, Data: f.Data})
+	}
+	return bundle
 }
 
 // ReadAppBundle reads the bundle at root as the files of a zip, under the

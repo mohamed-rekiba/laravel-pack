@@ -18,6 +18,7 @@ import (
 	"github.com/mohamed-rekiba/laravel-pack/internal/config"
 	"github.com/mohamed-rekiba/laravel-pack/internal/files"
 	"github.com/mohamed-rekiba/laravel-pack/internal/icons"
+	"github.com/mohamed-rekiba/laravel-pack/internal/targets"
 )
 
 // The computer that runs the CLI. They are variables so that tests can act as
@@ -118,8 +119,14 @@ func build(dir, only string, skipAssets bool, stdout, stderr io.Writer) error {
 	}
 	defer func() { _ = os.RemoveAll(staging) }()
 
+	var assets []targets.File
+	if !cfg.Assets.Embed {
+		if assets, err = readAssets(dir, cfg); err != nil {
+			return err
+		}
+	}
 	pk := &packer{
-		dir: dir, output: output, cfg: cfg, icon: icon, mtime: mtime,
+		dir: dir, output: output, cfg: cfg, icon: icon, mtime: mtime, assets: assets,
 		staging: staging, gpgKey: gpgKey, runtime: rt, stdout: stdout, stderr: stderr,
 	}
 	for _, p := range platforms {
