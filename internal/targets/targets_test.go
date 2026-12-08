@@ -20,10 +20,10 @@ import (
 	"github.com/mohamed-rekiba/laravel-pack/internal/icons"
 )
 
-func testConfig(t *testing.T, mode config.Mode) config.Config {
+func testConfig(t *testing.T, desktop bool) config.Config {
 	t.Helper()
 	cfg, err := config.Parse([]byte(`{"name": "Notes & Co", "slug": "notes", "version": "1.2.0",
-		"identifier": "com.example.notes", "icon": "icon.png", "mode": "` + string(mode) + `",
+		"identifier": "com.example.notes", "icon": "icon.png",` + windowBlock(desktop) + `
 		"publisher": "Example <dev@example.com>",
 		"linux": {"targets": ["deb", "rpm"], "depends": {"deb": ["libsqlite3-0"], "rpm": ["sqlite-libs"]}},
 		"macos": {}}`))
@@ -33,8 +33,16 @@ func testConfig(t *testing.T, mode config.Mode) config.Config {
 	return cfg
 }
 
+// windowBlock is the window block of a desktop app, or nothing for a server.
+func windowBlock(desktop bool) string {
+	if desktop {
+		return ` "window": {},`
+	}
+	return ""
+}
+
 func TestAppBundleHoldsTheAppTheIconAndInfoPlist(t *testing.T) {
-	cfg := testConfig(t, config.Desktop)
+	cfg := testConfig(t, true)
 	bundle := AppBundle(cfg, "Notes-1.2.0-macos-arm64.app", []byte("binary"), []byte("icns"))
 
 	byName := map[string]File{}
@@ -58,7 +66,7 @@ func TestAppBundleHoldsTheAppTheIconAndInfoPlist(t *testing.T) {
 }
 
 func TestTheZipOfAnAppBundleKeepsTheAppExecutable(t *testing.T) {
-	cfg := testConfig(t, config.Desktop)
+	cfg := testConfig(t, true)
 	root := t.TempDir()
 	if err := WriteTree(root, AppBundle(cfg, "Notes.app", []byte("binary"), []byte("icns"))); err != nil {
 		t.Fatal(err)
@@ -96,7 +104,7 @@ func TestAppBundleRegistersTheDeepLinkScheme(t *testing.T) {
 		t.Fatal("no Info.plist")
 		return ""
 	}
-	cfg := testConfig(t, config.Desktop)
+	cfg := testConfig(t, true)
 	if plist := plistOf(cfg); strings.Contains(plist, "CFBundleURLTypes") {
 		t.Errorf("with no deepLink, Info.plist has CFBundleURLTypes:\n%s", plist)
 	}
@@ -112,7 +120,7 @@ func TestAppBundleRegistersTheDeepLinkScheme(t *testing.T) {
 }
 
 func TestResourcesAreTheSameForTheSameInput(t *testing.T) {
-	cfg := testConfig(t, config.Desktop)
+	cfg := testConfig(t, true)
 	icon, err := icons.Windows(image.NewNRGBA(image.Rect(0, 0, 256, 256)))
 	if err != nil {
 		t.Fatal(err)
@@ -133,9 +141,9 @@ func TestResourcesAreTheSameForTheSameInput(t *testing.T) {
 	}
 }
 
-func linuxPackage(t *testing.T, format string, mode config.Mode, key string) (string, []byte) {
+func linuxPackage(t *testing.T, format string, desktop bool, key string) (string, []byte) {
 	t.Helper()
-	name, data, err := LinuxPackage(testConfig(t, mode), Package{
+	name, data, err := LinuxPackage(testConfig(t, desktop), Package{
 		Format: format, Arch: "amd64", Binary: []byte("binary"),
 		Entry: []byte("[Desktop Entry]\n"), Icons: map[int][]byte{16: []byte("png16"), 512: []byte("png512")},
 		MTime: mtime, Key: key,
@@ -148,8 +156,8 @@ func linuxPackage(t *testing.T, format string, mode config.Mode, key string) (st
 
 func TestLinuxPackagesAreTheSameForTheSameInput(t *testing.T) {
 	for format, wantName := range map[string]string{"deb": "notes_1.2.0_amd64.deb", "rpm": "notes-1.2.0-1.x86_64.rpm"} {
-		name, first := linuxPackage(t, format, config.Desktop, "")
-		_, second := linuxPackage(t, format, config.Desktop, "")
+		name, first := linuxPackage(t, format, true, "")
+		_, second := linuxPackage(t, format, true, "")
 		if name != wantName {
 			t.Errorf("%s name = %q, want %q", format, name, wantName)
 		}
@@ -167,8 +175,8 @@ func TestLinuxPackagesAreTheSameForTheSameInput(t *testing.T) {
 func filepathBase(p string) string { return filepath.Base(p) }
 
 func TestLinuxPackageInEmbedModeHoldsOnlyTheApp(t *testing.T) {
-	_, desktop := linuxPackage(t, "rpm", config.Desktop, "")
-	_, embed := linuxPackage(t, "rpm", config.Embed, "")
+	_, desktop := linuxPackage(t, "rpm", true, "")
+	_, embed := linuxPackage(t, "rpm", false, "")
 	if !bytes.Contains(desktop, []byte("libwebkitgtk-6.0.so.4")) {
 		t.Error("the desktop rpm does not need WebKitGTK")
 	}
@@ -181,7 +189,7 @@ func TestLinuxPackageInEmbedModeHoldsOnlyTheApp(t *testing.T) {
 }
 
 func TestTheRPMOfARustDesktopAppNeedsGTK3(t *testing.T) {
-	_, data, err := LinuxPackage(testConfig(t, config.Desktop), Package{
+	_, data, err := LinuxPackage(testConfig(t, true), Package{
 		Format: "rpm", Arch: "amd64", Binary: []byte("binary"), Entry: []byte("[Desktop Entry]\n"),
 		Rust: true, MTime: mtime,
 	})
@@ -200,13 +208,13 @@ func TestTheRPMOfARustDesktopAppNeedsGTK3(t *testing.T) {
 
 func TestLinuxPackagesAreSignedWithTheKey(t *testing.T) {
 	key := throwawayKey(t)
-	_, plain := linuxPackage(t, "deb", config.Desktop, "")
-	_, signed := linuxPackage(t, "deb", config.Desktop, key)
+	_, plain := linuxPackage(t, "deb", true, "")
+	_, signed := linuxPackage(t, "deb", true, key)
 	if !bytes.Contains(signed, []byte("_gpgorigin")) || bytes.Contains(plain, []byte("_gpgorigin")) {
 		t.Error("the signed deb has no _gpgorigin member, or the plain one has one")
 	}
-	_, rpm := linuxPackage(t, "rpm", config.Desktop, key)
-	_, rpmPlain := linuxPackage(t, "rpm", config.Desktop, "")
+	_, rpm := linuxPackage(t, "rpm", true, key)
+	_, rpmPlain := linuxPackage(t, "rpm", true, "")
 	if len(rpm) <= len(rpmPlain) {
 		t.Error("the signed rpm is not larger than the plain one")
 	}
@@ -239,7 +247,7 @@ func throwawayKey(t *testing.T) string {
 }
 
 func TestTheDebOfARustDesktopAppNeedsWebKitGTK240(t *testing.T) {
-	_, data, err := LinuxPackage(testConfig(t, config.Desktop), Package{
+	_, data, err := LinuxPackage(testConfig(t, true), Package{
 		Format: "deb", Arch: "amd64", Binary: []byte("binary"), Entry: []byte("[Desktop Entry]\n"),
 		Rust: true, MTime: mtime,
 	})

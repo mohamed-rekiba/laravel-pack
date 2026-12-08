@@ -151,7 +151,7 @@ func TestBuildMakesEachBinaryTarget(t *testing.T) {
 func TestBuildSetsTheFlagsOfDesktopMode(t *testing.T) {
 	ran := fakeCommands(t)
 	setHost(t, "linux", "amd64")
-	dir := buildApp(t, `, "mode": "desktop", "linux": {}, "windows": {}, "macos": {"targets": ["binary"]}`)
+	dir := buildApp(t, `, "window": {}, "linux": {}, "windows": {}, "macos": {"targets": ["binary"]}`)
 
 	if code, stdout, stderr := runCLI(t, dir, "build"); code != 0 {
 		t.Fatalf("build = %d, want 0\nstdout: %s\nstderr: %s", code, stdout, stderr)
@@ -231,7 +231,7 @@ func TestBuildMakesTheSameBytesTwice(t *testing.T) {
 	fakeCommands(t)
 	setHost(t, "linux", "amd64")
 	sourceDate(t)
-	dir := buildApp(t, `, "mode": "desktop", "publisher": "Example <dev@example.com>",
+	dir := buildApp(t, `, "window": {}, "publisher": "Example <dev@example.com>",
 		"linux": {"targets": ["tar.gz", "deb", "rpm"]},
 		"windows": {"targets": ["zip"]},
 		"macos": {"targets": ["app", "zip"]}`)
@@ -309,7 +309,7 @@ func TestBuildRunsTheSignCommands(t *testing.T) {
 	ran := fakeCommands(t)
 	setHost(t, "linux", "amd64")
 	sourceDate(t)
-	dir := buildApp(t, `, "mode": "desktop",
+	dir := buildApp(t, `, "window": {},
 		"windows": {"targets": ["exe", "zip"], "sign": ["signtool", "sign", "{file}"]},
 		"macos": {"targets": ["app", "zip"], "sign": ["sign-mac", "--app={file}"]}`)
 
@@ -406,12 +406,12 @@ func TestBuildStopsBeforeItBuildsAnything(t *testing.T) {
 	}{
 		{
 			name:   "desktop Linux on macOS",
-			fields: `, "mode": "desktop", "linux": {}`, host: "darwin",
-			want: "desktop mode builds for Linux only on Linux",
+			fields: `, "window": {}, "linux": {}`, host: "darwin",
+			want: "a desktop app builds for Linux only on Linux",
 		},
 		{
 			name:   "desktop Linux for another architecture",
-			fields: `, "mode": "desktop", "linux": {"arch": ["arm64"]}`, host: "linux",
+			fields: `, "window": {}, "linux": {"arch": ["arm64"]}`, host: "linux",
 			want: "linux.arch: arm64 needs a C compiler for arm64 in CC",
 		},
 		{

@@ -31,8 +31,8 @@ func (windowsPlatform) desktopRustFlags() []string {
 	return []string{"-Clink-arg=/SUBSYSTEM:WINDOWS", "-Clink-arg=/ENTRY:mainCRTStartup"}
 }
 
-func (windowsPlatform) checkGo(config.Mode, []string) error   { return nil }
-func (windowsPlatform) checkRust(config.Mode, []string) error { return nil }
+func (windowsPlatform) checkGo(bool, []string) error   { return nil }
+func (windowsPlatform) checkRust(bool, []string) error { return nil }
 
 // prepareGo writes the Windows resources, the icon and the version, as a
 // .syso file that go build links.

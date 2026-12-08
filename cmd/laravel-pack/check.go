@@ -47,8 +47,17 @@ func checkApp(dir string, rt appRuntime) (config.Config, []string, error) {
 	if err != nil {
 		return config.Config{}, nil, err
 	}
-	if err := checkIcon(filepath.Join(dir, filepath.FromSlash(cfg.Icon))); err != nil {
-		return config.Config{}, nil, fmt.Errorf("%s: icon: %w", config.File, err)
+	// The binary embeds the env file as it is, so a secret in it must stop
+	// the build here, not at the app's start.
+	if _, err := cfg.EnvDefaults(func(name string) ([]byte, error) {
+		return os.ReadFile(filepath.Join(dir, filepath.FromSlash(name)))
+	}); err != nil {
+		return config.Config{}, nil, fmt.Errorf("%s: %w", config.File, err)
+	}
+	if cfg.Icon != "" {
+		if err := checkIcon(filepath.Join(dir, filepath.FromSlash(cfg.Icon))); err != nil {
+			return config.Config{}, nil, fmt.Errorf("%s: icon: %w", config.File, err)
+		}
 	}
 	warnings := schemaWarnings(cfg.Schema, moduleVersion())
 	noPort, _ := cfg.NoPortProblems(rt.name())

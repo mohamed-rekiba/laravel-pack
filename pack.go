@@ -125,8 +125,12 @@ func prepare(options laravel.Options, files fs.FS, desktop bool) (*App, error) {
 	}
 
 	// The process environment and dir/.env win over the env defaults.
-	for _, name := range slices.Sorted(maps.Keys(cfg.Env)) {
-		if err := native.DefaultEnv(dir, name, cfg.Env[name]); err != nil {
+	env, err := cfg.EnvDefaults(func(name string) ([]byte, error) { return fs.ReadFile(files, name) })
+	if err != nil {
+		return nil, err
+	}
+	for _, name := range slices.Sorted(maps.Keys(env)) {
+		if err := native.DefaultEnv(dir, name, env[name]); err != nil {
 			return nil, fmt.Errorf("env.%s: %w", name, err)
 		}
 	}

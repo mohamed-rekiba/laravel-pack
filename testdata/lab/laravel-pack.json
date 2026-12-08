@@ -5,9 +5,9 @@
   "version": "0.1.0",
   "identifier": "dev.laravelpack.lab",
   "icon": "resources/images/app-icon.png",
-  "mode": "desktop",
   "assets": {
-    "command": []
+    "command": [],
+    "embed": true
   },
   "window": {
     "port": false,

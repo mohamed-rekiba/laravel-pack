@@ -26,8 +26,8 @@ type platform interface {
 	desktopRustFlags() []string
 	// checkGo and checkRust stop a build for arch that this computer cannot
 	// make. checkRust runs after the common check of a Rust build.
-	checkGo(mode config.Mode, arch []string) error
-	checkRust(mode config.Mode, arch []string) error
+	checkGo(desktop bool, arch []string) error
+	checkRust(desktop bool, arch []string) error
 	// prepareGo writes what go build must link into the binary called name,
 	// and returns the cleanup.
 	prepareGo(pk *packer, arch, name string) (cleanup func(), err error)
@@ -88,7 +88,7 @@ func platformsOf(cfg config.Config, only string, rt appRuntime) ([]platformBuild
 	}
 
 	for _, p := range named {
-		if err := rt.checkPlatform(cfg.Mode, p); err != nil {
+		if err := rt.checkPlatform(cfg.IsDesktop(), p); err != nil {
 			return nil, err
 		}
 	}

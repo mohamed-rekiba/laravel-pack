@@ -1,6 +1,7 @@
 package config
 
 import (
+	"maps"
 	"strings"
 	"testing"
 )
@@ -12,8 +13,8 @@ func TestParseFillsTheDefaults(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if c.Mode != Embed {
-		t.Errorf("Mode = %q, want %q", c.Mode, Embed)
+	if c.IsDesktop() {
+		t.Error("IsDesktop() = true, want a server with no window block")
 	}
 	if c.Assets.Dir != "public" || c.Output != "dist" {
 		t.Errorf("Assets.Dir = %q, Output = %q, want public and dist", c.Assets.Dir, c.Output)
@@ -41,11 +42,11 @@ func TestParseKeepsAnEmptyAssetsCommand(t *testing.T) {
 }
 
 func TestParseNamesEveryBadField(t *testing.T) {
-	_, err := Parse([]byte(`{"slug": "Notes", "version": "1", "identifier": "notes", "mode": "web"}`))
+	_, err := Parse([]byte(`{"slug": "Notes", "version": "1", "identifier": "notes", "window": {}}`))
 	if err == nil {
 		t.Fatal("Parse returned no error")
 	}
-	for _, field := range []string{"name:", "slug:", "version:", "identifier:", "icon:", "mode:"} {
+	for _, field := range []string{"name:", "slug:", "version:", "identifier:", "icon:"} {
 		if !strings.Contains(err.Error(), field) {
 			t.Errorf("error %q does not name %s", err, field)
 		}
@@ -83,8 +84,8 @@ func TestParseAcceptsEnvDefaultsThatAreNotSecret(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.Env["APP_ENV"] != "production" {
-		t.Errorf("Env = %v, want APP_ENV=production", c.Env)
+	if c.Env.Values["APP_ENV"] != "production" {
+		t.Errorf("Env = %v, want APP_ENV=production", c.Env.Values)
 	}
 }
 
@@ -120,7 +121,7 @@ func TestParseChecksTheRulesBetweenFields(t *testing.T) {
 
 func TestParseFillsThePlatformDefaults(t *testing.T) {
 	c, err := Parse([]byte(`{"name": "Notes", "slug": "notes", "version": "1.0.0",
-		"identifier": "com.example.notes", "icon": "icon.png", "mode": "desktop",
+		"identifier": "com.example.notes", "icon": "icon.png", "window": {},
 		"linux": {}, "windows": {"arch": ["arm64"]}, "macos": {}}`))
 	if err != nil {
 		t.Fatal(err)
@@ -157,5 +158,90 @@ func TestParseLeavesOutAPlatformTheConfigDoesNotName(t *testing.T) {
 	}
 	if c.Linux != nil || c.Windows != nil || c.MacOS != nil {
 		t.Errorf("platforms = %v %v %v, want none", c.Linux, c.Windows, c.MacOS)
+	}
+}
+
+func TestAWindowBlockMakesADesktopApp(t *testing.T) {
+	for config, desktop := range map[string]bool{
+		`{"name": "Notes", "slug": "notes", "version": "1.0.0", "identifier": "com.example.notes", "icon": "icon.png", "window": {}}`: true,
+		`{"name": "Notes", "slug": "notes", "version": "1.0.0", "identifier": "com.example.notes"}`:                                   false,
+	} {
+		c, err := Parse([]byte(config))
+		if err != nil {
+			t.Fatalf("%s: %v", config, err)
+		}
+		if c.IsDesktop() != desktop {
+			t.Errorf("%s: IsDesktop() = %v, want %v", config, c.IsDesktop(), desktop)
+		}
+	}
+}
+
+func TestParsePointsAnOldConfigToInit(t *testing.T) {
+	for _, old := range []string{`"mode": "desktop"`, `"mode": "embed"`, `"android": {}`, `"ios": {"port": true}`} {
+		_, err := Parse([]byte(`{"name": "Notes", "slug": "notes", "version": "1.0.0",
+			"identifier": "com.example.notes", "icon": "icon.png", ` + old + `}`))
+		if err == nil || !strings.Contains(err.Error(), "laravel-pack init") {
+			t.Errorf("%s: err = %v, want one that points to laravel-pack init", old, err)
+		}
+	}
+}
+
+func TestEnvDefaultsComeFromTheConfigOrAFile(t *testing.T) {
+	files := map[string]string{"env/desktop.env": "# defaults\nAPP_ENV=production\nLOG_LEVEL=\"info\"\n\nAPP_NAME='Notes app' \nMAIL_FROM=a@b.c # who sends\n"}
+	read := func(name string) ([]byte, error) { return []byte(files[name]), nil }
+	for config, want := range map[string]map[string]string{
+		`"env": {"APP_ENV": "production"}`: {"APP_ENV": "production"},
+		`"env": "./env/desktop.env"`:       {"APP_ENV": "production", "LOG_LEVEL": "info", "APP_NAME": "Notes app", "MAIL_FROM": "a@b.c"},
+		`"env": {}`:                        {},
+	} {
+		c, err := Parse([]byte(`{"name": "Notes", "slug": "notes", "version": "1.0.0", "identifier": "com.example.notes", ` + config + `}`))
+		if err != nil {
+			t.Fatalf("%s: %v", config, err)
+		}
+		got, err := c.EnvDefaults(read)
+		if err != nil {
+			t.Fatalf("%s: %v", config, err)
+		}
+		if !maps.Equal(got, want) {
+			t.Errorf("%s: EnvDefaults = %v, want %v", config, got, want)
+		}
+	}
+}
+
+func TestAnEnvFileGetsTheSecretChecks(t *testing.T) {
+	c, err := Parse([]byte(`{"name": "Notes", "slug": "notes", "version": "1.0.0", "identifier": "com.example.notes", "env": "desktop.env"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A Go binary embeds the file as it is, comments too.
+	for _, file := range []string{"MAIL_PASSWORD=x\n", "DATABASE_URL=postgres://app:secret@db/app\n", "lower=x\n", "NO_EQUALS_SIGN\n", "# MAIL_PASSWORD=x\n", "#DATABASE_URL=postgres://app:secret@db/app\n"} {
+		_, err := c.EnvDefaults(func(string) ([]byte, error) { return []byte(file), nil })
+		if err == nil || !strings.Contains(err.Error(), "desktop.env:1") {
+			t.Errorf("%q: err = %v, want an error on desktop.env:1", file, err)
+		}
+	}
+}
+
+func TestEnvCannotBeTheDotEnvFile(t *testing.T) {
+	for _, file := range []string{".env", "./.env", "config/.env", ".ENV"} {
+		_, err := Parse([]byte(`{"name": "Notes", "slug": "notes", "version": "1.0.0", "identifier": "com.example.notes", "env": "` + file + `"}`))
+		if err == nil || !strings.Contains(err.Error(), "env:") {
+			t.Errorf("%s: err = %v, want an error on env", file, err)
+		}
+	}
+}
+
+func TestTheAssetsFolderIsNotEmbeddedByDefault(t *testing.T) {
+	for config, embed := range map[string]bool{
+		`{"name": "Notes", "slug": "notes", "version": "1.0.0", "identifier": "com.example.notes"}`:                            false,
+		`{"name": "Notes", "slug": "notes", "version": "1.0.0", "identifier": "com.example.notes", "assets": {"embed": true}}`: true,
+	} {
+		c, err := Parse([]byte(config))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c.Assets.Embed != embed {
+			t.Errorf("%s: Assets.Embed = %v, want %v", config, c.Assets.Embed, embed)
+		}
 	}
 }

@@ -105,7 +105,7 @@ func (d *doctor) diagnose(dir string) {
 		return
 	}
 	rt.doctorPlatforms(d, platforms)
-	if cfg.Mode != config.Desktop {
+	if !cfg.IsDesktop() {
 		return
 	}
 	for _, p := range platforms {

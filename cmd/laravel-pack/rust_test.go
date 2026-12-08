@@ -136,7 +136,7 @@ func TestInitMakesARustAppReadyToBuild(t *testing.T) {
 	added := fakeCargo(t, nil)
 	dir := newRustApp(t, rustMainSource)
 
-	code, stdout, stderr := runCLI(t, dir, "init", "--mode", "desktop")
+	code, stdout, stderr := runCLI(t, dir, "init", "--desktop")
 	if code != 0 {
 		t.Fatalf("init = %d, want 0\nstdout: %s\nstderr: %s", code, stdout, stderr)
 	}
@@ -260,7 +260,7 @@ func TestBuildBuildsARustApp(t *testing.T) {
 	unsetEnv(t, "RUSTFLAGS")
 	unsetEnv(t, "CARGO_ENCODED_RUSTFLAGS")
 	fakeCargo(t, &cargoDependency{Name: "laravel-pack", Req: "^0.3.0", Optional: true}, "x86_64-unknown-linux-gnu")
-	dir := rustBuildApp(t, `, "mode": "desktop", "publisher": "Example <dev@example.com>", "linux": {"targets": ["binary", "rpm"]}`)
+	dir := rustBuildApp(t, `, "window": {}, "publisher": "Example <dev@example.com>", "linux": {"targets": ["binary", "rpm"]}`)
 
 	code, stdout, stderr := runCLI(t, dir, "build")
 	if code != 0 {
@@ -449,7 +449,7 @@ func TestBuildStopsARustAppBeforeItBuildsAnything(t *testing.T) {
 		{"main not changed", "", rustMainSource, optional, []string{"x86_64-unknown-linux-gnu"}, "src/main.rs does not call laravel_pack::run"},
 		{"target not installed", "", "", optional, nil, "rustup target add x86_64-unknown-linux-gnu"},
 		{"another OS", `, "windows": {}`, "", optional, []string{"x86_64-unknown-linux-gnu"}, "builds for windows only on windows"},
-		{"another desktop arch", `, "mode": "desktop", "linux": {"arch": ["arm64"]}`, "", optional, []string{"aarch64-unknown-linux-gnu"}, "builds for arm64 only on a arm64 computer"},
+		{"another desktop arch", `, "window": {}, "linux": {"arch": ["arm64"]}`, "", optional, []string{"aarch64-unknown-linux-gnu"}, "builds for arm64 only on a arm64 computer"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ran := fakeCommands(t)

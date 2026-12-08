@@ -32,6 +32,9 @@ func compareFields(t *testing.T, at string, typ reflect.Type, schema schemaNode)
 	t.Helper()
 	var names []string
 	for field := range typ.Fields() {
+		if !field.IsExported() {
+			continue
+		}
 		name, _, _ := strings.Cut(field.Tag.Get("json"), ",")
 		names = append(names, name)
 		property, ok := schema.Properties[name]
@@ -43,7 +46,8 @@ func compareFields(t *testing.T, at string, typ reflect.Type, schema schemaNode)
 		if inner.Kind() == reflect.Pointer {
 			inner = inner.Elem()
 		}
-		if inner.Kind() == reflect.Struct {
+		// A type with its own JSON form, such as Env, is checked by its tests.
+		if inner.Kind() == reflect.Struct && !reflect.PointerTo(inner).Implements(reflect.TypeFor[json.Unmarshaler]()) {
 			compareFields(t, at+name+".", inner, property)
 		}
 	}

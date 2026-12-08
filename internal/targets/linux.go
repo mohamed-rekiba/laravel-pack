@@ -75,7 +75,7 @@ func LinuxPackage(cfg config.Config, p Package) (string, []byte, error) {
 		return "", nil, err
 	}
 	var depends []string
-	if cfg.Mode == config.Desktop {
+	if cfg.IsDesktop() {
 		if err := add("/usr/share/applications/"+cfg.Identifier+".desktop", 0o644, p.Entry); err != nil {
 			return "", nil, err
 		}

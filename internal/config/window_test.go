@@ -5,11 +5,20 @@ import (
 	"testing"
 )
 
-const base = `"name": "Notes", "slug": "notes", "version": "1.0.0", "identifier": "com.example.notes", "icon": "icon.png", "mode": "desktop"`
+const base = `"name": "Notes", "slug": "notes", "version": "1.0.0", "identifier": "com.example.notes", "icon": "icon.png"`
+
+// desktop returns the config of a desktop app with fields: it adds an empty
+// window block when fields have none.
+func desktop(fields string) string {
+	if !strings.Contains(fields, `"window"`) {
+		fields += `, "window": {}`
+	}
+	return "{" + base + fields + "}"
+}
 
 func parse(t *testing.T, fields string) Config {
 	t.Helper()
-	c, err := Parse([]byte("{" + base + fields + "}"))
+	c, err := Parse([]byte(desktop(fields)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -26,8 +35,8 @@ func TestThePortIsOnByDefault(t *testing.T) {
 }
 
 func TestAPlatformBlockWinsOverTheWindow(t *testing.T) {
-	c := parse(t, `, "window": {"port": false}, "windows": {"port": true}, "android": {"port": true}`)
-	want := map[Platform]bool{PlatformLinux: false, PlatformMacOS: false, PlatformWindows: true, PlatformAndroid: true, PlatformIOS: false}
+	c := parse(t, `, "window": {"port": false}, "windows": {"port": true}`)
+	want := map[Platform]bool{PlatformLinux: false, PlatformMacOS: false, PlatformWindows: true}
 	for platform, port := range want {
 		if c.Port(platform) != port {
 			t.Errorf("Port(%s) = %v, want %v", platform, c.Port(platform), port)
@@ -51,17 +60,17 @@ func TestParseChecksTheWindowFields(t *testing.T) {
 		{`, "deepLink": {"scheme": "Notes"}`, "deepLink.scheme"},
 		{`, "deepLink": {"scheme": ""}`, "deepLink.scheme"},
 	} {
-		_, err := Parse([]byte("{" + base + tc.fields + "}"))
+		_, err := Parse([]byte(desktop(tc.fields)))
 		if err == nil || !strings.Contains(err.Error(), tc.want) {
 			t.Errorf("Parse(%s) = %v, want an error on %s", tc.fields, err, tc.want)
 		}
 	}
 }
 
-func TestADeepLinkNeedsDesktopMode(t *testing.T) {
+func TestADeepLinkNeedsADesktopApp(t *testing.T) {
 	_, err := Parse([]byte(`{"name": "Notes", "slug": "notes", "version": "1.0.0", "identifier": "com.example.notes", "icon": "icon.png", "deepLink": {"scheme": "notes"}}`))
 	if err == nil || !strings.Contains(err.Error(), "deepLink") {
-		t.Errorf("err = %v, want an error on deepLink in embed mode", err)
+		t.Errorf("err = %v, want an error on deepLink in a server", err)
 	}
 	if c := parse(t, `, "deepLink": {"scheme": "notes"}`); c.DeepLink.Scheme != "notes" {
 		t.Errorf("DeepLink = %+v, want the scheme notes", c.DeepLink)
@@ -91,17 +100,14 @@ func TestTheSupportOfTheNoPortMode(t *testing.T) {
 }
 
 func TestNoPortProblems(t *testing.T) {
-	c := parse(t, `, "window": {"port": false}, "linux": {}, "windows": {}, "ios": {}`)
+	c := parse(t, `, "window": {"port": false}, "linux": {}, "windows": {}`)
 	warnings, stop := c.NoPortProblems(Go)
 	text := strings.Join(warnings, "\n")
 	if !strings.Contains(text, "windows") || strings.Contains(text, "linux:") {
 		t.Errorf("warnings = %q, want one for Windows, which is not verified, and none for Linux", warnings)
 	}
-	if !strings.Contains(text, "ios") {
-		t.Errorf("warnings = %q, want one for the iOS placeholder", warnings)
-	}
-	if stop == nil || !strings.Contains(stop.Error(), "ios") {
-		t.Errorf("stop = %v, want the iOS block to stop a build", stop)
+	if stop != nil {
+		t.Errorf("stop = %v, want none", stop)
 	}
 
 	c = parse(t, `, "linux": {}, "macos": {}`)

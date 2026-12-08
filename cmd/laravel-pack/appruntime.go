@@ -26,7 +26,7 @@ type appRuntime interface {
 	// library than the release of the CLI.
 	warnings() ([]string, error)
 	// checkPlatform stops a build for p that this computer cannot make.
-	checkPlatform(mode config.Mode, p platformBuild) error
+	checkPlatform(desktop bool, p platformBuild) error
 	// checkBuild runs the checks of the app before a build.
 	checkBuild(platforms []platformBuild) (warnings []string, err error)
 	// writeSource writes the generated file of the app.
@@ -75,8 +75,8 @@ func (g goRuntime) warnings() ([]string, error) {
 	return runtimeWarnings(goMod, moduleVersion()), nil
 }
 
-func (goRuntime) checkPlatform(mode config.Mode, p platformBuild) error {
-	return p.checkGo(mode, p.arch)
+func (goRuntime) checkPlatform(desktop bool, p platformBuild) error {
+	return p.checkGo(desktop, p.arch)
 }
 
 func (g goRuntime) checkBuild([]platformBuild) ([]string, error) {
@@ -194,11 +194,11 @@ func (r *rustRuntime) warnings() ([]string, error) {
 
 // checkPlatform: cargo builds for the OS of this computer only, because each
 // OS needs its own linker and SDK.
-func (*rustRuntime) checkPlatform(mode config.Mode, p platformBuild) error {
+func (*rustRuntime) checkPlatform(desktop bool, p platformBuild) error {
 	if p.goos() != hostOS {
 		return fmt.Errorf("a Rust app builds for %s only on %s: build it there, or use --platform", p.name(), p.name())
 	}
-	return p.checkRust(mode, p.arch)
+	return p.checkRust(desktop, p.arch)
 }
 
 func (r *rustRuntime) checkBuild(platforms []platformBuild) ([]string, error) {

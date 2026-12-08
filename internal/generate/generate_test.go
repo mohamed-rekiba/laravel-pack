@@ -41,7 +41,7 @@ func TestSourceInEmbedModeDoesNotImportDesktop(t *testing.T) {
 
 func TestSourceInDesktopModeEnablesTheWindow(t *testing.T) {
 	src, err := Source(parse(t, `{"name": "Notes", "slug": "notes", "version": "1.0.0",
-		"identifier": "com.example.notes", "icon": "art/my icon.png", "mode": "desktop", "assets": {"dir": "web"}}`))
+		"identifier": "com.example.notes", "icon": "art/my icon.png", "window": {}, "assets": {"dir": "web"}}`))
 	if err != nil {
 		t.Fatal(err)
 	}

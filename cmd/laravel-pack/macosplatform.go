@@ -22,8 +22,8 @@ func (macosPlatform) desktopGo() goSettings {
 }
 
 func (macosPlatform) desktopRustFlags() []string                        { return nil }
-func (macosPlatform) checkGo(config.Mode, []string) error               { return nil }
-func (macosPlatform) checkRust(config.Mode, []string) error             { return nil }
+func (macosPlatform) checkGo(bool, []string) error                      { return nil }
+func (macosPlatform) checkRust(bool, []string) error                    { return nil }
 func (macosPlatform) prepareGo(*packer, string, string) (func(), error) { return noCleanup, nil }
 
 func (macosPlatform) pack(pk *packer, p platformBuild, arch, binPath, name string) error {

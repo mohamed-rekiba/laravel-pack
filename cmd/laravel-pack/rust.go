@@ -322,7 +322,13 @@ func writeRustSource(dir string, cfg config.Config) error {
 	if err != nil {
 		return err
 	}
-	src, err := generate.RustSource(cfg, list)
+	env, err := cfg.EnvDefaults(func(name string) ([]byte, error) {
+		return os.ReadFile(filepath.Join(dir, filepath.FromSlash(name)))
+	})
+	if err != nil {
+		return err
+	}
+	src, err := generate.RustSource(cfg, env, list)
 	if err != nil {
 		return err
 	}
@@ -363,11 +369,11 @@ func checkRustTargets(platforms []platformBuild) error {
 func cargoBuild(dir string, cfg config.Config, app rustApp, p platformBuild, arch, cargoHome string) *exec.Cmd {
 	triple := rustTriples[p.goos()+"/"+arch]
 	features := rustCrate
-	if cfg.Mode == config.Desktop {
+	if cfg.IsDesktop() {
 		features += "," + rustCrate + "/desktop"
 	}
 	flags := remapFlags(dir, app.targetDir, cargoHome)
-	if cfg.Mode == config.Desktop {
+	if cfg.IsDesktop() {
 		flags = append(flags, p.desktopRustFlags()...)
 	}
 

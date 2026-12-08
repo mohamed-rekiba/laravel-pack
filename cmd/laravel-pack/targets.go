@@ -13,6 +13,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/tc-hib/winres"
+
 	"github.com/mohamed-rekiba/laravel-pack/internal/config"
 	"github.com/mohamed-rekiba/laravel-pack/internal/icons"
 	"github.com/mohamed-rekiba/laravel-pack/internal/native"
@@ -91,9 +93,12 @@ func (pk *packer) compile(p platformBuild, arch string) (string, error) {
 }
 
 func (pk *packer) writeResources(path, arch, fileName string) error {
-	icon, err := icons.Windows(pk.icon)
-	if err != nil {
-		return err
+	var icon *winres.Icon
+	if pk.icon != nil {
+		var err error
+		if icon, err = icons.Windows(pk.icon); err != nil {
+			return err
+		}
 	}
 	object, err := targets.Resources(pk.cfg, icon, arch, fileName)
 	if err != nil {
@@ -169,7 +174,7 @@ func (pk *packer) linux(p platformBuild, arch, binPath, name string) error {
 			Key: pk.gpgKey, Passphrase: os.Getenv(gpgPassphraseEnv),
 		}
 		pk.runtime.linuxPackage(&pkg)
-		if pk.cfg.Mode == config.Desktop {
+		if pk.cfg.IsDesktop() {
 			if pkg.Icons, err = pk.linuxIcons(); err != nil {
 				return err
 			}
@@ -256,7 +261,7 @@ func (pk *packer) macos(p platformBuild, arch, binPath, name string) error {
 	}
 	wantApp := slices.Contains(p.targets, "app")
 	wantZip := slices.Contains(p.targets, "zip")
-	if pk.cfg.Mode != config.Desktop {
+	if !pk.cfg.IsDesktop() {
 		if wantZip {
 			archive, err := targets.Zip([]targets.File{{Name: name + "/" + pk.cfg.Slug, Mode: 0o755, Data: binary}}, pk.mtime)
 			if err != nil {

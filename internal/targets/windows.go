@@ -19,8 +19,11 @@ var iconID = winres.ID(3)
 // The manifest matches the one Wails makes for its own builds.
 func Resources(cfg config.Config, icon *winres.Icon, arch, fileName string) ([]byte, error) {
 	var rs winres.ResourceSet
-	if err := rs.SetIcon(iconID, icon); err != nil {
-		return nil, err
+	// A server may have no app icon.
+	if icon != nil {
+		if err := rs.SetIcon(iconID, icon); err != nil {
+			return nil, err
+		}
 	}
 	rs.SetManifest(winres.AppManifest{
 		DPIAwareness:        winres.DPIPerMonitorV2,

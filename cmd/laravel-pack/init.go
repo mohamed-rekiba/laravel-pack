@@ -22,15 +22,16 @@ import (
 	"github.com/mohamed-rekiba/laravel-pack/internal/files"
 )
 
-// starter is the config that init writes: the required fields, and the mode.
+// starter is the config that init writes: the required fields, and for a
+// desktop app the icon and an empty window block.
 type starter struct {
-	Schema     string      `json:"$schema"`
-	Name       string      `json:"name"`
-	Slug       string      `json:"slug"`
-	Version    string      `json:"version"`
-	Identifier string      `json:"identifier"`
-	Icon       string      `json:"icon"`
-	Mode       config.Mode `json:"mode"`
+	Schema     string    `json:"$schema"`
+	Name       string    `json:"name"`
+	Slug       string    `json:"slug"`
+	Version    string    `json:"version"`
+	Identifier string    `json:"identifier"`
+	Icon       string    `json:"icon,omitempty"`
+	Window     *struct{} `json:"window,omitempty"`
 }
 
 // step is one change that init makes to the app.
@@ -54,20 +55,14 @@ var tidy = func(dir string, stdout, stderr io.Writer) error {
 func initCommand(args []string, dir string, stdout, stderr io.Writer) int {
 	flags := flag.NewFlagSet("init", flag.ContinueOnError)
 	flags.SetOutput(stderr)
-	mode := flags.String("mode", string(config.Embed), `the mode: "embed" or "desktop"`)
+	desktop := flags.Bool("desktop", false, "write the config of a desktop app, with a window")
 	dryRun := flags.Bool("dry-run", false, "print the changes, and make none")
 	if err := flags.Parse(args); err != nil {
 		return 2
 	}
-	if *mode != string(config.Embed) && *mode != string(config.Desktop) {
-		say(stderr, "laravel-pack init: --mode is %q or %q\n", config.Embed, config.Desktop)
-		return 2
-	}
-	modeSet := false
-	flags.Visit(func(f *flag.Flag) { modeSet = modeSet || f.Name == "mode" })
 
 	rt := detect(dir)
-	steps, todo, err := plan(dir, rt, config.Mode(*mode), modeSet)
+	steps, todo, err := plan(dir, rt, *desktop)
 	if err != nil {
 		say(stderr, "laravel-pack init: %v\n", err)
 		return 1
@@ -113,18 +108,18 @@ func initCommand(args []string, dir string, stdout, stderr io.Writer) int {
 
 // plan lists the changes that make the app in dir ready to build, and what
 // is left for the developer to do by hand. It changes nothing.
-func plan(dir string, rt appRuntime, mode config.Mode, modeSet bool) ([]step, []string, error) {
+func plan(dir string, rt appRuntime, desktop bool) ([]step, []string, error) {
 	var steps []step
 	var todo []string
 
-	cfg, configStep, err := planConfig(dir, mode, modeSet)
+	cfg, configStep, err := planConfig(dir, desktop)
 	if err != nil {
 		return nil, nil, err
 	}
 	steps = append(steps, configStep)
 
 	iconPath := filepath.Join(dir, filepath.FromSlash(cfg.Icon))
-	if _, err := os.Stat(iconPath); errors.Is(err, fs.ErrNotExist) {
+	if _, err := os.Stat(iconPath); cfg.Icon != "" && errors.Is(err, fs.ErrNotExist) {
 		steps = append(steps, step{"create", cfg.Icon, "a placeholder: replace it with your app icon", func(io.Writer) error {
 			return writePlaceholderIcon(iconPath)
 		}})
@@ -140,20 +135,38 @@ func plan(dir string, rt appRuntime, mode config.Mode, modeSet bool) ([]step, []
 	return steps, todo, nil
 }
 
-// planConfig keeps a valid config that is there, or writes a starter config.
-func planConfig(dir string, mode config.Mode, modeSet bool) (config.Config, step, error) {
+// planConfig keeps a valid config that is there, moves a config of an older
+// shape to the new one, or writes a starter config.
+func planConfig(dir string, desktop bool) (config.Config, step, error) {
 	path := filepath.Join(dir, config.File)
 	raw, err := os.ReadFile(path)
 	if err == nil {
-		cfg, err := config.Parse(raw)
+		moved, changes, err := moveConfig(raw)
+		if err != nil {
+			return config.Config{}, step{}, fmt.Errorf("%s: %w", config.File, err)
+		}
+		if moved == nil {
+			cfg, err := config.Parse(raw)
+			if err != nil {
+				return config.Config{}, step{}, err
+			}
+			note := ""
+			if desktop && !cfg.IsDesktop() {
+				note = `it builds a server: add a "window" block to build a desktop app`
+			}
+			return cfg, step{"keep", config.File, note, nil}, nil
+		}
+		cfg, err := config.Parse(moved)
 		if err != nil {
 			return config.Config{}, step{}, err
 		}
-		note := ""
-		if modeSet && cfg.Mode != mode {
-			note = fmt.Sprintf("its mode is %s; change it there to build in %s mode", cfg.Mode, mode)
-		}
-		return cfg, step{"keep", config.File, note, nil}, nil
+		return cfg, step{"change", config.File, "moved to the new shape: " + strings.Join(changes, "; "), func(io.Writer) error {
+			info, err := os.Stat(path)
+			if err != nil {
+				return err
+			}
+			return files.WriteIfChanged(path, moved, info.Mode().Perm())
+		}}, nil
 	}
 	if !errors.Is(err, fs.ErrNotExist) {
 		return config.Config{}, step{}, err
@@ -164,15 +177,18 @@ func planConfig(dir string, mode config.Mode, modeSet bool) (config.Config, step
 		return config.Config{}, step{}, err
 	}
 	slug := slugOf(filepath.Base(abs))
-	data, err := json.MarshalIndent(starter{
+	start := starter{
 		Schema:     config.SchemaURL(moduleVersion()),
 		Name:       nameOf(slug),
 		Slug:       slug,
 		Version:    "0.1.0",
 		Identifier: "com.example." + slug,
-		Icon:       "resources/images/app-icon.png",
-		Mode:       mode,
-	}, "", "  ")
+	}
+	if desktop {
+		start.Icon = "resources/images/app-icon.png"
+		start.Window = &struct{}{}
+	}
+	data, err := json.MarshalIndent(start, "", "  ")
 	if err != nil {
 		return config.Config{}, step{}, err
 	}

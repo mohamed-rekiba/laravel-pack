@@ -81,7 +81,7 @@ func TestInitPinsTheSchemaOfTheCLI(t *testing.T) {
 	setVersion(t, "v0.3.0")
 	dir := newApp(t, "Notes App", 512, 512)
 
-	if code, _, stderr := runCLI(t, dir, "init", "--mode", "desktop"); code != 0 {
+	if code, _, stderr := runCLI(t, dir, "init", "--desktop"); code != 0 {
 		t.Fatalf("init exit = %d, stderr = %s", code, stderr)
 	}
 
@@ -100,8 +100,11 @@ func TestInitPinsTheSchemaOfTheCLI(t *testing.T) {
 		Version:    "0.1.0",
 		Identifier: "com.example.notes-app",
 		Icon:       "resources/images/app-icon.png",
-		Mode:       config.Desktop,
 	}
+	if got.Window == nil {
+		t.Error("the config has no window block, want the one of a desktop app")
+	}
+	got.Window = nil
 	if got != want {
 		t.Errorf("config = %+v, want %+v", got, want)
 	}
@@ -161,7 +164,7 @@ func TestInitMakesTheAppReadyToBuild(t *testing.T) {
 	tidy = func(string, io.Writer, io.Writer) error { tidied++; return nil }
 	t.Cleanup(func() { tidy = old })
 
-	code, stdout, stderr := runCLI(t, dir, "init", "--mode", "desktop")
+	code, stdout, stderr := runCLI(t, dir, "init", "--desktop")
 
 	if code != 0 {
 		t.Fatalf("init exit = %d, stdout = %s, stderr = %s", code, stdout, stderr)
@@ -196,7 +199,7 @@ func TestInitMakesTheAppReadyToBuild(t *testing.T) {
 func TestInitWritesAPlaceholderIcon(t *testing.T) {
 	dir := newApp(t, "notes", 0, 0)
 
-	if code, stdout, stderr := runCLI(t, dir, "init"); code != 0 {
+	if code, stdout, stderr := runCLI(t, dir, "init", "--desktop"); code != 0 {
 		t.Fatalf("init exit = %d, stdout = %s, stderr = %s", code, stdout, stderr)
 	}
 
@@ -276,7 +279,7 @@ func TestSchemaWarnings(t *testing.T) {
 
 func TestCheckRefusesAnIconThatIsNotSquare(t *testing.T) {
 	dir := newApp(t, "notes", 1024, 512)
-	if code, _, _ := runCLI(t, dir, "init"); code != 0 {
+	if code, _, _ := runCLI(t, dir, "init", "--desktop"); code != 0 {
 		t.Fatal("init failed")
 	}
 
@@ -364,21 +367,34 @@ func TestCheckWarnsWhenTheRuntimeLibraryIsAnotherRelease(t *testing.T) {
 	}
 }
 
-func TestCheckWarnsAndBuildStopsOnAPlatformWithNoWindowWithNoPort(t *testing.T) {
+func TestCheckWarnsOnAPlatformWhereTheWindowWithNoPortIsNotVerified(t *testing.T) {
 	dir := newApp(t, "notes", 512, 512)
 	raw := `{"$schema": "` + config.SchemaURL(moduleVersion()) + `", "name": "Notes", "slug": "notes", "version": "1.0.0", "identifier": "com.example.notes",
-		"icon": "resources/images/app-icon.png", "mode": "desktop", "window": {"port": false}, "windows": {}, "ios": {}}`
+		"icon": "resources/images/app-icon.png", "window": {"port": false}, "windows": {}}`
 	if err := os.WriteFile(filepath.Join(dir, config.File), []byte(raw), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
 	code, _, stderr := runCLI(t, dir, "check")
-	if code != 0 || !strings.Contains(stderr, "windows: the window with no port is not verified") || !strings.Contains(stderr, "ios:") {
-		t.Errorf("check exit = %d, stderr = %s, want 0 and warnings for Windows and iOS", code, stderr)
+	if code != 0 || !strings.Contains(stderr, "windows: the window with no port is not verified") {
+		t.Errorf("check exit = %d, stderr = %s, want 0 and a warning for Windows", code, stderr)
 	}
+}
 
-	code, _, stderr = runCLI(t, dir, "build", "--skip-assets")
-	if code != 1 || !strings.Contains(stderr, "set ios.port to true") {
-		t.Errorf("build exit = %d, stderr = %s, want 1 and the fix for ios.port", code, stderr)
+func TestCheckStopsAtASecretInTheEnvFile(t *testing.T) {
+	dir := newApp(t, "notes", 0, 0)
+	cfg := `{"name": "Notes", "slug": "notes", "version": "1.0.0", "identifier": "com.example.notes", "env": "env/server.env"}`
+	for name, data := range map[string]string{config.File: cfg, "env/server.env": "APP_ENV=production\nAPP_KEY=base64:abc\n"} {
+		path := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(data), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	code, _, stderr := runCLI(t, dir, "check")
+	if code != 1 || !strings.Contains(stderr, "env/server.env:2: APP_KEY") {
+		t.Errorf("check = %d, stderr %q: want 1 and the line of APP_KEY", code, stderr)
 	}
 }

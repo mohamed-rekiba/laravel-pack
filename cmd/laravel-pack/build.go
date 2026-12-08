@@ -5,6 +5,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"image"
 	"io"
 	"io/fs"
 	"os"
@@ -100,9 +101,12 @@ func build(dir, only string, skipAssets bool, stdout, stderr io.Writer) error {
 	if err := os.MkdirAll(output, 0o755); err != nil {
 		return err
 	}
-	icon, err := icons.Load(filepath.Join(dir, filepath.FromSlash(cfg.Icon)))
-	if err != nil {
-		return err
+	// A server may have no app icon. A desktop app has one, as Parse checks.
+	var icon image.Image
+	if cfg.Icon != "" {
+		if icon, err = icons.Load(filepath.Join(dir, filepath.FromSlash(cfg.Icon))); err != nil {
+			return err
+		}
 	}
 	mtime, warning := sourceTime(dir)
 	if warning != "" {
@@ -187,7 +191,7 @@ func goBuild(dir string, cfg config.Config, p platformBuild, arch, out string) *
 	ldflags := []string{"-s", "-w", "-buildid=", "-B", "none"}
 	cgo := "0"
 	var extra []string
-	if cfg.Mode == config.Desktop {
+	if cfg.IsDesktop() {
 		// Without the production tag, Wails turns on the dev tools of the
 		// webview, and loads the frontend from a dev server that the
 		// environment names.

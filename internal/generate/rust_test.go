@@ -10,11 +10,11 @@ import (
 
 func TestRustSourceEmbedsEachFileAndTheConfig(t *testing.T) {
 	cfg := parse(t, `{"name": "Notes \"Pro\" \\ ملاحظات", "slug": "notes", "version": "1.0.0",
-		"identifier": "com.example.notes", "icon": "resources/images/app-icon.png", "mode": "desktop",
+		"identifier": "com.example.notes", "icon": "resources/images/app-icon.png",
 		"env": {"DB_CONNECTION": "sqlite", "APP_ENV": "production"},
 		"window": {"minWidth": 640, "resizable": false, "port": false, "externalLinks": "window"},
 		"macos": {"port": true}, "deepLink": {"scheme": "notes"}}`)
-	src, err := RustSource(cfg, []string{"public/build/manifest.json", "resources/views/app.html"})
+	src, err := RustSource(cfg, cfg.Env.Values, []string{"public/build/manifest.json", "resources/views/app.html"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,7 +44,7 @@ func TestRustSourceInEmbedModeTakesTheLinuxCategories(t *testing.T) {
 	cfg := parse(t, `{"name": "Notes", "slug": "notes", "version": "1.0.0",
 		"identifier": "com.example.notes", "icon": "icon.png",
 		"linux": {"categories": ["Office", "Utility"]}}`)
-	src, err := RustSource(cfg, nil)
+	src, err := RustSource(cfg, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,9 +82,9 @@ func TestRustSourcePassesRustfmt(t *testing.T) {
 		t.Skip("rustfmt is not installed")
 	}
 	cfg := parse(t, `{"name": "Notes", "slug": "notes", "version": "1.0.0",
-		"identifier": "com.example.notes", "icon": "resources/images/app-icon.png", "mode": "desktop",
+		"identifier": "com.example.notes", "icon": "resources/images/app-icon.png", "window": {},
 		"env": {"DB_CONNECTION": "sqlite", "APP_ENV": "production", "DATABASE_URL": "sqlite://storage/app/database.sqlite?mode=rwc"}}`)
-	src, err := RustSource(cfg, []string{"public/build/assets/a-very-long-file-name-of-a-vite-build-chunk.js", "resources/views/app.html"})
+	src, err := RustSource(cfg, cfg.Env.Values, []string{"public/build/assets/a-very-long-file-name-of-a-vite-build-chunk.js", "resources/views/app.html"})
 	if err != nil {
 		t.Fatal(err)
 	}

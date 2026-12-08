@@ -9,10 +9,10 @@
   "homepage": "https://example.com/notes",
   "license": "MIT",
   "icon": "resources/images/app-icon.png",
-  "mode": "desktop",
   "assets": {
     "command": ["npm", "run", "build"],
-    "dir": "public"
+    "dir": "public",
+    "embed": false
   },
   "output": "dist",
   "env": {
@@ -49,11 +49,5 @@
     "arch": ["arm64", "amd64"],
     "minimumSystemVersion": "11.0",
     "sign": ["scripts/sign-macos.sh", "{file}"]
-  },
-  "android": {
-    "port": false
-  },
-  "ios": {
-    "port": false
   }
 }

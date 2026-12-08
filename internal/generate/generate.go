@@ -44,12 +44,18 @@ func init() {
 // Source returns the generated file for cfg: it embeds the assets folder, the
 // config, and the app icon, and in desktop mode turns on the window.
 func Source(cfg config.Config) ([]byte, error) {
-	patterns := []string{embedPattern("all:" + cfg.Assets.Dir), embedPattern(config.File), embedPattern(cfg.Icon)}
+	patterns := []string{embedPattern("all:" + cfg.Assets.Dir), embedPattern(config.File)}
+	if cfg.Icon != "" {
+		patterns = append(patterns, embedPattern(cfg.Icon))
+	}
+	if cfg.Env.File != "" {
+		patterns = append(patterns, embedPattern(cfg.Env.File))
+	}
 	var out bytes.Buffer
 	err := source.Execute(&out, struct {
 		Patterns string
 		Desktop  bool
-	}{strings.Join(patterns, " "), cfg.Mode == config.Desktop})
+	}{strings.Join(patterns, " "), cfg.IsDesktop()})
 	if err != nil {
 		return nil, err
 	}

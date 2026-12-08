@@ -37,7 +37,7 @@ func fakeMachine(t *testing.T, missing ...string) {
 func TestDoctorPassesAReadyGoApp(t *testing.T) {
 	ran := fakeCommands(t)
 	fakeMachine(t)
-	dir := buildApp(t, `, "mode": "desktop", "linux": {}`)
+	dir := buildApp(t, `, "window": {}, "linux": {}`)
 
 	code, stdout, _ := runCLI(t, dir, "doctor")
 	if code != 0 {
@@ -65,7 +65,7 @@ func TestDoctorPassesAReadyGoApp(t *testing.T) {
 func TestDoctorReportsEachFailureOfAGoApp(t *testing.T) {
 	fakeCommands(t)
 	fakeMachine(t, "npm", "cc", "webkitgtk-6.0")
-	dir := buildApp(t, `, "mode": "desktop", "linux": {}`)
+	dir := buildApp(t, `, "window": {}, "linux": {}`)
 	if err := os.WriteFile(filepath.Join(dir, "main.go"), []byte(mainSource), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +92,7 @@ func TestDoctorReportsEachFailureOfARustApp(t *testing.T) {
 	fakeCommands(t)
 	fakeMachine(t, "gtk+-3.0")
 	fakeCargo(t, &cargoDependency{Name: "laravel-pack", Req: "^0.4.1", Optional: true})
-	dir := rustBuildApp(t, `, "mode": "desktop", "linux": {}`)
+	dir := rustBuildApp(t, `, "window": {}, "linux": {}`)
 
 	code, stdout, _ := runCLI(t, dir, "doctor")
 	if code != 1 {

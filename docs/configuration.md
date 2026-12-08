@@ -25,10 +25,10 @@ Use the URL of the version that the `go.mod` of your app requires. Then your edi
   "homepage": "https://example.com/notes",
   "license": "MIT",
   "icon": "resources/images/app-icon.png",
-  "mode": "desktop",
   "assets": {
     "command": ["npm", "run", "build"],
-    "dir": "public"
+    "dir": "public",
+    "embed": false
   },
   "output": "dist",
   "env": {
@@ -65,12 +65,6 @@ Use the URL of the version that the `go.mod` of your app requires. Then your edi
     "arch": ["arm64", "amd64"],
     "minimumSystemVersion": "11.0",
     "sign": ["scripts/sign-macos.sh", "{file}"]
-  },
-  "android": {
-    "port": false
-  },
-  "ios": {
-    "port": false
   }
 }
 ```

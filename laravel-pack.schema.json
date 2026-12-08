@@ -8,8 +8,7 @@
     "name",
     "slug",
     "version",
-    "identifier",
-    "icon"
+    "identifier"
   ],
   "properties": {
     "$schema": {
@@ -56,15 +55,7 @@
     "icon": {
       "type": "string",
       "minLength": 1,
-      "description": "The path of the app icon: a square PNG, at least 512 by 512 pixels."
-    },
-    "mode": {
-      "enum": [
-        "embed",
-        "desktop"
-      ],
-      "default": "embed",
-      "description": "embed: one server binary with public/ inside. desktop: the same, plus a window."
+      "description": "The path of the app icon: a square PNG, at least 512 by 512 pixels. A desktop app needs one."
     },
     "assets": {
       "type": "object",
@@ -85,7 +76,12 @@
         "dir": {
           "type": "string",
           "default": "public",
-          "description": "The folder to embed. It must hold build/manifest.json."
+          "description": "The assets folder. It must hold build/manifest.json. The build reads it in the app, and the binary reads it next to itself, unless embed is true."
+        },
+        "embed": {
+          "type": "boolean",
+          "default": false,
+          "description": "true: the binary holds the assets folder, and is one file. false: the folder ships next to the binary, and LARAVEL_PACK_ASSETS can name another place at run time."
         }
       }
     },
@@ -95,32 +91,44 @@
       "description": "The output folder."
     },
     "env": {
-      "type": "object",
-      "description": "Env defaults: settings that are not secret. The binary embeds them, so anyone can read them. The process environment and .env in the data directory win over them.",
-      "propertyNames": {
-        "pattern": "^[A-Z_][A-Z0-9_]*$",
-        "not": {
-          "anyOf": [
-            {
-              "const": "APP_KEY"
-            },
-            {
-              "pattern": "(_KEY|_SECRET|_PASSWORD|_PASS|_TOKEN)$"
+      "description": "Env defaults: settings that are not secret. The binary embeds them, so anyone can read them. The process environment and .env in the data directory win over them. Give them here, or as the path of a file in the .env format, which gets the same checks.",
+      "oneOf": [
+        {
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[A-Z_][A-Z0-9_]*$",
+            "not": {
+              "anyOf": [
+                {
+                  "const": "APP_KEY"
+                },
+                {
+                  "pattern": "(_KEY|_SECRET|_PASSWORD|_PASS|_TOKEN)$"
+                }
+              ]
             }
-          ]
+          },
+          "additionalProperties": {
+            "type": "string",
+            "not": {
+              "pattern": "^[A-Za-z][A-Za-z0-9+.-]*://[^/@:]*:[^/@]*@"
+            }
+          }
+        },
+        {
+          "type": "string",
+          "minLength": 1,
+          "not": {
+            "pattern": "(^|/)\\.env$"
+          },
+          "description": "The path of a file of env defaults, such as .env.desktop. Never .env, which holds the app key and the secrets."
         }
-      },
-      "additionalProperties": {
-        "type": "string",
-        "not": {
-          "pattern": "^[A-Za-z][A-Za-z0-9+.-]*://[^/@:]*:[^/@]*@"
-        }
-      }
+      ]
     },
     "window": {
       "type": "object",
       "additionalProperties": false,
-      "description": "The window, in desktop mode only.",
+      "description": "The window. A window block makes the app a desktop app, and a config with none builds a server.",
       "properties": {
         "title": {
           "type": "string",
@@ -283,7 +291,7 @@
               "zip"
             ]
           },
-          "description": "app needs desktop mode. The default is [\"app\"] in desktop mode and [\"binary\"] in embed mode."
+          "description": "app needs a desktop app. The default is [\"app\"] for a desktop app and [\"binary\"] for a server."
         },
         "arch": {
           "$ref": "#/$defs/arch",
@@ -303,35 +311,13 @@
         }
       }
     },
-    "android": {
-      "type": "object",
-      "additionalProperties": false,
-      "description": "Android holds a place: laravel-pack builds nothing for Android yet.",
-      "properties": {
-        "port": {
-          "type": "boolean",
-          "description": "The mode of the window on Android. It wins over window.port."
-        }
-      }
-    },
-    "ios": {
-      "type": "object",
-      "additionalProperties": false,
-      "description": "iOS holds a place: laravel-pack builds nothing for iOS yet.",
-      "properties": {
-        "port": {
-          "type": "boolean",
-          "description": "The mode of the window on iOS. It wins over window.port."
-        }
-      }
-    },
     "deepLink": {
       "type": "object",
       "additionalProperties": false,
       "required": [
         "scheme"
       ],
-      "description": "A URL scheme for the app, in desktop mode only. A URL such as notes://auth/callback opens the window on /auth/callback.",
+      "description": "A URL scheme for the app, for a desktop app only. A URL such as notes://auth/callback opens the window on /auth/callback.",
       "properties": {
         "scheme": {
           "type": "string",
@@ -393,13 +379,32 @@
       },
       "then": {
         "required": [
-          "mode"
-        ],
-        "properties": {
-          "mode": {
-            "const": "desktop"
-          }
-        }
+          "window"
+        ]
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "window"
+        ]
+      },
+      "then": {
+        "required": [
+          "icon"
+        ]
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "deepLink"
+        ]
+      },
+      "then": {
+        "required": [
+          "window"
+        ]
       }
     }
   ],

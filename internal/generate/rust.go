@@ -25,7 +25,7 @@ pub const ASSETS: laravel_pack::Assets = laravel_pack::Assets {
     identifier: {{str .Cfg.Identifier}},
     description: {{str .Cfg.Description}},
     mode: laravel_pack::Mode::{{.Mode}},
-    env: &[{{range $i, $name := .EnvNames}}{{if $i}}, {{end}}({{str $name}}, {{str (index $.Cfg.Env $name)}}){{end}}],
+    env: &[{{range $i, $name := .EnvNames}}{{if $i}}, {{end}}({{str $name}}, {{str (index $.Env $name)}}){{end}}],
     window: laravel_pack::Window {
         title: {{str .Cfg.Window.Title}},
         width: {{.Cfg.Window.Width}},
@@ -38,7 +38,7 @@ pub const ASSETS: laravel_pack::Assets = laravel_pack::Assets {
     },
     deep_link: {{str .DeepLink}},
     categories: &[{{range $i, $c := .Categories}}{{if $i}}, {{end}}{{str $c}}{{end}}],
-    icon: include_bytes!({{str (printf "../%s" .Cfg.Icon)}}),
+    icon: {{if .Cfg.Icon}}include_bytes!({{str (printf "../%s" .Cfg.Icon)}}){{else}}&[]{{end}},
     files: &[{{range .Files}}
         ({{str .}}, include_bytes!({{str (printf "../%s" .)}})),{{end}}{{if .Files}}
     {{end}}],
@@ -46,11 +46,11 @@ pub const ASSETS: laravel_pack::Assets = laravel_pack::Assets {
 `))
 
 // RustSource returns the generated file of a Rust app for cfg. It holds the
-// config, the app icon, and each file of files, a path with slashes from the
-// root of the app.
-func RustSource(cfg config.Config, files []string) ([]byte, error) {
+// config, the env defaults env, the app icon, and each file of files, a path
+// with slashes from the root of the app.
+func RustSource(cfg config.Config, env map[string]string, files []string) ([]byte, error) {
 	mode := "Embed"
-	if cfg.Mode == config.Desktop {
+	if cfg.IsDesktop() {
 		mode = "Desktop"
 	}
 	// The Go runtime library uses the same default.
@@ -69,13 +69,14 @@ func RustSource(cfg config.Config, files []string) ([]byte, error) {
 	var out strings.Builder
 	err := rustSource.Execute(&out, struct {
 		Cfg        config.Config
+		Env        map[string]string
 		Mode       string
 		Links      string
 		DeepLink   string
 		EnvNames   []string
 		Categories []string
 		Files      []string
-	}{cfg, mode, links, deepLink, slices.Sorted(maps.Keys(cfg.Env)), categories, files})
+	}{cfg, env, mode, links, deepLink, slices.Sorted(maps.Keys(env)), categories, files})
 	if err != nil {
 		return nil, err
 	}

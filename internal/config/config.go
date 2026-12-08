@@ -17,44 +17,55 @@ import (
 // File is the name of the config in the root of the app.
 const File = "laravel-pack.json"
 
-// Mode says what the CLI builds.
-type Mode string
-
-const (
-	Embed   Mode = "embed"
-	Desktop Mode = "desktop"
-)
-
 type Config struct {
-	Schema      string `json:"$schema"`
-	Name        string `json:"name"`
-	Slug        string `json:"slug"`
-	Version     string `json:"version"`
-	Identifier  string `json:"identifier"`
-	Description string `json:"description"`
-	Publisher   string `json:"publisher"`
-	Homepage    string `json:"homepage"`
-	License     string `json:"license"`
-	Icon        string `json:"icon"`
-	Mode        Mode   `json:"mode"`
-	Assets      Assets `json:"assets"`
-	Output      string `json:"output"`
-	// Env holds the env defaults: settings that are not secret.
-	Env      map[string]string `json:"env"`
-	Window   Window            `json:"window"`
-	Linux    *Linux            `json:"linux"`
-	Windows  *Windows          `json:"windows"`
-	MacOS    *MacOS            `json:"macos"`
-	Android  *Mobile           `json:"android"`
-	IOS      *Mobile           `json:"ios"`
-	DeepLink *DeepLink         `json:"deepLink"`
+	Schema      string    `json:"$schema"`
+	Name        string    `json:"name"`
+	Slug        string    `json:"slug"`
+	Version     string    `json:"version"`
+	Identifier  string    `json:"identifier"`
+	Description string    `json:"description"`
+	Publisher   string    `json:"publisher"`
+	Homepage    string    `json:"homepage"`
+	License     string    `json:"license"`
+	Icon        string    `json:"icon"`
+	Assets      Assets    `json:"assets"`
+	Output      string    `json:"output"`
+	Env         Env       `json:"env"`
+	Window      Window    `json:"window"`
+	Linux       *Linux    `json:"linux"`
+	Windows     *Windows  `json:"windows"`
+	MacOS       *MacOS    `json:"macos"`
+	DeepLink    *DeepLink `json:"deepLink"`
+
+	// desktop says that the config has a window block: the app is a desktop
+	// app, else a server.
+	desktop bool
+}
+
+// oldFields are the fields of an older config, and what each became.
+// laravel-pack init moves an old config to the new shape.
+var oldFields = map[string]string{
+	"mode":    `a desktop app has a "window" block, and a server has none`,
+	"android": "laravel-pack builds nothing for android yet",
+	"ios":     "laravel-pack builds nothing for ios yet",
+}
+
+// IsOldField reports whether name is a field of an older config.
+func IsOldField(name string) bool {
+	_, old := oldFields[name]
+	return old
 }
 
 type Assets struct {
 	// Command is nil when the config leaves it out, and empty when the
 	// developer sets [] to skip the frontend build.
 	Command []string `json:"command"`
-	Dir     string   `json:"dir"`
+	// Dir is the folder of the assets: in the app at build time, and next to
+	// the binary at run time when Embed is false.
+	Dir string `json:"dir"`
+	// Embed says that the binary holds the assets folder. By default it does
+	// not, and the folder ships next to the binary.
+	Embed bool `json:"embed"`
 }
 
 type Window struct {
@@ -112,7 +123,22 @@ var secretSuffixes = []string{"_KEY", "_SECRET", "_PASSWORD", "_PASS", "_TOKEN"}
 // Parse reads a config, fills in the defaults, and checks the fields that the
 // runtime library and every build need.
 func Parse(data []byte) (Config, error) {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return Config{}, fmt.Errorf("%s: %w", File, err)
+	}
+	var old []error
+	for _, name := range slices.Sorted(maps.Keys(oldFields)) {
+		if _, ok := fields[name]; ok {
+			old = append(old, fmt.Errorf("%s: is a field of an older config (%s): run laravel-pack init to move the config to the new shape", name, oldFields[name]))
+		}
+	}
+	if len(old) > 0 {
+		return Config{}, fmt.Errorf("%s: %w", File, errors.Join(old...))
+	}
+
 	var c Config
+	_, c.desktop = fields["window"]
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&c); err != nil {
@@ -125,15 +151,16 @@ func Parse(data []byte) (Config, error) {
 	return c, nil
 }
 
+// IsDesktop reports whether the app is a desktop app, with a window. Else it
+// is a server.
+func (c Config) IsDesktop() bool { return c.desktop }
+
 // IsResizable reports whether the end user can resize the window.
 func (w Window) IsResizable() bool {
 	return w.Resizable == nil || *w.Resizable
 }
 
 func (c *Config) fillDefaults() {
-	if c.Mode == "" {
-		c.Mode = Embed
-	}
 	if c.Assets.Command == nil {
 		c.Assets.Command = []string{"npm", "run", "build"}
 	}
@@ -165,7 +192,7 @@ func (c *Config) fillDefaults() {
 	}
 	if c.MacOS != nil {
 		target := "binary"
-		if c.Mode == Desktop {
+		if c.desktop {
 			target = "app"
 		}
 		c.MacOS.Targets = orDefault(c.MacOS.Targets, target)
@@ -202,21 +229,14 @@ func (c Config) check() error {
 	if !identifierPattern.MatchString(c.Identifier) {
 		add("identifier", "is required: a reverse domain name, such as com.example.notes")
 	}
-	if c.Icon == "" {
-		add("icon", "is required: the path of a square PNG")
-	}
-	if c.Mode != Embed && c.Mode != Desktop {
-		add("mode", `is "embed" or "desktop"`)
+	if c.Icon == "" && c.desktop {
+		add("icon", "is required for a desktop app: the path of a square PNG")
 	}
 	if c.Window.Width < 0 || c.Window.Height < 0 || c.Window.MinWidth < 0 || c.Window.MinHeight < 0 {
 		add("window", "sizes are 0 or more")
 	}
 	c.checkWindow(add)
-	for _, name := range slices.Sorted(maps.Keys(c.Env)) {
-		if rule := envRule(name, c.Env[name]); rule != "" {
-			add("env."+name, rule)
-		}
-	}
+	c.Env.check(add)
 	if c.Linux != nil {
 		checkList(add, "linux.targets", c.Linux.Targets, "binary", "tar.gz", "deb", "rpm")
 		checkList(add, "linux.arch", c.Linux.Arch, "amd64", "arm64")
@@ -231,8 +251,8 @@ func (c Config) check() error {
 	if c.MacOS != nil {
 		checkList(add, "macos.targets", c.MacOS.Targets, "binary", "app", "zip")
 		checkList(add, "macos.arch", c.MacOS.Arch, "amd64", "arm64")
-		if c.Mode != Desktop && slices.Contains(c.MacOS.Targets, "app") {
-			add("macos.targets", `holds "app", which needs desktop mode`)
+		if !c.desktop && slices.Contains(c.MacOS.Targets, "app") {
+			add("macos.targets", `holds "app", which needs a desktop app: add a "window" block`)
 		}
 	}
 	if c.Windows != nil {

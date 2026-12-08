@@ -19,11 +19,11 @@ const (
 )
 
 // Mobile reports whether the platform is a phone OS. laravel-pack builds
-// nothing for one yet: its block only holds a place.
+// nothing for one yet, and the config names none.
 func (p Platform) Mobile() bool { return p == PlatformAndroid || p == PlatformIOS }
 
-// Platforms lists each platform that the config names, desktop first.
-var Platforms = []Platform{PlatformLinux, PlatformMacOS, PlatformWindows, PlatformAndroid, PlatformIOS}
+// Platforms lists each platform that the config can name.
+var Platforms = []Platform{PlatformLinux, PlatformMacOS, PlatformWindows}
 
 // Runtime is the language of the app, and so the runtime library it links.
 type Runtime string
@@ -79,12 +79,6 @@ const (
 // Browser reports whether a link to another site opens in the browser.
 func (p LinkPolicy) Browser() bool { return p == LinksInBrowser }
 
-// Mobile is the block of a mobile platform. It holds a place: laravel-pack
-// builds nothing for it yet.
-type Mobile struct {
-	Port *bool `json:"port"`
-}
-
 // DeepLink registers a URL scheme for the app, so a URL such as
 // notes://auth/callback opens the app on that path.
 type DeepLink struct {
@@ -124,43 +118,26 @@ func (c Config) block(platform Platform) (port *bool, named bool) {
 		if c.Windows != nil {
 			return c.Windows.Port, true
 		}
-	case PlatformAndroid:
-		if c.Android != nil {
-			return c.Android.Port, true
-		}
-	case PlatformIOS:
-		if c.IOS != nil {
-			return c.IOS.Port, true
-		}
 	}
 	return nil, false
 }
 
-// NoPortProblems returns the warnings about the no-port mode for each
-// desktop platform, and each mobile platform that the config names, and an error that stops a build: the
-// no-port mode on a platform that runtime does not support.
+// NoPortProblems returns the warnings about the no-port mode for each desktop
+// platform, and an error that stops a build: the no-port mode on a platform
+// that runtime does not support.
 func (c Config) NoPortProblems(runtime Runtime) ([]string, error) {
-	if c.Mode != Desktop {
+	if !c.desktop {
 		return nil, nil
 	}
 	var warnings []string
 	var stops []error
 	noPort := false
 	for _, platform := range Platforms {
-		// A desktop platform takes window.port with no block of its own. A
-		// mobile platform counts only when the config names it.
-		if _, named := c.block(platform); !named && platform.Mobile() {
-			continue
-		}
-		support := NoPortSupport(runtime, platform)
-		if platform.Mobile() {
-			warnings = append(warnings, fmt.Sprintf("%s: laravel-pack builds nothing for %s yet, so the block only holds a place", platform, platform))
-		}
 		if c.Port(platform) {
 			continue
 		}
-		noPort = noPort || !platform.Mobile()
-		switch support {
+		noPort = true
+		switch support := NoPortSupport(runtime, platform); support {
 		case NotSupported:
 			stops = append(stops, fmt.Errorf("%s: the %s runtime library has no window with no port on %s yet: set %s.port to true", platform, runtime, platform, platform))
 			warnings = append(warnings, fmt.Sprintf("%s: port is false, but the %s runtime library does not support it there, so a build stops", platform, runtime))
@@ -181,8 +158,8 @@ func (c Config) checkWindow(add func(field, rule string)) {
 	if c.DeepLink == nil {
 		return
 	}
-	if c.Mode != Desktop {
-		add("deepLink", "needs desktop mode")
+	if !c.desktop {
+		add("deepLink", `needs a desktop app: add a "window" block`)
 	}
 	switch scheme := c.DeepLink.Scheme; {
 	case !schemePattern.MatchString(scheme):

@@ -34,16 +34,16 @@ func (linuxPlatform) desktopRustFlags() []string { return nil }
 
 // checkGo stops a desktop build for Linux that CGO cannot make here: it needs
 // Linux, and a C compiler for each architecture.
-func (linuxPlatform) checkGo(mode config.Mode, arch []string) error {
-	if mode != config.Desktop {
+func (linuxPlatform) checkGo(desktop bool, arch []string) error {
+	if !desktop {
 		return nil
 	}
 	if hostOS != "linux" {
-		return errors.New("desktop mode builds for Linux only on Linux, because it needs CGO and the GTK4 headers: build linux on a Linux computer, or use --platform")
+		return errors.New("a desktop app builds for Linux only on Linux, because it needs CGO and the GTK4 headers: build linux on a Linux computer, or use --platform")
 	}
 	for _, a := range arch {
 		if a != hostArch && os.Getenv("CC") == "" {
-			return fmt.Errorf("linux.arch: %s needs a C compiler for %s in CC, because desktop mode builds with CGO", a, a)
+			return fmt.Errorf("linux.arch: %s needs a C compiler for %s in CC, because a desktop app builds with CGO", a, a)
 		}
 	}
 	return nil
@@ -51,8 +51,8 @@ func (linuxPlatform) checkGo(mode config.Mode, arch []string) error {
 
 // checkRust stops a desktop build for another architecture, because the app
 // links the GTK and WebKitGTK libraries of its architecture.
-func (linuxPlatform) checkRust(mode config.Mode, arch []string) error {
-	if mode != config.Desktop {
+func (linuxPlatform) checkRust(desktop bool, arch []string) error {
+	if !desktop {
 		return nil
 	}
 	for _, a := range arch {
