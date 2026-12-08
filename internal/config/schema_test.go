@@ -73,6 +73,9 @@ func TestTheFullExampleParses(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// A checkout on Windows can end each line with CRLF.
+	doc = bytes.ReplaceAll(doc, []byte("\r\n"), []byte("\n"))
+	example = bytes.ReplaceAll(example, []byte("\r\n"), []byte("\n"))
 	_, full, found := bytes.Cut(doc, []byte("## A full example\n"))
 	if !found {
 		t.Fatal(`docs/guide/configuration.md has no "A full example" section`)

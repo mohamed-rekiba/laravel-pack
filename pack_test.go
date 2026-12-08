@@ -78,7 +78,12 @@ func TestPrepareInDesktopModeEntersTheDataDirectory(t *testing.T) {
 	if app.DataDir != dir || os.Getenv("APP_BASE_PATH") != dir {
 		t.Errorf("DataDir = %q, APP_BASE_PATH = %q, want both %q", app.DataDir, os.Getenv("APP_BASE_PATH"), dir)
 	}
-	if wd, _ := os.Getwd(); wd != dir {
+	// The two paths can differ and name the same folder: /var is a link to
+	// /private/var on macOS, and Windows can give a short name.
+	wd, _ := os.Getwd()
+	wdInfo, errWd := os.Stat(wd)
+	dirInfo, errDir := os.Stat(dir)
+	if errWd != nil || errDir != nil || !os.SameFile(wdInfo, dirInfo) {
 		t.Errorf("working directory = %q, want %q", wd, dir)
 	}
 	if string(app.Icon) != "png" {
