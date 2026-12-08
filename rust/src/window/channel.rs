@@ -157,6 +157,9 @@ impl Sender {
 struct Socket {
     sink: tokio::sync::Mutex<SplitSink<WebSocketStream<DuplexStream>, Message>>,
     closed: AtomicBool,
+    /// Wakes the reader when the bridge closes the socket: an app that no
+    /// longer reads never answers the close frame.
+    ended: Notify,
 }
 
 impl Socket {
@@ -167,6 +170,7 @@ impl Socket {
         if self.closed.swap(true, Ordering::SeqCst) {
             return;
         }
+        self.ended.notify_one();
         let _ = tokio::time::timeout(Duration::from_secs(1), async {
             let mut sink = self.sink.lock().await;
             if code != 1005 && code != 1006 {
@@ -253,6 +257,7 @@ async fn open_socket(bridge: &Arc<Bridge>, req: &Request<Vec<u8>>) -> Response<V
     let socket = Arc::new(Socket {
         sink: tokio::sync::Mutex::new(sink),
         closed: AtomicBool::new(false),
+        ended: Notify::new(),
     });
     let closing = Arc::clone(&socket);
     let end: End = Arc::new(move |code, reason| {
@@ -268,7 +273,14 @@ async fn open_socket(bridge: &Arc<Bridge>, req: &Request<Vec<u8>>) -> Response<V
         json!({"t": "open", "protocol": protocol}),
         move |out| async move {
             loop {
-                let line = match stream.next().await {
+                let next = tokio::select! {
+                    next = stream.next() => next,
+                    () = running.ended.notified() => {
+                        out.send(&close_line(1006, ""));
+                        break;
+                    }
+                };
+                let line = match next {
                     Some(Ok(Message::Text(data))) => json!({"t": "text", "d": data.as_str()}),
                     Some(Ok(Message::Binary(data))) => {
                         json!({"t": "binary", "d": STANDARD.encode(&data)})

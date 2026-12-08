@@ -110,14 +110,13 @@ mod desktop {
         std::fs::write(&icon, assets.icon)?;
         let exec = std::env::current_exe()?;
         let entry = render_entry(assets, &exec.to_string_lossy(), &icon.to_string_lossy());
-        // The entry may name the deep link scheme now, so write it again.
         let applications = data_home.join("applications");
         std::fs::create_dir_all(&applications)?;
         std::fs::write(applications.join(file), entry)
     }
 
     /// The desktop entry, in the same form as the Go runtime library writes.
-    fn render_entry(assets: &Assets, exec: &str, icon: &str) -> String {
+    pub(super) fn render_entry(assets: &Assets, exec: &str, icon: &str) -> String {
         let quoted = exec
             .replace('\\', "\\\\")
             .replace('"', "\\\"")
@@ -147,5 +146,55 @@ mod desktop {
             lines.push(format!("MimeType=x-scheme-handler/{};", assets.deep_link));
         }
         lines.join("\n") + "\n"
+    }
+}
+
+#[cfg(all(test, feature = "desktop"))]
+mod tests {
+    use super::desktop::render_entry;
+    use crate::{Assets, Links, Mode, Ports, Window};
+
+    fn assets(deep_link: &'static str) -> Assets {
+        Assets {
+            name: "Notes",
+            slug: "notes",
+            identifier: "com.example.notes",
+            description: "",
+            mode: Mode::Desktop,
+            env: &[],
+            window: Window {
+                title: "Notes",
+                width: 800,
+                height: 600,
+                min_width: 0,
+                min_height: 0,
+                resizable: true,
+                port: Ports {
+                    linux: false,
+                    macos: false,
+                    windows: false,
+                },
+                external_links: Links::Browser,
+            },
+            deep_link,
+            categories: &["Utility"],
+            icon: &[],
+            files: &[],
+        }
+    }
+
+    #[test]
+    fn the_entry_opens_the_deep_link_as_go_writes_it() {
+        let entry = render_entry(&assets("notes"), "/opt/notes", "/icon.png");
+        assert!(entry.contains("Exec=\"/opt/notes\" %u\n"), "{entry}");
+        assert!(
+            entry.contains("MimeType=x-scheme-handler/notes;\n"),
+            "{entry}"
+        );
+        let entry = render_entry(&assets(""), "/opt/notes", "/icon.png");
+        assert!(
+            entry.contains("Exec=\"/opt/notes\"\n") && !entry.contains("MimeType"),
+            "{entry}"
+        );
     }
 }

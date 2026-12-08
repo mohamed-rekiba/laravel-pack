@@ -224,7 +224,9 @@ impl Bridge {
                 timeout.as_secs()
             );
             self.ending.send_replace(true);
-            self.running.wait().await;
+            // Each request ends at once on ending. A channel gets a moment
+            // to tell its page.
+            let _ = tokio::time::timeout(Duration::from_secs(2), self.running.wait()).await;
         }
         self.jar.close();
     }

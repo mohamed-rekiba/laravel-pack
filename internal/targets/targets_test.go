@@ -1,10 +1,15 @@
 package targets
 
 import (
+	"archive/tar"
 	"bytes"
+	"compress/gzip"
 	"image"
+	"io"
 	"os"
+	"path"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -202,4 +207,61 @@ func throwawayKey(t *testing.T) string {
 		t.Fatal(err)
 	}
 	return path
+}
+
+func TestTheDebOfARustDesktopAppNeedsWebKitGTK240(t *testing.T) {
+	_, data, err := LinuxPackage(testConfig(t, config.Desktop), Package{
+		Format: "deb", Arch: "amd64", Binary: []byte("binary"), Entry: []byte("[Desktop Entry]\n"),
+		Rust: true, MTime: mtime,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	control := debControl(t, data)
+	// The Rust bridge reads request bodies with WebKitGTK 2.40 or later.
+	if !strings.Contains(control, "libwebkit2gtk-4.1-0 (>= 2.40)") {
+		t.Errorf("control = %s, want libwebkit2gtk-4.1-0 (>= 2.40)", control)
+	}
+}
+
+// debControl returns the control file of a .deb: an ar archive that holds
+// control.tar.gz.
+func debControl(t *testing.T, deb []byte) string {
+	t.Helper()
+	rest, ok := bytes.CutPrefix(deb, []byte("!<arch>\n"))
+	if !ok {
+		t.Fatal("not an ar archive")
+	}
+	for len(rest) >= 60 {
+		name := strings.TrimRight(string(rest[:16]), " /")
+		size, err := strconv.Atoi(strings.TrimSpace(string(rest[48:58])))
+		if err != nil {
+			t.Fatal(err)
+		}
+		body := rest[60 : 60+size]
+		rest = rest[60+size+size%2:]
+		if name != "control.tar.gz" {
+			continue
+		}
+		zipped, err := gzip.NewReader(bytes.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		files := tar.NewReader(zipped)
+		for {
+			header, err := files.Next()
+			if err != nil {
+				t.Fatalf("no control file: %v", err)
+			}
+			if path.Base(header.Name) == "control" {
+				text, err := io.ReadAll(files)
+				if err != nil {
+					t.Fatal(err)
+				}
+				return string(text)
+			}
+		}
+	}
+	t.Fatal("no control.tar.gz")
+	return ""
 }

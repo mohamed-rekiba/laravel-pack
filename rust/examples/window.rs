@@ -9,8 +9,14 @@
 //! APP_BASE_PATH=/tmp/window-check XDG_DATA_HOME=/tmp/window-check/share \
 //!     cargo run --example window --features desktop
 //! ```
+//!
+//! `WINDOW_CHECK_STAY=1` keeps the window open after the report, to check how
+//! the app stops on a signal. `WINDOW_CHECK_PORT=1` runs the window with a
+//! port.
 
 use std::process::ExitCode;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use laravel::Application;
 use laravel::axum::extract::Query;
@@ -18,6 +24,7 @@ use laravel::axum::http::header;
 use laravel::axum::response::{Html, IntoResponse, Redirect};
 use laravel::cookie::EncryptCookies;
 use laravel::routing::Router;
+use laravel::time::ToSpan;
 use laravel_pack::{Assets, Links, Mode, Ports, Window};
 
 const PAGE: &str = r#"<!doctype html>
@@ -51,7 +58,10 @@ async function check(name, run) {
 
 fn web(route: &mut Router) {
     route.get("/", || async {
-        ([(header::SET_COOKIE, "seen=1; Path=/")], Html(PAGE))
+        (
+            [(header::SET_COOKIE, "seen=1; Path=/; Max-Age=600")],
+            Html(PAGE),
+        )
     });
     route.get("/json", || async {
         (
@@ -86,9 +96,14 @@ fn web(route: &mut Router) {
                 "window check: {}",
                 query.get("detail").map_or("", String::as_str)
             );
-            std::process::exit(if ok { 0 } else { 1 });
-            #[allow(unreachable_code)]
-            ""
+            if std::env::var_os("WINDOW_CHECK_STAY").is_none() {
+                std::process::exit(if ok { 0 } else { 1 });
+            }
+            // A cookie that waits to be saved: the clean stop saves it.
+            (
+                [(header::SET_COOKIE, "reported=1; Path=/; Max-Age=600")],
+                "reported",
+            )
         },
     );
 }
@@ -121,18 +136,37 @@ const ASSETS: Assets = Assets {
 };
 
 fn main() -> ExitCode {
+    let mut assets = ASSETS;
+    if std::env::var_os("WINDOW_CHECK_PORT").is_some() {
+        assets.window.port = Ports {
+            linux: true,
+            macos: true,
+            windows: true,
+        };
+    }
     laravel_pack::run(
         || {
             Application::configure()
                 .with_routing(|routing, _| {
-                    routing.web(web);
+                    routing.web(web).health("/up");
                 })
                 // The page reads and writes these two cookies as plain
                 // values.
+                .with_ticks(|ticks, _| {
+                    let ran = Arc::new(AtomicBool::new(false));
+                    ticks.every(1.seconds(), move || {
+                        let ran = Arc::clone(&ran);
+                        async move {
+                            if !ran.swap(true, Ordering::SeqCst) {
+                                eprintln!("window check: a tick ran");
+                            }
+                        }
+                    });
+                })
                 .with_middleware(|middleware, _| {
                     middleware.replace(EncryptCookies::except(["seen", "theme"]));
                 })
         },
-        ASSETS,
+        assets,
     )
 }

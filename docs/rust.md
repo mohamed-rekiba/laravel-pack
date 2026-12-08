@@ -114,7 +114,7 @@ Before it builds, the CLI checks these items. `laravel-pack doctor` checks them 
 - each platform is the OS of this computer. Each OS needs its own linker and SDK, and the CLI does not set up a cross-build;
 - in desktop mode on Linux, each architecture is the one of this computer, because the binary links GTK and WebKitGTK.
 
-In desktop mode on Linux, the build needs the GTK3 and WebKitGTK 4.1 headers: `gtk3-devel` and `webkit2gtk4.1-devel` on Fedora, `libgtk-3-dev` and `libwebkit2gtk-4.1-dev` on Debian and Ubuntu. The `.deb` and `.rpm` of a Rust desktop app depend on GTK3, WebKitGTK 4.1, and libdbus. See [Targets](targets.md#linux).
+In desktop mode on Linux, the app needs WebKitGTK 2.40 or later, in each mode: the runtime library turns on wry's `linux-body`, so the bridge gets the body of a request. The build needs the GTK3 and WebKitGTK 4.1 headers: `gtk3-devel` and `webkit2gtk4.1-devel` on Fedora, `libgtk-3-dev` and `libwebkit2gtk-4.1-dev` on Debian and Ubuntu. The `.deb` and `.rpm` of a Rust desktop app depend on GTK3, WebKitGTK 4.1, and libdbus. See [Targets](targets.md#linux).
 
 ### Local paths in the binary
 

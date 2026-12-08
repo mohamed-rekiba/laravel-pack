@@ -682,3 +682,154 @@ async fn shutdown_ends_the_channels() {
     assert_eq!(deliveries(&host, 1).await[0]["t"], "close");
     assert!(b.channels.lock().unwrap().is_empty());
 }
+
+/// A WebSocket route that sends on a timer and never reads, so it never
+/// answers a close frame.
+fn deaf_app() -> Router {
+    Router::new().route(
+        "/ws",
+        any(|ws: WebSocketUpgrade| async move {
+            ws.on_upgrade(|mut socket| async move {
+                loop {
+                    if socket.send(WsMessage::Text("tick".into())).await.is_err() {
+                        return;
+                    }
+                    tokio::time::sleep(Duration::from_millis(20)).await;
+                }
+            })
+        }),
+    )
+}
+
+#[tokio::test]
+async fn closing_a_socket_does_not_wait_for_an_app_that_stopped_reading() {
+    let (b, host) = bridge_of(deaf_app());
+    let r = b
+        .serve(fetch(
+            &b,
+            Method::POST,
+            "/_laravel-pack/ws/open?path=/ws&page=p1",
+            "",
+        ))
+        .await;
+    assert_eq!(r.status(), StatusCode::OK, "{}", body(&r));
+    deliveries(&host, 1).await;
+    b.serve(fetch(
+        &b,
+        Method::POST,
+        "/_laravel-pack/page/leave?page=p1",
+        "",
+    ))
+    .await;
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while !b.channels.lock().unwrap().is_empty() {
+        assert!(Instant::now() < deadline, "the channel is still open");
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    let closed = host
+        .js
+        .lock()
+        .unwrap()
+        .iter()
+        .any(|js| js.contains(r#""t":"close""#));
+    assert!(closed, "the page hears that the socket closed");
+    tokio::time::timeout(Duration::from_secs(5), b.shutdown(Duration::from_secs(1)))
+        .await
+        .expect("shutdown ends");
+}
+
+#[tokio::test]
+async fn shutdown_does_not_wait_for_an_app_that_stopped_reading() {
+    let (b, _) = bridge_of(deaf_app());
+    b.serve(fetch(
+        &b,
+        Method::POST,
+        "/_laravel-pack/ws/open?path=/ws&page=p1",
+        "",
+    ))
+    .await;
+    tokio::time::timeout(Duration::from_secs(5), b.shutdown(Duration::from_secs(1)))
+        .await
+        .expect("shutdown ends");
+}
+
+#[tokio::test]
+async fn a_close_code_out_of_range_is_sent_as_1000_and_no_code_is_1005() {
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let saw = Arc::clone(&seen);
+    let app = Router::new().route(
+        "/ws",
+        any(move |ws: WebSocketUpgrade| {
+            let saw = Arc::clone(&saw);
+            async move {
+                ws.on_upgrade(move |mut socket| async move {
+                    while let Some(Ok(message)) = socket.recv().await {
+                        if let WsMessage::Close(frame) = message {
+                            saw.lock().unwrap().push(frame.map(|f| f.code));
+                            return;
+                        }
+                    }
+                })
+            }
+        }),
+    );
+    let (b, _) = bridge_of(app);
+    for code in ["70000", "1001", "4000"] {
+        let r = b
+            .serve(fetch(
+                &b,
+                Method::POST,
+                "/_laravel-pack/ws/open?path=/ws&page=p1",
+                "",
+            ))
+            .await;
+        let open: Value = serde_json::from_slice(r.body()).unwrap();
+        let id = open["id"].as_str().unwrap();
+        b.serve(fetch(
+            &b,
+            Method::POST,
+            &format!("/_laravel-pack/ws/close?id={id}&code={code}"),
+            "",
+        ))
+        .await;
+    }
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while seen.lock().unwrap().len() < 3 {
+        assert!(
+            Instant::now() < deadline,
+            "the app got {:?}",
+            seen.lock().unwrap()
+        );
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    let mut codes = seen.lock().unwrap().clone();
+    codes.sort();
+    assert_eq!(
+        codes,
+        [Some(1000), Some(1000), Some(4000)],
+        "a page may send only 1000 and 3000 to 4999"
+    );
+
+    // The app closes with no code: the page gets 1005.
+    let app = Router::new().route(
+        "/ws",
+        any(|ws: WebSocketUpgrade| async move {
+            ws.on_upgrade(|mut socket| async move {
+                let _ = socket.send(WsMessage::Close(None)).await;
+            })
+        }),
+    );
+    let (b, host) = bridge_of(app);
+    b.serve(fetch(
+        &b,
+        Method::POST,
+        "/_laravel-pack/ws/open?path=/ws&page=p1",
+        "",
+    ))
+    .await;
+    let got = deliveries(&host, 1).await;
+    assert_eq!(
+        (&got[0]["t"], &got[0]["code"]),
+        (&"close".into(), &1005.into())
+    );
+}

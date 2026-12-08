@@ -23,7 +23,7 @@ In desktop mode, the OS packages depend on the webview libraries, so the package
 
 | Package | A Go app depends on | A Rust app depends on |
 |---|---|---|
-| `.deb`: the Debian and Ubuntu packages | `libgtk-4-1` and `libwebkitgtk-6.0-4` | `libgtk-3-0`, `libwebkit2gtk-4.1-0`, and `libdbus-1-3` |
+| `.deb`: the Debian and Ubuntu packages | `libgtk-4-1` and `libwebkitgtk-6.0-4` | `libgtk-3-0`, `libwebkit2gtk-4.1-0` 2.40 or later, and `libdbus-1-3` |
 | `.rpm`: the library names that each rpm distribution provides | `libgtk-4.so.1()(64bit)` and `libwebkitgtk-6.0.so.4()(64bit)` | `libgtk-3.so.0()(64bit)`, `libwebkit2gtk-4.1.so.0()(64bit)`, and `libdbus-1.so.3()(64bit)` |
 
 `linux.depends` adds more. When the app finds its desktop entry installed, it does not write one to `~/.local/share`.

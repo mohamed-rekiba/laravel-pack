@@ -23,9 +23,10 @@ import (
 // links GTK4 and WebKitGTK 6.0. The Rust one links GTK3 and WebKitGTK 4.1,
 // through wry, and libdbus, through keyring.
 var (
-	desktopDebDepends     = []string{"libgtk-4-1", "libwebkitgtk-6.0-4"}
-	desktopRPMDepends     = []string{"libgtk-4.so.1()(64bit)", "libwebkitgtk-6.0.so.4()(64bit)"}
-	rustDesktopDebDepends = []string{"libgtk-3-0", "libwebkit2gtk-4.1-0", "libdbus-1-3"}
+	desktopDebDepends = []string{"libgtk-4-1", "libwebkitgtk-6.0-4"}
+	desktopRPMDepends = []string{"libgtk-4.so.1()(64bit)", "libwebkitgtk-6.0.so.4()(64bit)"}
+	// The Rust bridge reads request bodies with WebKitGTK 2.40 or later.
+	rustDesktopDebDepends = []string{"libgtk-3-0", "libwebkit2gtk-4.1-0 (>= 2.40)", "libdbus-1-3"}
 	rustDesktopRPMDepends = []string{"libgtk-3.so.0()(64bit)", "libwebkit2gtk-4.1.so.0()(64bit)", "libdbus-1.so.3()(64bit)"}
 )
 

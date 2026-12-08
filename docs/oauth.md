@@ -26,6 +26,8 @@ The window loads a deep link once, even when the OS sends it twice: a code works
 
 A deep link works on any platform that registers the scheme. See [the protocol of the window](window-protocol.md#deep-links) for where each platform registers it.
 
+In a Rust app on Linux and Windows, a deep link reaches the app only when it starts the app. When the app is open, the second copy that the OS starts ends at once, and the open window does not load the link. So use the device flow in a Rust app there, or keep the port mode. See [the limits](no-port-limits.md#the-rust-runtime-library).
+
 ## The device flow
 
 The device flow needs no redirect, so it needs no deep link and no loopback. GitHub supports it for an OAuth app or a GitHub App once you turn on "Device Flow" in the app's settings.

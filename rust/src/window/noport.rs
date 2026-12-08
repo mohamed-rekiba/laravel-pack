@@ -17,6 +17,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use laravel::Application;
 use laravel::axum::Extension;
 use laravel::axum::extract::ConnectInfo;
+use laravel::console::Console;
 use laravel::foundation::ApplicationBuilder;
 use tao::event::{Event, StartCause, WindowEvent};
 use tao::event_loop::{ControlFlow, EventLoopProxy, EventLoopWindowTarget};
@@ -103,6 +104,10 @@ where
             Event::NewEvents(StartCause::Init) => {
                 if let Some((window, _)) = windows.first() {
                     window.set_focus();
+                    return;
+                }
+                // The app is up, and its first window is not open yet.
+                if lock.is_some() {
                     return;
                 }
                 // One copy of the app at a time: two would write the same
@@ -207,7 +212,7 @@ where
 
 /// Show the app in its window.
 #[laravel::console::command("serve", with_ticks)]
-async fn serve(app: &Application) -> laravel::Result<u8> {
+async fn serve(app: &Application, console: &mut Console) -> laravel::Result<u8> {
     let Some(started) = STARTED.get() else {
         return Err(laravel::Error::msg(
             "the window runs only when the app starts as a desktop app",
@@ -260,8 +265,14 @@ async fn serve(app: &Application) -> laravel::Result<u8> {
     );
     let _ = proxy.send_event(UserEvent::Ready(Arc::clone(&bridge), Handle::current()));
 
+    // The last window closes, or Ctrl+C or SIGTERM stops the app. Either way
+    // the app stops cleanly, and then the process ends.
+    let signal = console.shutdown();
     let mut closed = started.closed.clone();
-    let _ = closed.wait_for(|closed| *closed).await;
+    tokio::select! {
+        _ = closed.wait_for(|closed| *closed) => {}
+        () = signal => {}
+    }
     bridge.shutdown(*app.config().server.shutdown_timeout).await;
     Ok(0)
 }
