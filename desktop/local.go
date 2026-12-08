@@ -17,6 +17,7 @@ func serveLocal(app http.Handler, host string, listener net.Listener, cleanup fu
 			// The framework answers only the host of APP_URL.
 			r.Host = host
 			r.RemoteAddr = "127.0.0.1:0"
+			r.Header.Del("Sec-Fetch-Site")
 			app.ServeHTTP(w, r)
 		}),
 		ReadHeaderTimeout: 10 * time.Second,

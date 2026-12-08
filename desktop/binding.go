@@ -80,13 +80,14 @@ func (messageBinding) serve(b *bridge, w http.ResponseWriter, _ *http.Request, c
 	go func() {
 		defer b.running.Done()
 		defer done()
-		run(&messageSender{host: b.host, id: id})
+		run(&messageSender{host: b.host, hook: b.hook, id: id})
 	}()
 }
 
 type messageSender struct {
 	mu   sync.Mutex
 	host host
+	hook string
 	id   string
 }
 
@@ -97,6 +98,6 @@ func (s *messageSender) send(line map[string]any) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.host.exec(fmt.Sprintf("window.__laravelPack&&window.__laravelPack.deliver(%q,%s)", s.id, data))
+	s.host.exec(callPage(s.hook, "deliver", fmt.Sprintf("%q,%s", s.id, data)))
 	return nil
 }

@@ -125,6 +125,7 @@ func (b *bridge) serveShim(w http.ResponseWriter, r *http.Request) {
 	}
 	script := strings.NewReplacer(
 		"__PAGE_SECRET__", b.secret,
+		"__PAGE_HOOK__", b.hook,
 		"__PAGE_COOKIES__", b.visibleCookies(),
 		"__PAGE_ID__", token,
 		"__APP_ORIGIN__", b.opt.appOrigin,

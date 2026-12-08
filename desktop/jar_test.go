@@ -36,6 +36,7 @@ func TestTheJarRefusesWhatABrowserRefuses(t *testing.T) {
 		"foreign=1; Domain=example.com; Path=/",
 		"__Host-a=1; Path=/admin; Secure",
 		"__Secure-b=1; Path=/",
+		"__Host-c=1; Domain=localhost; Path=/; Secure",
 		"local=1; Domain=localhost; Path=/",
 	}, "/")
 	if got := j.header("/admin"); got != "local=1" {

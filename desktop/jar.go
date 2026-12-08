@@ -154,14 +154,14 @@ func (j *jar) keep(line, path string, fromJS bool) bool {
 	if c.Domain != "" && !strings.EqualFold(strings.TrimPrefix(c.Domain, "."), "localhost") {
 		return false
 	}
-	c.Domain = ""
 	if c.Path == "" || c.Path[0] != '/' {
 		c.Path = defaultPath(path)
 	}
 	if strings.HasPrefix(c.Name, "__Secure-") && !c.Secure ||
-		strings.HasPrefix(c.Name, "__Host-") && (!c.Secure || c.Path != "/") {
+		strings.HasPrefix(c.Name, "__Host-") && (!c.Secure || c.Path != "/" || c.Domain != "") {
 		return false
 	}
+	c.Domain = ""
 
 	k := key(c.Name, c.Path)
 	old := j.cookies[k]

@@ -133,7 +133,7 @@ The bridge joins a fragmented message before it sends the line.
 WebKitGTK streams a response from the custom scheme, but an open stream can stall after a large write, so Linux uses messages. `LARAVEL_PACK_BINDING=stream` or `message` picks a binding, for the conformance suite.
 
 - **HTTP stream.** The answer to `open` is a stream of the lines. The webview gives each line to the page as it comes. The page leaving cancels the request, and the WebSocket closes with `1001`.
-- **Messages.** The answer to `open` is the `open` line alone. The host sends each later line with a call into the page: `window.__laravelPack.deliver(id, line)`. A line can come before the page has read the `open` line, so the shim keeps it until then. When the page leaves, the shim sends `page/leave`, and the bridge closes the channels of that page with `1001`.
+- **Messages.** The answer to `open` is the `open` line alone. The host sends each later line with a call into the page: `window[hook].deliver(id, line)`. `hook` is a random name for each start, which the bridge puts in the shim, so a page of another site in the window can't take the calls. A line can come before the page has read the `open` line, so the shim keeps it until then. When the page leaves, the shim sends `page/leave`, and the bridge closes the channels of that page with `1001`.
 
 `bufferedAmount` counts the bytes that the page sent and the bridge has not yet acknowledged. The shim batches the messages that wait into one `send` request.
 

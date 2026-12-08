@@ -87,6 +87,9 @@ type bridge struct {
 	// fetch and XHR. Inertia sends neither Origin nor Referer, so this is how
 	// the bridge knows that a page of the window sent a request.
 	secret string
+	// hook is the name of the page's object that the host calls. It is new
+	// on each start, so a page of another site can't define it.
+	hook   string
 	jar    *jar
 	base   *url.URL // the app origin
 	page   *url.URL // the page origin
@@ -113,7 +116,7 @@ func newBridge(app http.Handler, jar *jar, h host, opt options) *bridge {
 	if err != nil {
 		panic(err)
 	}
-	b := &bridge{app: app, opt: opt, host: h, jar: jar, base: base, page: page, secret: rand.Text()}
+	b := &bridge{app: app, opt: opt, host: h, jar: jar, base: base, page: page, secret: rand.Text(), hook: "laravelPack" + rand.Text()}
 	b.stopping, b.stop = context.WithCancel(context.Background())
 	b.ending, b.end = context.WithCancel(context.Background())
 	jar.changed = b.cookiesChanged
@@ -262,6 +265,12 @@ func (b *bridge) serveApp(w http.ResponseWriter, r *http.Request, cancel context
 // policy: the end user's browser opens it and the window stays, or the window
 // goes there.
 func (b *bridge) leaveApp(w http.ResponseWriter, target string) {
+	// A javascript: URL would run on the page origin. url.Parse lowercases
+	// the scheme, and refuses the control bytes that a browser skips.
+	if u, err := url.Parse(target); err != nil || u.Scheme == "javascript" {
+		http.Error(w, "the app sent the window to a URL that runs a script", http.StatusBadGateway)
+		return
+	}
 	if !b.toBrowser(target) {
 		goTo(w, target)
 		return
@@ -287,12 +296,18 @@ func (b *bridge) serveAway(w http.ResponseWriter, r *http.Request) {
 	b.leaveApp(w, target)
 }
 
-// goTo sends a page that goes to target.
+// goTo sends a page that goes to target. JSON escapes <, > and &, so the
+// target can't end the script.
 func goTo(w http.ResponseWriter, target string) {
+	quoted, err := json.Marshal(target)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(http.StatusOK)
-	_, _ = fmt.Fprintf(w, "<!doctype html><script>location.replace(%q)</script>", target)
+	_, _ = fmt.Fprintf(w, "<!doctype html><script>location.replace(%s)</script>", quoted)
 }
 
 // replay gives the app the request body as a stream, and keeps the first
@@ -632,6 +647,12 @@ func copyHeader(dst, src http.Header) {
 	}
 }
 
+// callPage returns the script that calls method of the page's hook with args,
+// if the page has the hook.
+func callPage(hook, method, args string) string {
+	return fmt.Sprintf("window[%q]&&window[%q].%s(%s)", hook, hook, method, args)
+}
+
 // visibleCookies returns the cookies that JS may read, as URL-escaped JSON,
 // so it fits in a header and in a JS string.
 func (b *bridge) visibleCookies() string {
@@ -642,7 +663,7 @@ func (b *bridge) visibleCookies() string {
 // cookiesChanged gives each window the cookies that JS may read, so a cookie
 // that one window sets reaches the others.
 func (b *bridge) cookiesChanged() {
-	b.host.exec(fmt.Sprintf("window.__laravelPack&&window.__laravelPack.cookies(%q)", b.visibleCookies()))
+	b.host.exec(callPage(b.hook, "cookies", fmt.Sprintf("%q", b.visibleCookies())))
 }
 
 // serveCookie keeps a cookie that a page set with document.cookie or

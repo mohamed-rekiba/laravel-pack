@@ -179,7 +179,7 @@ func TestThePageLeavingClosesItsSockets(t *testing.T) {
 	}
 }
 
-var delivered = regexp.MustCompile(`^window\.__laravelPack&&window\.__laravelPack\.deliver\("(\d+)",(.*)\)$`)
+var delivered = regexp.MustCompile(`^window\["\w+"\]&&window\["\w+"\]\.deliver\("(\d+)",(.*)\)$`)
 
 // deliveries waits for n lines that the host gave the page.
 func deliveries(t *testing.T, h *fakeHost, n int) []map[string]any {

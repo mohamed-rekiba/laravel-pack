@@ -9,12 +9,12 @@
 //   - A worker of the page origin gets worker.js first.
 //   - WebSocket, and EventSource on the message binding, run as channels.
 (() => {
-	if (window.__laravelPack) return;
+	const hook = "__PAGE_HOOK__";
+	if (window[hook]) return;
 
 	const secret = "__PAGE_SECRET__";
 	const pageID = "__PAGE_ID__";
 	const appOrigin = "__APP_ORIGIN__";
-	const binding = "__BINDING__";
 	const externalLinks = "__EXTERNAL_LINKS__";
 	const secretHeader = "X-Laravel-Pack-Page";
 	const cookiesHeader = "X-Laravel-Pack-Cookies";
@@ -250,39 +250,58 @@
 	};
 	const forget = (id) => channels.delete(id);
 
+	// The binding, picked once: how the lines of a channel reach the page.
+	// See binding.go.
+	const bindings = {
+		// The answer to the open request streams the lines. The webview
+		// streams any answer, so the native EventSource works.
+		stream: {
+			nativeEvents: true,
+			receive(res, take) {
+				const reader = res.body.getReader();
+				const decoder = new TextDecoder();
+				let buffer = "";
+				(async () => {
+					try {
+						for (;;) {
+							const { value, done } = await reader.read();
+							if (done) break;
+							buffer += decoder.decode(value, { stream: true });
+							let end;
+							while ((end = buffer.indexOf("\n")) >= 0) {
+								const line = JSON.parse(buffer.slice(0, end));
+								buffer = buffer.slice(end + 1);
+								take(line);
+								if (line.t === "close") return;
+							}
+						}
+					} catch {
+						// The stream broke: the page gets 1006.
+					}
+					take({ t: "close", code: 1006, reason: "" });
+				})();
+			},
+		},
+		// The answer is the open line, and the host calls deliver with each
+		// line after it. The webview gives an answer only when it ends, so an
+		// EventSource runs as a channel.
+		message: {
+			nativeEvents: false,
+			async receive(res, take) {
+				const open = await res.json();
+				take(open);
+				listen(open.id, take);
+			},
+		},
+	};
+	const binding = bindings["__BINDING__"];
+
 	// openChannel opens a channel, and gives each line to take, the open
 	// line first. It rejects when the bridge refuses the channel.
 	const openChannel = async (route, params, take) => {
 		const res = await call(route, { ...params, page: pageID });
 		if (!res.ok) throw new Error(route + ": " + res.status);
-		if (binding === "message") {
-			const open = await res.json();
-			take(open);
-			listen(open.id, take);
-			return;
-		}
-		const reader = res.body.getReader();
-		const decoder = new TextDecoder();
-		let buffer = "";
-		(async () => {
-			try {
-				for (;;) {
-					const { value, done } = await reader.read();
-					if (done) break;
-					buffer += decoder.decode(value, { stream: true });
-					let end;
-					while ((end = buffer.indexOf("\n")) >= 0) {
-						const line = JSON.parse(buffer.slice(0, end));
-						buffer = buffer.slice(end + 1);
-						take(line);
-						if (line.t === "close") return;
-					}
-				}
-			} catch {
-				// The stream broke: the page gets 1006.
-			}
-			take({ t: "close", code: 1006, reason: "" });
-		})();
+		await binding.receive(res, take);
 	};
 
 	// A socket of the page origin or the app origin runs through the bridge.
@@ -442,7 +461,7 @@
 		constructor(input, options = {}) {
 			const url = pageURL(input);
 			if (!ours(url)) return new NativeEventSource(input, options);
-			if (binding !== "message") return new NativeEventSource(url.href, options);
+			if (binding.nativeEvents) return new NativeEventSource(url.href, options);
 			super();
 			this.url = url.href;
 			this.withCredentials = Boolean(options.withCredentials);
@@ -516,7 +535,9 @@
 		call("page/leave", { page: pageID }, { keepalive: true }).catch(() => {});
 	});
 
-	Object.defineProperty(window, "__laravelPack", {
+	// The host calls the page through hook, a name for each start, so a page
+	// of another site in the window can't take the calls.
+	Object.defineProperty(window, hook, {
 		value: Object.freeze({ deliver, cookies: takeCookies }),
 	});
 

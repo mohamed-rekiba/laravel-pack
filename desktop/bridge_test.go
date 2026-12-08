@@ -211,6 +211,32 @@ func pageShimToken(t *testing.T, b *bridge) string {
 	return token[:strings.IndexByte(token, '"')]
 }
 
+// A page of another site in the window can't take the calls into the page:
+// they use a name that only the shim of this start carries.
+func TestTheHostCallsThePageByANameOnlyItsShimKnows(t *testing.T) {
+	names := map[string]bool{}
+	for range 2 {
+		b, h := newTestBridge(t, htmlApp())
+		b.cookiesChanged()
+		js, _, _ := h.calls()
+		if len(js) != 1 {
+			t.Fatalf("calls = %q, want one", js)
+		}
+		name, _, ok := strings.Cut(strings.TrimPrefix(js[0], `window["`), `"]`)
+		if !ok || !strings.HasPrefix(js[0], `window["`) || strings.Contains(js[0], "__laravelPack") {
+			t.Fatalf("call = %q, want window[\"<name of this start>\"]", js[0])
+		}
+		shim := serve(b, httptest.NewRequest(http.MethodGet, "wails://localhost/_laravel-pack/shim.js?t="+pageShimToken(t, b), nil)).Body.String()
+		if !strings.Contains(shim, `"`+name+`"`) {
+			t.Errorf("the shim does not carry the name %q", name)
+		}
+		names[name] = true
+	}
+	if len(names) != 2 {
+		t.Errorf("two starts used the same name: %v", names)
+	}
+}
+
 func htmlApp() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html")
@@ -386,6 +412,29 @@ func TestAPageLoadThatEndsOnAnotherSiteOpensTheBrowser(t *testing.T) {
 	}
 	if _, _, browsers := h.calls(); len(browsers) != 1 || browsers[0] != "https://example.com/docs" {
 		t.Errorf("browser opened %v", browsers)
+	}
+}
+
+// An open redirect of the app must not run a script on the page origin.
+func TestARedirectRunsNoScript(t *testing.T) {
+	for _, policy := range []config.LinkPolicy{config.LinksInBrowser, config.LinksInWindow} {
+		for _, target := range []string{
+			"javascript:alert(1)",
+			"JavaScript:alert(1)",
+			"java\tscript:alert(1)",
+			"https://example.com/</script><script>alert(1)</script>",
+			"/notes?q=</script><script>alert(1)</script>",
+		} {
+			b, _ := newTestBridge(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Location", target)
+				w.WriteHeader(http.StatusFound)
+			}), func(o *options) { o.externalLinks = policy })
+			w := serve(b, pageLoad("/go"))
+			body := w.Body.String()
+			if strings.Contains(strings.ToLower(body), "script:") || strings.Count(strings.ToLower(body), "<script") > 1 || strings.Contains(strings.ToLower(body), "</script><") {
+				t.Errorf("%s, Location %q: page %d %q runs the target as script", policy, target, w.Code, body)
+			}
+		}
 	}
 }
 
