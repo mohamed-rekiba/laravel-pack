@@ -1,0 +1,75 @@
+name: Publish the crate
+
+# Publishes the crate laravel-pack at a release tag to crates.io.
+# release-please.yml starts this for each release. Start it by hand to
+# publish a release again: gh workflow run publish-crate.yml -f tag=v0.4.1
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release tag, such as v0.4.1
+        required: true
+
+permissions:
+  contents: read
+  # For crates.io trusted publishing.
+  id-token: write
+
+concurrency:
+  group: publish-crate
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ inputs.tag }}
+      # crates.io asks each client for a user agent that names it.
+      UA: "laravel-pack publish-crate (https://github.com/mohamed-rekiba/laravel-pack)"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag }}
+          persist-credentials: false
+
+      # The crate's version must be the tag's. A version that is already on
+      # crates.io is not published again, so a second run does nothing.
+      - id: state
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' rust/Cargo.toml | head -n 1)
+          if [ "v$version" != "$TAG" ]; then
+            echo "::error::rust/Cargo.toml has version $version, and the tag is $TAG"
+            exit 1
+          fi
+          crate=$(curl -sS -A "$UA" -o /dev/null -w '%{http_code}' https://crates.io/api/v1/crates/laravel-pack)
+          release=$(curl -sS -A "$UA" -o /dev/null -w '%{http_code}' "https://crates.io/api/v1/crates/laravel-pack/$version")
+          echo "crate=$crate" >> "$GITHUB_OUTPUT"
+          echo "published=$([ "$release" = 200 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          [ "$release" = 200 ] && echo "::notice::laravel-pack $version is on crates.io already" || true
+
+      # Trusted publishing trades this run's GitHub identity for a publish
+      # token that lasts 30 minutes. crates.io allows it only for a crate that
+      # exists, with a trusted publisher for this repository and this file.
+      - if: steps.state.outputs.published == 'false' && steps.state.outputs.crate == '200'
+        id: trusted
+        continue-on-error: true
+        uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+
+      # keyring links libdbus. The crate sets rust-version = "1.99".
+      - if: steps.state.outputs.published == 'false'
+        run: |
+          sudo apt-get update && sudo apt-get install -y libdbus-1-dev pkg-config
+          rustup toolchain install 1.99 --profile minimal && rustup default 1.99
+
+      # The first release of the crate, and any run without a trusted
+      # publisher, publish with the CARGO_REGISTRY_TOKEN secret.
+      - if: steps.state.outputs.published == 'false'
+        working-directory: rust
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.trusted.outputs.token || secrets.CARGO_REGISTRY_TOKEN }}
+        run: |
+          if [ -z "$CARGO_REGISTRY_TOKEN" ]; then
+            echo "::error::No crates.io token: set a trusted publisher on crates.io for publish-crate.yml, or the CARGO_REGISTRY_TOKEN secret"
+            exit 1
+          fi
+          cargo publish --locked

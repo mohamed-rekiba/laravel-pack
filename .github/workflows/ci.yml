@@ -1,0 +1,109 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.x"
+      # make test compiles the desktop package with CGO, which needs these headers.
+      - run: sudo apt-get update && sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev
+      # The desktop .deb depends on these packages, by these names: the Go
+      # ones, then the Rust ones. See desktopDebDepends and
+      # rustDesktopDebDepends in internal/targets/linux.go.
+      - run: apt-cache show libgtk-4-1 libwebkitgtk-6.0-4 libgtk-3-0 libwebkit2gtk-4.1-0 libdbus-1-3 > /dev/null
+      - run: pip install pre-commit
+      # The hooks run gofmt, vet, and golangci-lint through the Makefile.
+      - run: pre-commit run --all-files --show-diff-on-failure
+      - run: make test
+      # The release job runs the same target, so a PR shows a cross-build that fails.
+      - run: make dist-cli
+
+  # The tests of each desktop OS, on that OS. Ubuntu runs them in check.
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            env: CGO_ENABLED=0
+            tags: purego
+          - os: windows-latest
+            env: CGO_ENABLED=0
+            tags: ""
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - shell: bash
+        run: env ${{ matrix.env }} go test -tags "${{ matrix.tags }}" ./...
+
+  # Android and iOS have placeholders only: they must compile. Wails needs
+  # CGO on iOS, so there only the root package and internal/ compile.
+  mobile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - run: GOOS=android GOARCH=arm64 CGO_ENABLED=0 go vet ./...
+      - run: GOOS=ios GOARCH=arm64 CGO_ENABLED=1 go vet . ./internal/...
+
+  # The conformance suite of the window, in a real window: with no port, then
+  # with a port.
+  lab:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - run: sudo apt-get update && sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev xvfb dbus-x11
+      - run: xvfb-run -a dbus-run-session -- testdata/lab/run.sh
+      - run: LAB_PORT=1 xvfb-run -a dbus-run-session -- testdata/lab/run.sh
+
+  rust:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The desktop feature links GTK3 and WebKitGTK 4.1, through wry.
+      - run: sudo apt-get update && sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev
+      # The crate sets rust-version = "1.99". The runner has rustup.
+      - run: rustup toolchain install 1.99 --profile minimal --component clippy,rustfmt && rustup default 1.99
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo clippy --locked --all-targets --features desktop -- -D warnings
+      - run: cargo test --locked --features desktop
