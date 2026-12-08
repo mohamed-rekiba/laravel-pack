@@ -11,7 +11,7 @@ import (
 	"github.com/mohamed-rekiba/laravel-pack/desktop"
 )
 
-//go:embed all:public laravel-pack.json resources/images/app-icon.png
+//go:embed laravel-pack.json resources/images/app-icon.png
 var packFiles embed.FS
 
 func init() {

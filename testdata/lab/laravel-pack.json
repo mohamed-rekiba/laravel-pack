@@ -6,8 +6,7 @@
   "identifier": "dev.laravelpack.lab",
   "icon": "resources/images/app-icon.png",
   "assets": {
-    "command": [],
-    "embed": true
+    "command": []
   },
   "window": {
     "port": false,

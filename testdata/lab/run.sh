@@ -40,7 +40,12 @@ fi
 if [ -z "$bin" ]; then
 	(cd "$lab/../.." && go build -o "$data/laravel-pack" ./cmd/laravel-pack)
 	(cd "$lab" && "$data/laravel-pack" build --platform "$platform" >/dev/null)
-	bin=$(ls "$lab"/dist/laravel-pack-lab-*-"$platform"-* | head -n 1)
+	bin=$(ls -d "$lab"/dist/laravel-pack-lab-*-"$platform"-* | head -n 1)
+	# The binary target is a folder that holds the binary and the assets
+	# folder, unless the binary embeds the assets.
+	if [ -d "$bin" ]; then
+		bin=$bin/laravel-pack-lab
+	fi
 fi
 printf 'APP_KEY=base64:%s\n' "$(head -c 32 /dev/urandom | base64)" >"$data/.env"
 log="$data/storage/logs/lab.log"
