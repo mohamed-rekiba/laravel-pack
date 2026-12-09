@@ -5,6 +5,11 @@
 
 /* Zensical gives the page a column of text. The home page takes the full
    width of the content, and sets its own spacing. */
+.md-header__source {
+	width: 0.4rem !important;
+    margin: unset !important;
+}
+
 .md-typeset .lp-home {
 	font-family: var(--text);
 	font-size: 17px;
@@ -147,32 +152,43 @@
 }
 
 .md-typeset .lp-home .artifact {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 20px;
+	align-items: start;
 	margin: 0;
+	font-family: var(--mono);
+	font-size: 14px;
+	line-height: 1.6;
+}
+
+.md-typeset .lp-home .artifact .card {
 	border: 1px solid var(--line);
 	border-radius: var(--radius-l);
 	background: var(--panel);
-	font-family: var(--mono);
-	font-size: 15px;
-	line-height: 1.55;
 	overflow: hidden;
 }
 
+.md-typeset .lp-home .band-head .intro {
+	margin-top: 12px;
+}
+
 .md-typeset .lp-home .file-name {
-	padding: 10px 18px;
-	border-bottom: 1px solid var(--line);
+	padding: 10px 18px 0;
 	color: var(--muted);
-	font-size: 14px;
+	font-size: 13px;
 }
 
 .md-typeset .lp-home .config {
 	margin: 0;
-	padding: 16px 18px;
+	padding: 8px 18px 16px;
 	overflow-x: auto;
 	color: var(--muted);
+	background: none;
 }
 
 .md-typeset .lp-home .config b {
-	color: var(--fg);
+	color: var(--dev);
 	font-weight: 400;
 }
 
@@ -181,8 +197,8 @@
 	align-items: center;
 	gap: 1ch;
 	padding: 10px 18px;
-	border-block: 1px solid var(--line);
-	background: var(--bg);
+	border-bottom: 1px solid var(--line);
+	color: var(--fg);
 	font-weight: 700;
 }
 
@@ -192,8 +208,9 @@
 
 .md-typeset .lp-home .files {
 	margin: 0;
-	padding: 14px 18px 18px;
+	padding: 4px 18px 16px;
 	list-style: none;
+	overflow-x: auto;
 }
 
 .md-typeset .lp-home .files li {
@@ -202,11 +219,6 @@
 	gap: 16px;
 	padding-inline-start: 2ch;
 	white-space: nowrap;
-}
-
-.md-typeset .lp-home .files li:first-child {
-	padding-inline-start: 0;
-	color: var(--muted);
 }
 
 .md-typeset .lp-home .files span {
@@ -613,4 +625,199 @@
 /* A name of more than one Latin word stays on one line in Arabic text. */
 .md-typeset .lp-home .nowrap {
 	white-space: nowrap;
+}
+
+/* From website to desktop app: the same app in a browser, then in its own
+   window, with the logo between them in a cycle of two arrows. A soft glow of
+   the two inks sits behind the windows. On the Arabic page the scene runs
+   right to left, so the arrows mirror. */
+.md-typeset .lp-home .convert {
+	justify-items: center;
+	text-align: center;
+}
+
+.md-typeset .lp-home .convert h2,
+.md-typeset .lp-home .convert .intro {
+	grid-column: 1 / -1;
+	margin-inline: auto;
+}
+
+.md-typeset .lp-home .convert .intro {
+	max-width: 62ch;
+	margin-top: -16px;
+}
+
+.md-typeset .lp-home .convert-scene {
+	--glow: 18%;
+	position: relative;
+	isolation: isolate;
+	grid-column: 1 / -1;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 150px minmax(0, 1fr);
+	align-items: center;
+	width: 100%;
+	margin: 0;
+	padding: 16px 0 0;
+}
+
+[data-md-color-scheme="slate"] .md-typeset .lp-home .convert-scene {
+	--glow: 26%;
+}
+
+.md-typeset .lp-home .convert-scene::before {
+	content: "";
+	position: absolute;
+	inset: -40px -60px 60px;
+	z-index: -1;
+	background:
+		radial-gradient(ellipse 36% 55% at 22% 40%, color-mix(in srgb, var(--tool) var(--glow), transparent), transparent 70%),
+		radial-gradient(ellipse 36% 55% at 78% 40%, color-mix(in srgb, var(--dev) var(--glow), transparent), transparent 70%);
+	filter: blur(24px);
+	pointer-events: none;
+}
+
+.md-typeset .lp-home .convert-scene .pane {
+	overflow: hidden;
+	border: 1px solid var(--line);
+	border-radius: 1.6% / 2.8%;
+	background: var(--bg);
+	box-shadow: 0 24px 48px -16px rgb(10 14 38 / 0.45);
+}
+
+.md-typeset .lp-home .convert-scene .pane img {
+	display: block;
+	width: 100%;
+	height: auto;
+}
+
+.md-typeset .lp-home .convert-scene .hub {
+	position: relative;
+	display: grid;
+	place-items: center;
+	width: 120px;
+	height: 120px;
+	margin-inline: auto;
+}
+
+.md-typeset .lp-home .convert-scene .cycle {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	fill: none;
+	stroke: var(--dev);
+	stroke-width: 4;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+[dir="rtl"] .md-typeset .lp-home .convert-scene .cycle {
+	transform: scaleX(-1);
+}
+
+.md-typeset .lp-home .convert-scene .badge {
+	display: grid;
+	place-items: center;
+	width: 64px;
+	height: 64px;
+	border-radius: 18px;
+	background: var(--bg);
+}
+
+.md-typeset .lp-home .convert-steps {
+	grid-column: 1 / -1;
+	display: grid;
+	grid-template-columns: repeat(4, 1fr);
+	gap: 16px;
+	width: 100%;
+	margin: 40px 0 0;
+	padding: 0;
+	list-style: none;
+	counter-reset: step;
+}
+
+.md-typeset .lp-home .convert-steps li {
+	position: relative;
+	display: grid;
+	gap: 2px;
+	margin: 0;
+	padding-top: 46px;
+	text-align: center;
+	counter-increment: step;
+}
+
+.md-typeset .lp-home .convert-steps li::before {
+	content: counter(step);
+	position: absolute;
+	top: 0;
+	left: 50%;
+	width: 32px;
+	height: 32px;
+	margin-left: -16px;
+	border-radius: 50%;
+	background: var(--dev);
+	color: var(--on-tool);
+	font: 700 14px/32px var(--ui);
+}
+
+.md-typeset .lp-home .convert-steps li + li::after {
+	content: "";
+	position: absolute;
+	top: 16px;
+	inset-inline-end: calc(50% + 26px);
+	width: calc(100% - 36px);
+	border-top: 1px dashed var(--line);
+}
+
+.md-typeset .lp-home .convert-steps b {
+	color: var(--fg);
+	font: 500 16px/1.4 var(--ui);
+}
+
+.md-typeset .lp-home .convert-steps span {
+	color: var(--muted);
+	font-size: 14px;
+}
+
+@media (max-width: 760px) {
+	.md-typeset .lp-home .artifact {
+		grid-template-columns: minmax(0, 1fr);
+		font-size: 13px;
+	}
+
+	.md-typeset .lp-home .convert-scene {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 8px;
+	}
+
+	.md-typeset .lp-home .convert-scene::before {
+		inset: 0 -16px 180px;
+	}
+
+	.md-typeset .lp-home .convert-scene .hub {
+		width: 96px;
+		height: 96px;
+		transform: rotate(90deg);
+	}
+
+	.md-typeset .lp-home .convert-scene .badge {
+		width: 52px;
+		height: 52px;
+		transform: rotate(-90deg);
+	}
+
+	.md-typeset .lp-home .convert-scene .badge img {
+		width: 36px;
+		height: 36px;
+	}
+
+	.md-typeset .lp-home .convert-steps {
+		grid-template-columns: 1fr 1fr;
+		row-gap: 24px;
+		margin-top: 28px;
+	}
+
+	.md-typeset .lp-home .convert-steps li + li::after {
+		display: none;
+	}
 }
