@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.1](https://github.com/mohamed-rekiba/laravel-pack/compare/v0.6.0...v0.6.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **deps:** bump the go group with 6 updates ([#41](https://github.com/mohamed-rekiba/laravel-pack/issues/41)) ([72e38cd](https://github.com/mohamed-rekiba/laravel-pack/commit/72e38cd7614fb032fa105ea91115ed6274cf598f))
+
 ## [0.6.0](https://github.com/mohamed-rekiba/laravel-pack/compare/v0.5.1...v0.6.0) (2026-12-08)
 
 
