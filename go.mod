@@ -5,12 +5,12 @@ go 1.27.4
 require (
 	github.com/Microsoft/go-winio v0.6.4
 	github.com/ProtonMail/go-crypto v1.5.2
-	github.com/goreleaser/nfpm/v2 v2.49.1
+	github.com/goreleaser/nfpm/v2 v2.49.2
 	github.com/jackmordaunt/icns/v3 v3.0.1
 	github.com/tc-hib/winres v0.3.1
 	github.com/wailsapp/wails/v3 v3.1.0
-	github.com/zalando/go-keyring v0.2.8
-	go.laravel.com v0.3.0
+	github.com/zalando/go-keyring v0.2.9
+	go.laravel.com v0.4.0
 	golang.org/x/image v0.49.0
 	golang.org/x/net v0.65.0
 	golang.org/x/sys v0.51.0
@@ -22,7 +22,7 @@ require (
 	github.com/Masterminds/goutils v1.1.1 // indirect
 	github.com/Masterminds/semver/v3 v3.5.0 // indirect
 	github.com/Masterminds/sprig/v3 v3.3.0 // indirect
-	github.com/blakesmith/ar v0.0.0-20190502131153-809d4375e1fb // indirect
+	github.com/anchore/ar v0.0.0-20261211142333-3987d8d4c456 // indirect
 	github.com/cenkalti/backoff/v7 v7.0.3 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
 	github.com/cloudflare/circl v1.6.5 // indirect
